@@ -14,12 +14,13 @@ class CurrentUserTest {
     void readsRolesAndGroupsFromTheToken() {
         var user = CurrentUser.from(token()
                 .claim("name", "Sam Supervisor")
+                .claim("email", "sam@paper-trail.example")
                 .claim("realm_access", Map.of("roles", List.of("SUPERVISOR", "uma_authorization")))
                 .claim("groups", List.of("supervisors"))
                 .build());
 
         assertThat(user).isEqualTo(new CurrentUser(
-                "42", "sam", "Sam Supervisor", Set.of(Role.SUPERVISOR), Set.of("supervisors")));
+                "42", "sam", "Sam Supervisor", "sam@paper-trail.example", Set.of(Role.SUPERVISOR), Set.of("supervisors")));
     }
 
     @Test

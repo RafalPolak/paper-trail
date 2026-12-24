@@ -1,0 +1,16 @@
+import { FIONA } from './auth/session.testing';
+import { destinationsFor } from './navigation';
+
+describe('destinationsFor', () => {
+  const paths = (me: Partial<typeof FIONA>) =>
+    destinationsFor({ ...FIONA, ...me }).map(({ path }) => path);
+
+  it('sends staff to the inbox and applicants to their questions', () => {
+    expect(paths({ groups: ['clerks'], roles: ['CLERK'] })).toEqual(['/inbox']);
+    expect(paths({ groups: [], roles: ['APPLICANT'] })).toEqual(['/enquiries']);
+  });
+
+  it('knows nothing for users without work', () => {
+    expect(paths({ groups: [], roles: ['ADMIN'] })).toEqual([]);
+  });
+});

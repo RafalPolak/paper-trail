@@ -1,6 +1,6 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { autoLoginPartialRoutesGuard } from 'angular-auth-oidc-client';
 import { App } from './app';
@@ -30,6 +30,7 @@ describe('App', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('.user')?.textContent).toBe('Fiona Fire');
+    expect(element.querySelector('nav')?.textContent?.trim()).toBe('Inbox');
     element.querySelector('button')?.click();
 
     expect(oidc.logoff).toHaveBeenCalledOnce();
@@ -42,17 +43,30 @@ describe('routes', () => {
     expect(routes[0].canActivate).toEqual([autoLoginPartialRoutesGuard]);
   });
 
-  it('send unknown addresses to the home page', async () => {
+  function open(address: string) {
     TestBed.configureTestingModule({
       providers: [
         ...fakeSignIn().providers,
-        provideRouter(routes.map((route) => ({ ...route, canActivate: [] }))),
+        provideRouter(
+          routes.map((route) => ({ ...route, canActivate: [] })),
+          withComponentInputBinding(),
+        ),
       ],
     });
+    return RouterTestingHarness.create(address);
+  }
 
-    const harness = await RouterTestingHarness.create('/no-such-page');
+  it.each([
+    ['/', 'PT-HOME'],
+    ['/inbox', 'PT-INBOX'],
+    ['/tasks/1', 'PT-TASK-PAGE'],
+    ['/enquiries', 'PT-ENQUIRY-LIST'],
+    ['/enquiries/new', 'PT-NEW-ENQUIRY'],
+    ['/enquiries/1', 'PT-ENQUIRY-PAGE'],
+    ['/no-such-page', 'PT-HOME'],
+  ])('open %s as %s', async (address, page) => {
+    const harness = await open(address);
 
-    expect(TestBed.inject(Router).url).toBe('/');
-    expect(harness.routeNativeElement?.tagName).toBe('PT-HOME');
+    expect(harness.routeNativeElement?.tagName).toBe(page);
   });
 });

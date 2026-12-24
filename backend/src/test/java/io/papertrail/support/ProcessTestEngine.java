@@ -65,6 +65,11 @@ public final class ProcessTestEngine
         return delegate;
     }
 
+    /** Makes an object available to expressions for the current test. */
+    public void provideBean(String name, Object bean) {
+        beans.put(name, bean);
+    }
+
     /** Moves the engine clock forward and fires the given timer, which must be due by then. */
     public void passTime(Duration duration, String timerEventId) {
         ClockUtil.setCurrentTime(Date.from(ClockUtil.getCurrentTime().toInstant().plus(duration)));

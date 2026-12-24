@@ -15,6 +15,12 @@ security:
 tags:
   - name: Identity
     description: Who is signed in and what they may do
+  - name: Enquiries
+    description: Questions from applicants, answered by clerks (process P1)
+  - name: Tasks
+    description: The inbox. Every manual step of every process is a task.
+  - name: Admin
+    description: Looking after running processes
 paths:
   /api/me:
     get:
@@ -30,7 +36,232 @@ paths:
                 $ref: '#/components/schemas/Me'
         '401':
           description: Not signed in
+  /api/enquiries:
+    post:
+      tags: [Enquiries]
+      operationId: submitEnquiry
+      summary: Ask a question
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewEnquiry'
+      responses:
+        '201':
+          description: The enquiry was received
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Enquiry'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/enquiries/mine:
+    get:
+      tags: [Enquiries]
+      operationId: listMyEnquiries
+      summary: The caller's own enquiries, newest first
+      responses:
+        '200':
+          description: Own enquiries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Enquiry'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/enquiries/{enquiryId}:
+    get:
+      tags: [Enquiries]
+      operationId: getEnquiry
+      summary: One of the caller's own enquiries, with its history
+      parameters:
+        - $ref: '#/components/parameters/EnquiryId'
+      responses:
+        '200':
+          description: The enquiry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnquiryDetails'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/tasks:
+    get:
+      tags: [Tasks]
+      operationId: listTasks
+      summary: The caller's inbox, most urgent first
+      parameters:
+        - name: scope
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/TaskScope'
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: One page of tasks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPage'
+        '400':
+          $ref: '#/components/responses/Invalid'
+  /api/tasks/{taskId}:
+    get:
+      tags: [Tasks]
+      operationId: getTask
+      summary: A task with everything needed to work on it
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: The task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetails'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/tasks/{taskId}/claim:
+    post:
+      tags: [Tasks]
+      operationId: claimTask
+      summary: Take a task from a group inbox
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '204':
+          description: The task is now yours
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [Tasks]
+      operationId: releaseTask
+      summary: Give a task back to its group
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '204':
+          description: The task is back in the group inbox
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/tasks/{taskId}/completion:
+    post:
+      tags: [Tasks]
+      operationId: completeTask
+      summary: Finish a task, which moves its process forward
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskSubmission'
+      responses:
+        '204':
+          description: The task is done
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/admin/incidents:
+    get:
+      tags: [Admin]
+      operationId: listIncidents
+      summary: Process steps that failed too often and now wait for help
+      responses:
+        '200':
+          description: Open incidents, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Incident'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/admin/incidents/{incidentId}/retry:
+    post:
+      tags: [Admin]
+      operationId: retryIncident
+      summary: Run the failed step again in the background
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: The step was scheduled again
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 components:
+  parameters:
+    EnquiryId:
+      name: enquiryId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    TaskId:
+      name: taskId
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    Invalid:
+      description: The input is not valid
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The caller may not do this
+    NotFound:
+      description: It doesn't exist, or the caller may not know that it does
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: Someone or something else was faster
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
   securitySchemes:
     keycloak:
       type: http
@@ -71,3 +302,185 @@ components:
           description: Candidate groups that decide which tasks reach this user's inbox
           items:
             type: string
+    Problem:
+      type: object
+      description: An error in the format of RFC 9457
+      required: [title, status]
+      properties:
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+          description: A sentence that can be shown to the user
+        code:
+          type: string
+          description: Stable name of the error, such as TASK_ALREADY_CLAIMED
+    NewEnquiry:
+      type: object
+      required: [subject, question]
+      properties:
+        subject:
+          type: string
+          minLength: 3
+          maxLength: 120
+        question:
+          type: string
+          minLength: 10
+          maxLength: 4000
+    EnquiryStatus:
+      type: string
+      enum: [OPEN, ANSWERED]
+    Enquiry:
+      type: object
+      required: [id, reference, subject, status, submittedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          examples: [EN-2026-000001]
+        subject:
+          type: string
+        status:
+          $ref: '#/components/schemas/EnquiryStatus'
+        submittedAt:
+          type: string
+          format: date-time
+    EnquiryDetails:
+      type: object
+      required: [enquiry, question, timeline]
+      properties:
+        enquiry:
+          $ref: '#/components/schemas/Enquiry'
+        question:
+          type: string
+        answer:
+          type: string
+        timeline:
+          type: array
+          description: What happened, oldest first
+          items:
+            $ref: '#/components/schemas/TimelineEntry'
+    TimelineEntry:
+      type: object
+      required: [type, occurredAt]
+      properties:
+        type:
+          type: string
+          examples: [ENQUIRY_SUBMITTED]
+        occurredAt:
+          type: string
+          format: date-time
+    TaskScope:
+      type: string
+      description: MINE lists tasks the caller has claimed, GROUPS lists unclaimed tasks of their groups
+      enum: [MINE, GROUPS]
+    TaskSummary:
+      type: object
+      required: [id, name, formKey, reference, title, createdAt, claim]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          description: The step's name in the process diagram
+        formKey:
+          type: string
+        reference:
+          type: string
+          description: The case this task belongs to
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        dueAt:
+          type: string
+          format: date-time
+        claim:
+          $ref: '#/components/schemas/TaskClaim'
+    TaskClaim:
+      type: string
+      description: Who works on the task. OPEN means nobody yet.
+      enum: [OPEN, MINE, COLLEAGUE]
+    TaskPage:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskSummary'
+        total:
+          type: integer
+          format: int64
+    TaskDetails:
+      type: object
+      required: [task, context]
+      properties:
+        task:
+          $ref: '#/components/schemas/TaskSummary'
+        context:
+          $ref: '#/components/schemas/TaskContext'
+    TaskContext:
+      description: What the user needs to see to do the task. One type per form.
+      oneOf:
+        - $ref: '#/components/schemas/AnswerEnquiryContext'
+      discriminator:
+        propertyName: formKey
+        mapping:
+          'pt:answer-enquiry': '#/components/schemas/AnswerEnquiryContext'
+    AnswerEnquiryContext:
+      type: object
+      required: [formKey, applicantName, question, submittedAt]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:answer-enquiry']
+        applicantName:
+          type: string
+        question:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+    TaskSubmission:
+      description: The result of a task. One type per form, never raw process variables.
+      oneOf:
+        - $ref: '#/components/schemas/AnswerEnquirySubmission'
+      discriminator:
+        propertyName: formKey
+        mapping:
+          'pt:answer-enquiry': '#/components/schemas/AnswerEnquirySubmission'
+    AnswerEnquirySubmission:
+      type: object
+      required: [formKey, answer]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:answer-enquiry']
+        answer:
+          type: string
+          minLength: 10
+          maxLength: 4000
+    Incident:
+      type: object
+      required: [id, processName, step, message, occurredAt]
+      properties:
+        id:
+          type: string
+        processName:
+          type: string
+        step:
+          type: string
+          description: ID of the failed step in the process diagram
+        businessKey:
+          type: string
+        message:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time

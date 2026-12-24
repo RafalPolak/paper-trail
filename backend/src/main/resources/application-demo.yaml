@@ -1,0 +1,4 @@
+# Everything happens in minutes, so a demo can show what normally takes weeks.
+papertrail:
+  sla:
+    enquiryAnswer: 5m

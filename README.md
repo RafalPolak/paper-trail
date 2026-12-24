@@ -2,7 +2,7 @@
 
 A fictional permit office that runs on BPMN processes. Applicants and staff only ever see our own UI. The process engine, [Operaton](https://operaton.org), is embedded in the backend and never exposed.
 
-**Status:** Phase 0 is done: the foundations, with sign-in working end to end. The first process arrives in Phase 1. See the [plan](docs/PLAN.md) and the [decision records](docs/adr/README.md).
+**Status:** Phase 1 is done. The first process, *General enquiry*, runs end to end. Six more follow. See the [plan](docs/PLAN.md) and the [decision records](docs/adr/README.md).
 
 | Folder | What's in it |
 |---|---|
@@ -36,6 +36,11 @@ Open <http://localhost:8090> and sign in as any demo user. The password is alway
 | `charles` | Appeals chair |
 | `adam` | Administrator |
 
+**Try the first process:**
+1. Sign in as `alice` and ask a question.
+2. Sign in as `carol` in a private window. Open *Group tasks*, claim the task and answer it. You have five minutes before it is overdue.
+3. Find the email at <http://localhost:8026>, and the answer with its history on Alice's page.
+
 Emails the system sends show up at <http://localhost:8026>. To change ports, copy `.env.example` to `.env`.
 
 Stop the demo and delete its data:
@@ -43,6 +48,8 @@ Stop the demo and delete its data:
 ```powershell
 docker compose --profile demo down -v
 ```
+
+**If a build fails with a certificate error** (`PKIX path building failed`, `UNABLE_TO_VERIFY_LEAF_SIGNATURE`): an antivirus program or company proxy replaces HTTPS certificates with its own, and containers don't know that one. Add an exception for `repo.maven.apache.org` and `registry.npmjs.org` there.
 
 These passwords are public. Never put this setup on a network.
 
@@ -72,6 +79,7 @@ cd frontend; npm install; npm start
 |---|---|
 | Backend, processes and decision tables | `cd backend; .\mvnw.cmd verify` (needs Docker) |
 | Frontend | `cd frontend; npm test` |
+| Mutation tests, also run every night | `cd backend; .\mvnw.cmd -Pmutation test-compile org.pitest:pitest-maven:mutationCoverage` |
 | Models | `cd processes; npm install; npm run lint` |
 | Whole system | `docker compose --profile e2e up --build --abort-on-container-exit --exit-code-from e2e` |
 

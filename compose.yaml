@@ -80,7 +80,11 @@ services:
       DB_PASSWORD: papertrail
       OIDC_ISSUER_URI: *issuer
       OIDC_JWK_SET_URI: http://keycloak:8080/realms/paper-trail/protocol/openid-connect/certs
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
     depends_on:
+      mailpit:
+        condition: service_healthy
       postgres:
         condition: service_healthy
       keycloak:
@@ -107,6 +111,7 @@ services:
     environment:
       CI: 'true'
       BASE_URL: *web-origin
+      MAILPIT_URL: http://mailpit:8025
       # The browser keeps using the public addresses, but connects to the containers.
       HOST_RULES: >-
         MAP localhost:${WEB_PORT:-8090} frontend:8080,

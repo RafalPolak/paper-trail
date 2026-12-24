@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_Enquiry" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.40.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
+  <bpmn:process id="pt-enquiry" name="General enquiry" isExecutable="true" camunda:historyTimeToLive="P180D">
+    <bpmn:startEvent id="Event_EnquiryReceived" name="Enquiry received">
+      <bpmn:outgoing>Flow_Received_Answer</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_AnswerEnquiry" name="Answer enquiry" camunda:formKey="pt:answer-enquiry" camunda:candidateGroups="clerks" camunda:dueDate="${sla.dueDate(&#39;enquiryAnswer&#39;)}">
+      <bpmn:incoming>Flow_Received_Answer</bpmn:incoming>
+      <bpmn:outgoing>Flow_Answer_Send</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_SendAnswer" name="Send answer" camunda:asyncBefore="true" camunda:delegateExpression="${sendEnquiryAnswer}">
+      <bpmn:extensionElements>
+        <camunda:failedJobRetryTimeCycle>R3/PT1M</camunda:failedJobRetryTimeCycle>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Answer_Send</bpmn:incoming>
+      <bpmn:outgoing>Flow_Send_Answered</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Event_EnquiryAnswered" name="Enquiry answered">
+      <bpmn:incoming>Flow_Send_Answered</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_Received_Answer" sourceRef="Event_EnquiryReceived" targetRef="Task_AnswerEnquiry" />
+    <bpmn:sequenceFlow id="Flow_Answer_Send" sourceRef="Task_AnswerEnquiry" targetRef="Task_SendAnswer" />
+    <bpmn:sequenceFlow id="Flow_Send_Answered" sourceRef="Task_SendAnswer" targetRef="Event_EnquiryAnswered" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_pt-enquiry">
+    <bpmndi:BPMNPlane id="BPMNPlane_pt-enquiry" bpmnElement="pt-enquiry">
+      <bpmndi:BPMNShape id="Event_EnquiryReceived_di" bpmnElement="Event_EnquiryReceived">
+        <dc:Bounds x="57" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_AnswerEnquiry_di" bpmnElement="Task_AnswerEnquiry">
+        <dc:Bounds x="175" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_SendAnswer_di" bpmnElement="Task_SendAnswer">
+        <dc:Bounds x="325" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_EnquiryAnswered_di" bpmnElement="Event_EnquiryAnswered">
+        <dc:Bounds x="507" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Received_Answer_di" bpmnElement="Flow_Received_Answer">
+        <di:waypoint x="93" y="70" />
+        <di:waypoint x="175" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Answer_Send_di" bpmnElement="Flow_Answer_Send">
+        <di:waypoint x="275" y="70" />
+        <di:waypoint x="325" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Send_Answered_di" bpmnElement="Flow_Send_Answered">
+        <di:waypoint x="425" y="70" />
+        <di:waypoint x="507" y="70" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

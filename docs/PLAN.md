@@ -1,6 +1,6 @@
 # Paper Trail: Implementation Plan
 
-> **Status:** v2 (2026-12-24). Engine decided: **Operaton**. **Phase 0 is done**, all seven checks passed. Next is Phase 1.
+> **Status:** v2 (2026-12-24). Engine decided: **Operaton**. **Phases 0 and 1 are done.** Next is Phase 2.
 > **Scope:** A Java/Spring Boot + Angular application that runs 7 BPMN processes and 3 DMN models on Operaton, the open-source fork of Camunda 7, embedded in our backend. Models are drawn in Camunda Modeler. All human work happens in our own UI.
 > Items marked **[Check]** were proven with a small prototype in Phase 0. [§13](#13-phase-0-checks) has the results.
 
@@ -339,8 +339,7 @@ flowchart TB
 Inside each domain module:
 
 ```
-permit/
-  api/                     types other modules may use (events, query interfaces)
+permit/                    types other modules may use
   domain/                  aggregate, value objects, status rules (no Spring, no engine)
   application/             use cases and outbound ports
   adapter/in/web/          REST controllers (implement the generated interfaces)
@@ -394,7 +393,7 @@ sequenceDiagram
 
 ### 5.5 Task inbox and task actions
 
-- **Inbox:** task query by assignee or candidate groups → business keys for that page → one domain query for the details. Three queries per page, however many rows.
+- **Inbox:** task query by assignee or candidate groups → business keys for that page → one domain query for the details. The number of queries doesn't depend on the number of rows.
 - **Claim:** if someone else was faster, the API returns 409. Only the assignee can complete a task.
 - **Typed actions:** `POST /api/tasks/{id}/completion` takes one payload type per `formKey`. A registry maps each `formKey` to its handler.
 - **Consistency tests** read the BPMN files and fail the build when:
@@ -463,7 +462,7 @@ frontend/src/app/
     admin/       process monitor, incidents and retry, declare moratorium, run renewal scan
 ```
 
-- **Task form registry:** maps each `formKey` to a component. The build extracts all form keys from the BPMN files, and a unit test checks that each one is registered. An unknown key shows an "unsupported task" message.
+- **Task form registry:** maps each `formKey` to a component. The keys come from the API contract, so a missing form doesn't compile. A backend test compares the contract with the BPMN files.
 - **Task forms (16):** `answer-enquiry`, `verify-identity`, `verify-documents`, `schedule-inspection`, `reassign-inspection`, `record-inspection`, `structural-review`, `departmental-review`, `decide-application`, `supervisor-signoff`, `review-overdue-case`, `assess-moratorium`, `appeal-admissibility`, `panel-vote`, `chair-decision`, `contact-holder`.
 - **State:** signals and small feature services. No NgRx unless the app outgrows this. The inbox refreshes by polling.
 
@@ -492,8 +491,8 @@ One PostgreSQL database. Flyway manages both our tables and the engine's `ACT_*`
 
 | Table | Key columns |
 |---|---|
-| `applicant` | id, keycloak_sub, name, email, verification_status |
-| `enquiry` | id, applicant_id, subject, body, answer, status |
+| `applicant` | id, username, name, email, verification_status |
+| `enquiry` | id, reference (`EN-2026-000001`), applicant (username, name, email), subject, question, status, answer, answered_by |
 | `permit_application` | id, reference (`PT-2026-000123`), applicant_id, permit_type, site_address, region, estimated_cost, heritage_zone, flood_zone, status, risk_level, fee, decision, decided_by, signed_off_by, appeal_used, version |
 | `document` | id, application_id, type, filename, content_type, size, storage_key, submission_round |
 | `document_check` | id, application_id, complete, missing_types, checked_by |
@@ -502,8 +501,8 @@ One PostgreSQL database. Flyway manages both our tables and the engine's `ACT_*`
 | `payment` | id, application_id, amount, status |
 | `appeal`, `appeal_vote` | grounds, admissible, outcome; member, vote (unique per appeal and member) |
 | `permit` | id, application_id, number, issued_at, expires_at |
-| `case_event` | id, business_type, business_id, type, actor, occurred_at, details |
-| `notification` | id, dedupe_key (unique), recipient, template, status |
+| `case_event` | id, case_id, type, actor, occurred_at |
+| `notification` | dedupe_key, recipient, subject, sent_at |
 
 ---
 
@@ -553,7 +552,7 @@ Written up in `processes/README.md` and enforced where possible by **bpmnlint** 
 
 - The BPMN library checks coverage **per test class**, so each process has exactly one process test class. That makes the class threshold a per-process threshold. It also writes an HTML report with the covered paths drawn on the diagram.
 - It **doesn't cover DMN**, so we record which rules matched with a listener of our own and compare them with the rules in the file.
-- **Mutation testing** (PIT, nightly) on the domain and use cases shows whether the tests would actually catch a bug.
+- **Mutation testing** (PIT, nightly) on the domain classes shows whether the tests would actually catch a bug.
 
 ---
 
@@ -625,7 +624,7 @@ docker compose --profile e2e up --build --abort-on-container-exit --exit-code-fr
 3. **backend:** all backend tests and gates. Publishes the JaCoCo and BPMN coverage reports.
 4. **frontend:** lint, tests with coverage, production build.
 5. **e2e:** Playwright on the compose stack, with traces kept on failure.
-6. **nightly** (from Phase 1, when there is domain code to test): mutation testing and dependency audit.
+6. **nightly:** mutation testing of the business rules, and an audit of the npm dependencies.
 
 ---
 
@@ -636,7 +635,7 @@ docker compose --profile e2e up --build --abort-on-container-exit --exit-code-fr
 | Phase | Scope | Size |
 |---|---|---|
 | **0: Foundations** (done) | Project scaffolding, compose profiles, Keycloak realm, CI with all gates, and the [Phase 0 checks](#13-phase-0-checks) | M |
-| **1: P1 end to end** | Sign-in, engine integration, inbox, task actions, first form, async email, timeline, error handling. Every later phase reuses this. | L |
+| **1: P1 end to end** (done) | Sign-in, engine integration, inbox, task actions, first form, async email, timeline, error handling. Every later phase reuses this. | L |
 | **2: P2 Applicant verification** | Profile, pre-check, identity form | S |
 | **3: P3 Document check** | Upload and storage, screening, resubmission, reminders. Uses a temporary mini P5 that only calls P3. | M |
 | **4: P4 Inspector visit** | First decision table, scheduling, escalation, remediation loop | M |

@@ -1,0 +1,126 @@
+package io.papertrail;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import io.papertrail.api.generated.model.TaskContext;
+import io.papertrail.api.generated.model.TaskSubmission;
+import io.papertrail.support.IntegrationTest;
+import io.papertrail.tasks.internal.TaskActions;
+import io.papertrail.workflow.ExternalSideEffect;
+import io.papertrail.workflow.internal.Sla;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.operaton.bpm.engine.delegate.JavaDelegate;
+import org.operaton.bpm.model.bpmn.Bpmn;
+import org.operaton.bpm.model.bpmn.BpmnModelInstance;
+import org.operaton.bpm.model.bpmn.instance.ServiceTask;
+import org.operaton.bpm.model.bpmn.instance.UserTask;
+import org.operaton.bpm.model.xml.instance.ModelElementInstance;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.core.io.support.ResourcePatternResolver;
+import org.springframework.web.util.HtmlUtils;
+
+/** Diagrams and code are edited in different tools. These tests fail when they drift apart. */
+@IntegrationTest
+class ModelConsistencyIT {
+
+    private static final Pattern BEAN_IN_EXPRESSION = Pattern.compile("[$#]\\{\\s*([a-zA-Z]\\w*)\\s*[.}]");
+    private static final Pattern DEADLINE = Pattern.compile("sla\\.\\w+\\('(\\w+)'\\)");
+
+    @Autowired
+    ApplicationContext context;
+
+    @Autowired
+    ResourcePatternResolver resources;
+
+    @Autowired
+    TaskActions taskActions;
+
+    @Autowired
+    Sla sla;
+
+    private final List<BpmnModelInstance> models = new ArrayList<>();
+    private final StringBuilder sources = new StringBuilder();
+
+    @BeforeEach
+    void readModels() throws IOException {
+        for (var file : resources.getResources("classpath:bpmn/*.bpmn")) {
+            // Quotes inside attributes are stored as &#39;
+            sources.append(HtmlUtils.htmlUnescape(file.getContentAsString(StandardCharsets.UTF_8)));
+            models.add(Bpmn.readModelFromStream(file.getInputStream()));
+        }
+        assertThat(models).isNotEmpty();
+    }
+
+    @Test
+    void everyFormHasAHandlerAndAPlaceInTheApi() {
+        var formKeys = all(UserTask.class).stream().map(UserTask::getOperatonFormKey).collect(Collectors.toSet());
+
+        assertThat(formKeys).as("user tasks without a form key").doesNotContainNull();
+        assertThat(taskActions.formKeys()).as("handlers").isEqualTo(formKeys);
+        assertThat(formKeysInApi(TaskContext.class)).as("TaskContext in openapi.yaml").isEqualTo(formKeys);
+        assertThat(formKeysInApi(TaskSubmission.class)).as("TaskSubmission in openapi.yaml").isEqualTo(formKeys);
+    }
+
+    @Test
+    void everyDelegateExistsAndIsUsed() {
+        var usedByModels = all(ServiceTask.class).stream()
+                .map(ServiceTask::getOperatonDelegateExpression)
+                .map(expression -> expression.replaceAll("[${}]", ""))
+                .collect(Collectors.toSet());
+
+        assertThat(context.getBeansOfType(JavaDelegate.class).keySet()).isEqualTo(usedByModels);
+    }
+
+    @Test
+    void expressionsOnlyCallExistingBeans() {
+        var names = find(BEAN_IN_EXPRESSION);
+
+        assertThat(names).allSatisfy(name -> assertThat(context.containsBean(name)).as(name).isTrue());
+    }
+
+    @Test
+    void everyDeadlineIsConfigured() {
+        assertThat(find(DEADLINE)).isNotEmpty().allSatisfy(
+                name -> assertThatCode(() -> sla.duration(name)).doesNotThrowAnyException());
+    }
+
+    @Test
+    void stepsWithExternalSideEffectsRunInTheBackground() {
+        for (var task : all(ServiceTask.class)) {
+            var bean = task.getOperatonDelegateExpression().replaceAll("[${}]", "");
+            if (context.findAnnotationOnBean(bean, ExternalSideEffect.class) != null) {
+                assertThat(task.isOperatonAsyncBefore()).as("%s is asynchronous before", task.getId()).isTrue();
+            }
+        }
+    }
+
+    private <T extends ModelElementInstance> List<T> all(Class<T> type) {
+        return models.stream().flatMap(model -> model.getModelElementsByType(type).stream()).toList();
+    }
+
+    private Set<String> find(Pattern pattern) {
+        return pattern.matcher(sources).results()
+                .map(match -> match.group(1))
+                .collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    private static Set<String> formKeysInApi(Class<?> type) {
+        return Arrays.stream(AnnotatedElementUtils.findMergedAnnotation(type, JsonSubTypes.class).value())
+                .map(JsonSubTypes.Type::name)
+                .collect(Collectors.toSet());
+    }
+}

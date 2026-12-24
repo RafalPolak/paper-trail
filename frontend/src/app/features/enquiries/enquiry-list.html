@@ -1,0 +1,33 @@
+<header>
+  <h1>My questions</h1>
+  <a matButton="filled" routerLink="/enquiries/new">Ask a question</a>
+</header>
+
+@if (enquiries.hasValue()) {
+  <ul>
+    @for (enquiry of enquiries.value(); track enquiry.id) {
+      <li>
+        <div>
+          <a [routerLink]="['/enquiries', enquiry.id]">{{ enquiry.subject }}</a>
+          <p>{{ enquiry.reference }}, sent {{ formatDateTime(enquiry.submittedAt) }}</p>
+        </div>
+        <pt-enquiry-state [status]="enquiry.status" />
+      </li>
+    } @empty {
+      <li class="empty">
+        <p>
+          Not sure whether you need a permit, or which documents to bring? Ask us. A clerk answers
+          by email, and you can follow the answer here.
+        </p>
+      </li>
+    }
+  </ul>
+} @else if (enquiries.error()) {
+  <pt-error-notice
+    [error]="enquiries.error()"
+    retryLabel="Try again"
+    (retry)="enquiries.reload()"
+  />
+} @else {
+  <div class="skeleton" role="status" aria-label="Loading your questions"></div>
+}

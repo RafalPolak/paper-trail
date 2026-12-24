@@ -1,0 +1,48 @@
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  position: relative;
+  display: grid;
+  gap: 0.125rem;
+  padding: 0 0 1.25rem 1.75rem;
+
+  // The stamp
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.3rem;
+    width: 0.625rem;
+    height: 0.625rem;
+    border: 2px solid var(--mat-sys-primary);
+    border-radius: 50%;
+    background: var(--mat-sys-surface);
+  }
+
+  // The trail to the next stamp
+  &:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 0.375rem;
+    top: 1.25rem;
+    bottom: -0.1rem;
+    border-left: 2px dotted var(--mat-sys-outline);
+  }
+
+  &:last-child {
+    padding-bottom: 0;
+
+    &::before {
+      background: var(--mat-sys-primary);
+    }
+  }
+}
+
+time {
+  color: var(--pt-muted);
+  font: var(--mat-sys-body-medium);
+}

@@ -18,6 +18,9 @@ spring:
           issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8180/realms/paper-trail}
           jwk-set-uri: ${OIDC_JWK_SET_URI:http://localhost:8180/realms/paper-trail/protocol/openid-connect/certs}
           audiences: paper-trail-api
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1026}
   mvc:
     problemdetails:
       enabled: true
@@ -27,6 +30,10 @@ server:
   shutdown: graceful
 
 management:
+  health:
+    # Without a mail server, emails wait and retry. That is no reason to stop serving users.
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:
@@ -54,3 +61,10 @@ operaton:
       enabled: false
     metrics:
       enabled: false
+
+papertrail:
+  email:
+    sender: Paper Trail <permits@paper-trail.example>
+  # Deadlines used by the BPMN models, see ADR-009.
+  sla:
+    enquiryAnswer: 3d

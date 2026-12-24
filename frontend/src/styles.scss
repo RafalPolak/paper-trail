@@ -5,11 +5,36 @@ html {
 
   @include mat.theme(
     (
-      color: mat.$azure-palette,
+      color: mat.$cyan-palette,
       typography: system-ui,
       density: 0,
     )
   );
+
+  // The stock cyan palette glows. These are the same hue, quiet enough for a full working day.
+  @include mat.theme-overrides(
+    (
+      primary: light-dark(#0b5f66, #8bd3d8),
+      on-primary: light-dark(#ffffff, #00363a),
+      primary-container: light-dark(#d3ecee, #174a4f),
+      on-primary-container: light-dark(#0a4a50, #c9ecee),
+    )
+  );
+
+  // The bar at the top: deep teal ink in both themes.
+  --pt-shell: light-dark(#0b4a50, #0a3237);
+  --pt-on-shell: #f2fbfc;
+
+  // Secondary text. Material's own shade is hard to tell from normal text with this palette.
+  --pt-muted: color-mix(in srgb, var(--mat-sys-on-surface) 72%, var(--mat-sys-surface));
+
+  accent-color: var(--mat-sys-primary);
+  scrollbar-color: var(--mat-sys-outline) transparent;
+}
+
+::selection {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
 }
 
 body {
@@ -20,5 +45,19 @@ body {
 }
 
 h1 {
-  font: var(--mat-sys-headline-medium);
+  margin-block: 0 1rem;
+  font: var(--mat-sys-headline-small);
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+h2 {
+  margin-block: 1.5rem 0.5rem;
+  font: var(--mat-sys-title-medium);
+  font-weight: 600;
+}
+
+main a {
+  color: var(--mat-sys-primary);
+  text-underline-offset: 0.2em;
 }

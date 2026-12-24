@@ -1,0 +1,21 @@
+<a routerLink="/enquiries">Back to my questions</a>
+<h1>Ask a question</h1>
+
+<form [formGroup]="form" (ngSubmit)="send()">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>What is it about?</mat-label>
+    <input matInput formControlName="subject" maxlength="120" required />
+    <mat-hint>A few words, such as "Permit for a garden shed".</mat-hint>
+    <mat-error>Write at least 3 characters.</mat-error>
+  </mat-form-field>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Your question</mat-label>
+    <textarea matInput formControlName="question" rows="8" maxlength="4000" required></textarea>
+    <mat-hint>Sizes, addresses and dates help us answer in one go.</mat-hint>
+    <mat-error>Write at least 10 characters.</mat-error>
+  </mat-form-field>
+  @if (error(); as problem) {
+    <pt-error-notice [error]="problem" />
+  }
+  <button matButton="filled" type="submit" [disabled]="busy()">Send question</button>
+</form>

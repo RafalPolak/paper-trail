@@ -14,10 +14,6 @@
       <dd>{{ me.value().username }}</dd>
       <dt>Roles</dt>
       <dd>{{ roles().join(', ') || 'None yet' }}</dd>
-      @if (me.value().groups.length > 0) {
-        <dt>Task groups</dt>
-        <dd>{{ me.value().groups.join(', ') }}</dd>
-      }
     </dl>
   </section>
 }

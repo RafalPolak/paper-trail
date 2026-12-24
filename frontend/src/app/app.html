@@ -1,11 +1,22 @@
 <header>
-  <mat-toolbar>
+  <div class="bar">
     <a class="brand" routerLink="/">Paper Trail</a>
     @if (session.me.hasValue()) {
+      <nav aria-label="Main">
+        @for (destination of destinations(); track destination.path) {
+          <a
+            [routerLink]="destination.path"
+            routerLinkActive="current"
+            ariaCurrentWhenActive="page"
+          >
+            {{ destination.label }}
+          </a>
+        }
+      </nav>
       <span class="user">{{ session.me.value().displayName }}</span>
       <button matButton type="button" (click)="session.signOut()">Sign out</button>
     }
-  </mat-toolbar>
+  </div>
 </header>
 
 <main>

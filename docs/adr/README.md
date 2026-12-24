@@ -6,7 +6,12 @@ Each record states one decision, why we made it, and what it costs. Written when
 |---|---|
 | [001](001-embedded-operaton.md) | Embedded Operaton as the process engine |
 | [002](002-modular-monolith.md) | Modular monolith with an isolated engine |
+| [003](003-backend-is-the-only-entry-point.md) | The backend is the only entry point |
+| [004](004-domain-data-stays-out-of-the-engine.md) | Domain data stays out of the engine |
 | [005](005-transactions-and-async-jobs.md) | One transaction, async jobs for side effects |
+| [006](006-task-inbox.md) | The inbox reads tasks directly from the engine |
+| [007](007-typed-task-actions.md) | Every form has a typed action |
+| [009](009-deadlines-from-configuration.md) | Deadlines come from configuration |
 | [010](010-contract-first-api.md) | Contract-first API, generated on every build |
 | [011](011-identity-and-authorization.md) | Keycloak for sign-in, authorization in our API |
 | [012](012-testing-and-coverage-gates.md) | 95% coverage gates, including models |

@@ -1,15 +1,69 @@
-.brand {
-  color: inherit;
-  text-decoration: none;
+header {
+  background: var(--pt-shell);
+  color: var(--pt-on-shell);
 }
 
-.user {
-  margin-inline: auto 0.5rem;
-  font: var(--mat-sys-body-medium);
+.bar,
+main {
+  box-sizing: border-box;
+  max-width: 76rem;
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.5rem;
+  min-height: 3.5rem;
+
+  // Material reads these, so the button matches the bar in every state.
+  --mat-button-text-label-text-color: var(--pt-on-shell);
+  --mat-button-text-state-layer-color: var(--pt-on-shell);
+  --mat-button-text-ripple-color: color-mix(in srgb, var(--pt-on-shell) 15%, transparent);
 }
 
 main {
-  max-width: 72rem;
-  margin-inline: auto;
-  padding: 1.5rem;
+  padding-block: 1.5rem 4rem;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+
+  &:focus-visible {
+    outline: 2px solid currentcolor;
+    outline-offset: -2px;
+  }
+}
+
+.brand {
+  font: var(--mat-sys-title-medium);
+  font-weight: 700;
+}
+
+nav {
+  display: flex;
+  align-self: stretch;
+
+  a {
+    display: flex;
+    align-items: center;
+    padding: 0.25rem 1rem;
+    border-block: 3px solid transparent;
+
+    &:hover {
+      background: color-mix(in srgb, currentcolor 10%, transparent);
+    }
+
+    &.current {
+      border-bottom-color: currentcolor;
+      font-weight: 600;
+    }
+  }
+}
+
+.user {
+  margin-inline-start: auto;
 }

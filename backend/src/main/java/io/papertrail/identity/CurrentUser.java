@@ -12,9 +12,11 @@ import org.springframework.security.oauth2.jwt.Jwt;
 /**
  * The signed-in user, read from their access token.
  *
+ * @param username identifies the user in our data and in the engine. Keycloak doesn't allow changing it.
  * @param groups candidate groups, used to route process tasks
  */
-public record CurrentUser(String id, String username, String displayName, Set<Role> roles, Set<String> groups) {
+public record CurrentUser(
+        String id, String username, String displayName, String email, Set<Role> roles, Set<String> groups) {
 
     public CurrentUser {
         roles = Set.copyOf(roles);
@@ -27,6 +29,7 @@ public record CurrentUser(String id, String username, String displayName, Set<Ro
                 token.getSubject(),
                 username,
                 Optional.ofNullable(token.getClaimAsString("name")).orElse(username),
+                token.getClaimAsString("email"),
                 rolesOf(token),
                 new TreeSet<>(Optional.ofNullable(token.getClaimAsStringList("groups")).orElse(List.of())));
     }

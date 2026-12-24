@@ -1,16 +1,19 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { Me } from '../../api/models';
 import { FIONA, fakeSignIn } from '../../core/auth/session.testing';
 import { Home } from './home';
 
 describe('Home', () => {
   function render() {
-    TestBed.configureTestingModule({ providers: fakeSignIn().providers });
+    TestBed.configureTestingModule({ providers: [...fakeSignIn().providers, provideRouter([])] });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
     return {
+      navigate,
       element: fixture.nativeElement as HTMLElement,
       async respond(me: Me) {
         http.expectOne('/api/me').flush(me);
@@ -34,23 +37,30 @@ describe('Home', () => {
     expect(render().element.querySelector('mat-progress-bar')).not.toBeNull();
   });
 
-  it('greets the user and lists their roles and task groups', async () => {
-    const { element, respond } = render();
+  it('sends people straight to their work', async () => {
+    const { navigate, respond } = render();
 
     await respond(FIONA);
 
-    expect(element.textContent).toContain('Welcome, Fiona Fire');
-    expect(element.textContent).toContain('Department reviewer');
-    expect(element.textContent).toContain('dept-fire');
+    expect(navigate).toHaveBeenCalledWith('/inbox', { replaceUrl: true });
   });
 
-  it('explains when a user has no roles or groups', async () => {
+  it('greets users who have no work here yet', async () => {
+    const { element, navigate, respond } = render();
+
+    await respond({ ...FIONA, displayName: 'Adam Admin', roles: ['ADMIN'], groups: [] });
+
+    expect(element.textContent).toContain('Welcome, Adam Admin');
+    expect(element.textContent).toContain('Administrator');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('explains when a user has no roles', async () => {
     const { element, respond } = render();
 
     await respond({ ...FIONA, roles: [], groups: [] });
 
     expect(element.textContent).toContain('None yet');
-    expect(element.textContent).not.toContain('Task groups');
   });
 
   it('offers to try again when the profile cannot be loaded', async () => {

@@ -1,0 +1,113 @@
+mat-tab-nav-panel {
+  display: block;
+  padding-top: 1rem;
+}
+
+.count {
+  margin-inline-start: 0.5rem;
+  padding: 0 0.5rem;
+  border-radius: var(--mat-sys-corner-full);
+  background: var(--mat-sys-surface-container-highest);
+  color: var(--pt-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  padding: 0.5rem 1rem 0.5rem 0;
+  color: var(--pt-muted);
+  font: var(--mat-sys-label-large);
+  text-align: start;
+}
+
+td {
+  padding: 0.75rem 1rem 0.75rem 0;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  vertical-align: top;
+}
+
+// The link covers its whole row, so the row is easy to hit.
+tbody tr {
+  position: relative;
+
+  &:hover {
+    background: var(--mat-sys-surface-container);
+  }
+
+  &:has(a:focus-visible) {
+    outline: 2px solid var(--mat-sys-primary);
+  }
+}
+
+.about a {
+  color: var(--mat-sys-on-surface);
+  font-weight: 600;
+  text-decoration: none;
+  outline: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+}
+
+.reference {
+  display: block;
+  color: var(--pt-muted);
+  font: var(--mat-sys-body-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.received {
+  color: var(--pt-muted);
+  white-space: nowrap;
+}
+
+.more {
+  color: var(--pt-muted);
+}
+
+.empty {
+  padding: 2.5rem 0;
+  max-width: 65ch;
+}
+
+.skeleton div {
+  height: 3.5rem;
+  margin-bottom: 0.5rem;
+  border-radius: var(--mat-sys-corner-small);
+  background: var(--mat-sys-surface-container);
+}
+
+@media (width < 45rem) {
+  thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.25rem 1rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  td {
+    padding: 0;
+    border: 0;
+  }
+
+  .about {
+    grid-column: 1 / -1;
+  }
+
+  .received {
+    display: none;
+  }
+}

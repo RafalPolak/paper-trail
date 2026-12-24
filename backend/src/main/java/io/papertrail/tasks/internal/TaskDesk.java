@@ -1,0 +1,106 @@
+package io.papertrail.tasks.internal;
+
+import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.mapping;
+import static java.util.stream.Collectors.toSet;
+
+import io.papertrail.api.generated.model.TaskContext;
+import io.papertrail.api.generated.model.TaskScope;
+import io.papertrail.api.generated.model.TaskSubmission;
+import io.papertrail.identity.CurrentUser;
+import io.papertrail.shared.ProblemException;
+import io.papertrail.tasks.TaskSubject;
+import io.papertrail.workflow.TaskInbox;
+import io.papertrail.workflow.WorkItem;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Lets people work on tasks, and checks that they may. A task is visible to its candidate groups and to
+ * the person who claimed it. Only that person can finish it. Everyone else gets "not found".
+ */
+@Service
+@Transactional
+class TaskDesk {
+
+    record DescribedTask(WorkItem item, TaskSubject subject) {}
+
+    record Page(List<DescribedTask> tasks, long total) {}
+
+    private final TaskInbox inbox;
+    private final TaskActions actions;
+
+    TaskDesk(TaskInbox inbox, TaskActions actions) {
+        this.inbox = inbox;
+        this.actions = actions;
+    }
+
+    @Transactional(readOnly = true)
+    public Page list(TaskScope scope, int page, int size, CurrentUser user) {
+        var found =
+                switch (scope) {
+                    case MINE -> inbox.findClaimedBy(user.username(), page, size);
+                    case GROUPS -> inbox.findUnclaimed(user.groups(), page, size);
+                };
+        return new Page(describe(found.items()), found.total());
+    }
+
+    @Transactional(readOnly = true)
+    public DescribedTask get(String taskId, CurrentUser user) {
+        return describe(List.of(findVisible(taskId, user))).getFirst();
+    }
+
+    @Transactional(readOnly = true)
+    public TaskContext context(WorkItem item) {
+        return actions.context(item);
+    }
+
+    public void claim(String taskId, CurrentUser user) {
+        inbox.claim(findVisible(taskId, user).id(), user.username());
+    }
+
+    public void release(String taskId, CurrentUser user) {
+        inbox.release(findOwn(taskId, user).id(), user.username());
+    }
+
+    /** The case and the process change together, or not at all (ADR-005). */
+    public void complete(String taskId, TaskSubmission submission, CurrentUser user) {
+        var item = findOwn(taskId, user);
+        var variables = actions.complete(item, submission, user);
+        inbox.complete(item.id(), user.username(), variables);
+    }
+
+    private WorkItem findOwn(String taskId, CurrentUser user) {
+        var item = findVisible(taskId, user);
+        if (!item.isAssignedTo(user.username())) {
+            throw ProblemException.forbidden("TASK_NOT_CLAIMED", "Claim this task before you work on it.");
+        }
+        return item;
+    }
+
+    private WorkItem findVisible(String taskId, CurrentUser user) {
+        return inbox.find(taskId)
+                .filter(item -> isVisible(item, user))
+                .orElseThrow(() -> ProblemException.notFound(
+                        "TASK_NOT_FOUND", "This task is already done, or it isn't one of yours."));
+    }
+
+    private boolean isVisible(WorkItem item, CurrentUser user) {
+        return item.isAssignedTo(user.username())
+                || !Collections.disjoint(inbox.candidateGroups(item.id()), user.groups());
+    }
+
+    private List<DescribedTask> describe(List<WorkItem> items) {
+        Map<String, TaskSubject> subjects = new HashMap<>();
+        items.stream()
+                .collect(groupingBy(WorkItem::formKey, mapping(WorkItem::businessKey, toSet())))
+                .forEach((formKey, businessKeys) -> subjects.putAll(actions.describe(formKey, businessKeys)));
+        return items.stream()
+                .map(item -> new DescribedTask(item, subjects.get(item.businessKey())))
+                .toList();
+    }
+}

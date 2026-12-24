@@ -1,0 +1,90 @@
+<h1>Inbox</h1>
+
+<nav
+  mat-tab-nav-bar
+  mat-stretch-tabs="false"
+  mat-align-tabs="start"
+  [tabPanel]="panel"
+  aria-label="Whose tasks"
+>
+  <a mat-tab-link routerLink="/inbox" [active]="scope() === 'MINE'">
+    My tasks
+    @if (tasks.hasValue()) {
+      <span class="count">{{ tasks.value().MINE.total }}</span>
+    }
+  </a>
+  <a
+    mat-tab-link
+    routerLink="/inbox"
+    [queryParams]="{ tab: 'group' }"
+    [active]="scope() === 'GROUPS'"
+  >
+    Group tasks
+    @if (tasks.hasValue()) {
+      <span class="count">{{ tasks.value().GROUPS.total }}</span>
+    }
+  </a>
+</nav>
+
+<mat-tab-nav-panel #panel>
+  @if (tasks.hasValue()) {
+    @let page = tasks.value()[scope()];
+    @if (page.items.length > 0) {
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">About</th>
+            <th scope="col">Task</th>
+            <th scope="col">Deadline</th>
+            <th scope="col">Received</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (task of page.items; track task.id) {
+            <tr>
+              <td class="about">
+                <a [routerLink]="['/tasks', task.id]">{{ task.title }}</a>
+                <span class="reference">{{ task.reference }}</span>
+              </td>
+              <td>{{ task.name }}</td>
+              <td>
+                @if (task.dueAt; as dueAt) {
+                  <pt-deadline [at]="dueAt" />
+                }
+              </td>
+              <td class="received">
+                <time [attr.datetime]="task.createdAt">{{ formatDateTime(task.createdAt) }}</time>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (page.total > page.items.length) {
+        <p class="more">
+          Showing the {{ page.items.length }} most urgent of {{ page.total }} tasks.
+        </p>
+      }
+    } @else if (scope() === 'MINE') {
+      <div class="empty">
+        <h2>No tasks on your desk</h2>
+        <p>
+          Tasks you claim show up here.
+          <a routerLink="/inbox" [queryParams]="{ tab: 'group' }">Pick one from your group</a>
+        </p>
+      </div>
+    } @else {
+      <div class="empty">
+        <h2>Your group is all caught up</h2>
+        <p>New tasks appear here on their own. You don't need to reload.</p>
+      </div>
+    }
+  } @else if (tasks.error()) {
+    <pt-error-notice [error]="tasks.error()" retryLabel="Try again" (retry)="tasks.reload()" />
+  } @else {
+    <div class="skeleton" role="status" aria-label="Loading tasks">
+      <div></div>
+      <div></div>
+      <div></div>
+    </div>
+  }
+</mat-tab-nav-panel>

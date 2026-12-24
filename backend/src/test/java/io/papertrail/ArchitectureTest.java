@@ -18,6 +18,12 @@ class ArchitectureTest {
             .should().dependOnClassesThat().resideInAPackage("org.operaton..")
             .because("the process engine must stay replaceable (ADR-001)");
 
+    @ArchTest
+    static final ArchRule domainIsPlainJava = noClasses()
+            .that().resideInAPackage("..domain..")
+            .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "org.operaton..")
+            .because("business rules must be testable without a framework (ADR-002)");
+
     @Test
     void modulesOnlyUseEachOthersPublicTypes() {
         ApplicationModules.of(PaperTrailApplication.class).verify();

@@ -1,0 +1,51 @@
+<a class="back" routerLink="/inbox">Back to inbox</a>
+
+@if (work.details.hasValue()) {
+  @let task = work.details.value().task;
+  <header>
+    <div>
+      <h1>{{ task.title }}</h1>
+      <p class="facts">
+        <span>{{ task.name }}</span>
+        <span>{{ task.reference }}</span>
+        @if (task.dueAt; as dueAt) {
+          <pt-deadline [at]="dueAt" />
+        }
+      </p>
+    </div>
+    @switch (task.claim) {
+      @case ('OPEN') {
+        <button
+          matButton="filled"
+          type="button"
+          [disabled]="work.busy()"
+          (click)="work.claim(task.id)"
+        >
+          Claim task
+        </button>
+      }
+      @case ('MINE') {
+        <button
+          matButton="outlined"
+          type="button"
+          [disabled]="work.busy()"
+          (click)="work.release(task.id)"
+        >
+          Give back to group
+        </button>
+      }
+      @default {
+        <p class="colleague" role="status">A colleague is working on this.</p>
+      }
+    }
+  </header>
+
+  @if (work.error(); as error) {
+    <pt-error-notice [error]="error" />
+  }
+  <ng-container *ngComponentOutlet="form.hasValue() ? form.value() : null" />
+} @else if (work.details.error()) {
+  <pt-error-notice [error]="work.details.error()" />
+} @else {
+  <div class="skeleton" role="status" aria-label="Loading task"></div>
+}

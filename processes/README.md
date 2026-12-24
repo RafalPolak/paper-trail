@@ -25,6 +25,15 @@ The first group is checked by `npm run lint`. The backend refuses to start if a 
 - Messages and signals in PascalCase, error and escalation codes in SCREAMING_SNAKE_CASE.
 - A compensation throw event sits in the same scope as the task it undoes ([ADR-005](../docs/adr/005-transactions-and-async-jobs.md)).
 
+## Adding a user task
+
+1. Give it a form key such as `pt:verify-identity`, a candidate group, and a due date from the `sla` bean.
+2. Add a context and a submission type with that form key to `api/openapi.yaml`.
+3. Write a `TaskActionHandler` in the module that owns the case.
+4. Write the Angular form and add it to `TASK_FORMS`.
+
+The build fails until all four are in place ([ADR-007](../docs/adr/007-typed-task-actions.md)).
+
 ## Commands
 
 | Command | Does |

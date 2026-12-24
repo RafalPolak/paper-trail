@@ -1,0 +1,32 @@
+<a routerLink="/enquiries">Back to my questions</a>
+
+@if (details.hasValue()) {
+  @let enquiry = details.value().enquiry;
+  <header>
+    <h1>{{ enquiry.subject }}</h1>
+    <p>{{ enquiry.reference }} <pt-enquiry-state [status]="enquiry.status" /></p>
+  </header>
+
+  <div class="columns">
+    <div>
+      @if (details.value().answer; as answer) {
+        <section>
+          <h2>Our answer</h2>
+          <p class="text">{{ answer }}</p>
+        </section>
+      }
+      <section>
+        <h2>Your question</h2>
+        <p class="text">{{ details.value().question }}</p>
+      </section>
+    </div>
+    <section>
+      <h2>What happened so far</h2>
+      <pt-trail [entries]="details.value().timeline" />
+    </section>
+  </div>
+} @else if (details.error()) {
+  <pt-error-notice [error]="details.error()" />
+} @else {
+  <div class="skeleton" role="status" aria-label="Loading your question"></div>
+}

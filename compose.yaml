@@ -1,0 +1,122 @@
+# The whole system in one file:
+#   docker compose --profile infra up -d           infrastructure only, for development
+#   docker compose --profile demo up -d --build    everything, http://localhost:8090
+#   docker compose --profile e2e up --build --abort-on-container-exit --exit-code-from e2e
+#
+# For local use only. All passwords in here are public.
+name: paper-trail
+
+x-public-urls:
+  # What the browser sees. Tokens carry the Keycloak address, so it has to match everywhere.
+  web: &web-origin http://localhost:${WEB_PORT:-8090}
+  keycloak: &keycloak-origin http://localhost:${KEYCLOAK_PORT:-8180}
+  issuer: &issuer http://localhost:${KEYCLOAK_PORT:-8180}/realms/paper-trail
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    profiles: [infra, demo, e2e]
+    environment:
+      POSTGRES_DB: papertrail
+      POSTGRES_USER: papertrail
+      POSTGRES_PASSWORD: papertrail
+    ports:
+      - 127.0.0.1:${POSTGRES_PORT:-5433}:5432
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U papertrail -d papertrail']
+      interval: 2s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    profiles: [infra, demo, e2e]
+    command: [start-dev, --import-realm]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: *keycloak-origin
+      # Lets the backend download signing keys through the internal address.
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: 'true'
+      KC_HEALTH_ENABLED: 'true'
+      # Filled into the realm file: allowed addresses for the built UI and for "npm start".
+      WEB_ORIGIN: *web-origin
+      DEV_ORIGIN: http://localhost:4300
+    ports:
+      - 127.0.0.1:${KEYCLOAK_PORT:-8180}:8080
+    volumes:
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3 &&
+          grep -q '"status": "UP"' <&3
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    profiles: [infra, demo, e2e]
+    ports:
+      - 127.0.0.1:${MAILPIT_PORT:-8026}:8025
+      - 127.0.0.1:${SMTP_PORT:-1026}:1025
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    profiles: [demo, e2e]
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      SERVER_PORT: 8080
+      DB_URL: jdbc:postgresql://postgres:5432/papertrail
+      DB_USERNAME: papertrail
+      DB_PASSWORD: papertrail
+      OIDC_ISSUER_URI: *issuer
+      OIDC_JWK_SET_URI: http://keycloak:8080/realms/paper-trail/protocol/openid-connect/certs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    profiles: [demo, e2e]
+    environment:
+      KEYCLOAK_ORIGIN: *keycloak-origin
+      OIDC_ISSUER_URI: *issuer
+    ports:
+      - 127.0.0.1:${WEB_PORT:-8090}:8080
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  e2e:
+    build:
+      context: e2e
+    profiles: [e2e]
+    environment:
+      CI: 'true'
+      BASE_URL: *web-origin
+      # The browser keeps using the public addresses, but connects to the containers.
+      HOST_RULES: >-
+        MAP localhost:${WEB_PORT:-8090} frontend:8080,
+        MAP localhost:${KEYCLOAK_PORT:-8180} keycloak:8080
+    volumes:
+      - ./e2e/test-results:/e2e/test-results
+      - ./e2e/playwright-report:/e2e/playwright-report
+    depends_on:
+      frontend:
+        condition: service_healthy
+
+volumes:
+  postgres-data:

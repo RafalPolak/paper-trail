@@ -1,0 +1,34 @@
+# Process models
+
+Files in `bpmn/` and `dmn/` are packaged into the backend and deployed when it starts.
+
+## Before you draw
+
+Use [Camunda Modeler](https://camunda.com/download/modeler/) and create diagrams for **Camunda 7**. Operaton can't run Camunda 8 files.
+
+## Rules
+
+The first group is checked by `npm run lint`. The backend refuses to start if a history time to live is missing.
+
+**Checked automatically**
+- Standard BPMN rules: labels, no implicit splits, no overlapping or disconnected elements.
+- Meaningful IDs. `Activity_0x1y2z3` is rejected, `Task_VerifyDocuments` is fine.
+- A history time to live on every process.
+
+**Checked in review**
+- IDs: processes `pt-<name>`, then `Task_`, `Gateway_`, `Event_` and `Flow_` plus a name in PascalCase.
+- Labels: tasks are verb + object, gateways are questions, end events are outcomes.
+- A default flow on every exclusive and inclusive split.
+- Form keys look like `pt:verify-documents`.
+- Expressions only call named beans. No scripts.
+- Steps with an external side effect, such as sending an email, are marked *Asynchronous before*.
+- Messages and signals in PascalCase, error and escalation codes in SCREAMING_SNAKE_CASE.
+- A compensation throw event sits in the same scope as the task it undoes ([ADR-005](../docs/adr/005-transactions-and-async-jobs.md)).
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `npm run lint` | Checks every model, including the small ones used by backend tests |
+| `npm test` | Tests our own lint rules |
+| `npm run layout -- file.bpmn` | Generates a layout for a model written by hand. **It replaces the existing layout**, so don't use it on diagrams drawn in the Modeler. |

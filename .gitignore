@@ -1,0 +1,18 @@
+# Build output
+target/
+dist/
+node_modules/
+.angular/
+coverage/
+playwright-report/
+test-results/
+
+# Generated API client (created on every build from api/openapi.yaml)
+frontend/src/app/api/
+
+# Local settings
+.env
+.idea/
+.vscode/
+*.iml
+.DS_Store

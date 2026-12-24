@@ -1,0 +1,2 @@
+org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitializationDetector=\
+io.papertrail.workflow.internal.EngineAfterFlywayDetector

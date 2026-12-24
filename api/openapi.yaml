@@ -1,0 +1,73 @@
+openapi: 3.1.0
+info:
+  title: Paper Trail API
+  version: 0.1.0
+  description: >-
+    The only entry point for the Paper Trail UI. The process engine is never
+    exposed: every action here is checked and translated by the backend.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+servers:
+  - url: /
+security:
+  - keycloak: []
+tags:
+  - name: Identity
+    description: Who is signed in and what they may do
+paths:
+  /api/me:
+    get:
+      tags: [Identity]
+      operationId: getMe
+      summary: The signed-in user
+      responses:
+        '200':
+          description: The signed-in user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          description: Not signed in
+components:
+  securitySchemes:
+    keycloak:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Role:
+      type: string
+      description: Decides which parts of the API a user may call
+      enum:
+        - APPLICANT
+        - CLERK
+        - INSPECTOR
+        - ENGINEER
+        - DEPT_REVIEWER
+        - CASE_OFFICER
+        - SUPERVISOR
+        - APPEALS_BOARD
+        - APPEALS_CHAIR
+        - ADMIN
+    Me:
+      type: object
+      required: [id, username, displayName, roles, groups]
+      properties:
+        id:
+          type: string
+          description: Stable user ID from Keycloak
+        username:
+          type: string
+        displayName:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+        groups:
+          type: array
+          description: Candidate groups that decide which tasks reach this user's inbox
+          items:
+            type: string

@@ -1,0 +1,11 @@
+.git
+.github
+docs
+**/node_modules
+**/target
+**/dist
+**/coverage
+**/.angular
+**/test-results
+**/playwright-report
+frontend/src/app/api

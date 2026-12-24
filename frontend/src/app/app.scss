@@ -1,0 +1,15 @@
+.brand {
+  color: inherit;
+  text-decoration: none;
+}
+
+.user {
+  margin-inline: auto 0.5rem;
+  font: var(--mat-sys-body-medium);
+}
+
+main {
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: 1.5rem;
+}

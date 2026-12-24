@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_RiskCheck" name="Risk check" namespace="http://camunda.org/schema/1.0/dmn" exporter="Camunda Modeler" exporterVersion="5.40.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
+  <decision id="check-risk" name="Risk level" camunda:historyTimeToLive="P1D">
+    <decisionTable id="DecisionTable_Risk" hitPolicy="FIRST">
+      <input id="Input_Cost" label="Estimated cost"><inputExpression id="InputExpression_Cost" typeRef="double"><text>estimatedCost</text></inputExpression></input>
+      <input id="Input_Heritage" label="Heritage zone"><inputExpression id="InputExpression_Heritage" typeRef="boolean"><text>heritageZone</text></inputExpression></input>
+      <output id="Output_Risk" label="Risk level" name="riskLevel" typeRef="string" />
+      <rule id="Rule_Expensive"><inputEntry id="Rule_Expensive_Cost"><text>&gt; 100000</text></inputEntry><inputEntry id="Rule_Expensive_Heritage"><text>-</text></inputEntry><outputEntry id="Rule_Expensive_Risk"><text>"HIGH"</text></outputEntry></rule>
+<rule id="Rule_Heritage"><inputEntry id="Rule_Heritage_Cost"><text>-</text></inputEntry><inputEntry id="Rule_Heritage_Heritage"><text>true</text></inputEntry><outputEntry id="Rule_Heritage_Risk"><text>"MEDIUM"</text></outputEntry></rule>
+<rule id="Rule_Other"><inputEntry id="Rule_Other_Cost"><text>-</text></inputEntry><inputEntry id="Rule_Other_Heritage"><text>-</text></inputEntry><outputEntry id="Rule_Other_Risk"><text>"LOW"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+</definitions>

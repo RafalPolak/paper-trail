@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_WithdrawalCheck" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.40.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
+  <bpmn:process id="check-withdrawal" name="Withdrawal check" isExecutable="true" camunda:historyTimeToLive="P1D">
+    <bpmn:startEvent id="Event_Submitted" name="Application submitted">
+      <bpmn:outgoing>Flow_Submitted_Fee</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="EventDefinition_Submitted" messageRef="Message_Submitted" />
+    </bpmn:startEvent>
+    <bpmn:receiveTask id="Task_WaitForFee" name="Wait for fee" messageRef="Message_FeePaid">
+      <bpmn:incoming>Flow_Submitted_Fee</bpmn:incoming>
+      <bpmn:outgoing>Flow_Fee_Capture</bpmn:outgoing>
+    </bpmn:receiveTask>
+    <bpmn:boundaryEvent id="Event_WithdrawnBeforePayment" name="Withdrawn before payment" attachedToRef="Task_WaitForFee">
+      <bpmn:outgoing>Flow_WithdrawnUnpaid_End</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="EventDefinition_WithdrawnBeforePayment" messageRef="Message_Withdrawn" />
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="Event_PaymentOverdue" name="Payment overdue" attachedToRef="Task_WaitForFee">
+      <bpmn:outgoing>Flow_Overdue_Cancelled</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="EventDefinition_PaymentOverdue">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P7D</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="Task_CaptureFee" name="Capture fee" camunda:delegateExpression="${captureFee}">
+      <bpmn:incoming>Flow_Fee_Capture</bpmn:incoming>
+      <bpmn:outgoing>Flow_Capture_Assess</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="Event_UndoFee" name="Undo fee" attachedToRef="Task_CaptureFee">
+      <bpmn:compensateEventDefinition id="EventDefinition_UndoFee" />
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="Task_RefundFee" name="Refund fee" isForCompensation="true" camunda:delegateExpression="${refundFee}" />
+    <bpmn:subProcess id="Task_AssessApplication" name="Assess application">
+      <bpmn:incoming>Flow_Capture_Assess</bpmn:incoming>
+      <bpmn:outgoing>Flow_Assess_Decide</bpmn:outgoing>
+      <bpmn:startEvent id="Event_AssessmentStarted" name="Assessment started">
+        <bpmn:outgoing>Flow_Assessment_DocumentCheck</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:callActivity id="Task_DocumentCheck" name="Document check" calledElement="check-child">
+        <bpmn:extensionElements>
+          <camunda:in businessKey="#{execution.processBusinessKey}" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Flow_Assessment_DocumentCheck</bpmn:incoming>
+        <bpmn:outgoing>Flow_DocumentCheck_Finished</bpmn:outgoing>
+      </bpmn:callActivity>
+      <bpmn:boundaryEvent id="Event_ChildOverdue" name="Child overdue" cancelActivity="false" attachedToRef="Task_DocumentCheck">
+        <bpmn:outgoing>Flow_Overdue_Notify</bpmn:outgoing>
+        <bpmn:escalationEventDefinition id="EventDefinition_ChildOverdue" escalationRef="Escalation_Overdue" />
+      </bpmn:boundaryEvent>
+      <bpmn:serviceTask id="Task_NotifyDelay" name="Notify applicant of delay" camunda:delegateExpression="${notifyDelay}">
+        <bpmn:incoming>Flow_Overdue_Notify</bpmn:incoming>
+        <bpmn:outgoing>Flow_Notify_End</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:endEvent id="Event_DelayNotified" name="Delay notified">
+        <bpmn:incoming>Flow_Notify_End</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:endEvent id="Event_AssessmentFinished" name="Assessment finished">
+        <bpmn:incoming>Flow_DocumentCheck_Finished</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="Flow_Assessment_DocumentCheck" sourceRef="Event_AssessmentStarted" targetRef="Task_DocumentCheck" />
+      <bpmn:sequenceFlow id="Flow_DocumentCheck_Finished" sourceRef="Task_DocumentCheck" targetRef="Event_AssessmentFinished" />
+      <bpmn:sequenceFlow id="Flow_Overdue_Notify" sourceRef="Event_ChildOverdue" targetRef="Task_NotifyDelay" />
+      <bpmn:sequenceFlow id="Flow_Notify_End" sourceRef="Task_NotifyDelay" targetRef="Event_DelayNotified" />
+    </bpmn:subProcess>
+    <bpmn:boundaryEvent id="Event_WithdrawnDuringAssessment" name="Withdrawn during assessment" attachedToRef="Task_AssessApplication">
+      <bpmn:outgoing>Flow_Withdrawn_Return</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="EventDefinition_WithdrawnDuringAssessment" messageRef="Message_Withdrawn" />
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="Event_DocumentsIncomplete" name="Documents incomplete" attachedToRef="Task_AssessApplication">
+      <bpmn:outgoing>Flow_Incomplete_End</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="EventDefinition_DocumentsIncomplete" errorRef="Error_DocsIncomplete" />
+    </bpmn:boundaryEvent>
+    <bpmn:intermediateThrowEvent id="Event_ReturnFee" name="Return fee">
+      <bpmn:incoming>Flow_Withdrawn_Return</bpmn:incoming>
+      <bpmn:outgoing>Flow_Return_End</bpmn:outgoing>
+      <bpmn:compensateEventDefinition id="EventDefinition_ReturnFee" activityRef="Task_CaptureFee" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:userTask id="Task_Decide" name="Decide application" camunda:candidateGroups="case-officers">
+      <bpmn:incoming>Flow_Assess_Decide</bpmn:incoming>
+      <bpmn:outgoing>Flow_Decide_End</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="Event_Withdrawn" name="Withdrawn">
+      <bpmn:incoming>Flow_Return_End</bpmn:incoming>
+      <bpmn:terminateEventDefinition id="EventDefinition_Withdrawn" />
+    </bpmn:endEvent>
+    <bpmn:endEvent id="Event_WithdrawnUnpaid" name="Withdrawn unpaid">
+      <bpmn:incoming>Flow_WithdrawnUnpaid_End</bpmn:incoming>
+      <bpmn:terminateEventDefinition id="EventDefinition_WithdrawnUnpaid" />
+    </bpmn:endEvent>
+    <bpmn:endEvent id="Event_Cancelled" name="Cancelled unpaid">
+      <bpmn:incoming>Flow_Overdue_Cancelled</bpmn:incoming>
+      <bpmn:terminateEventDefinition id="EventDefinition_Cancelled" />
+    </bpmn:endEvent>
+    <bpmn:endEvent id="Event_RejectedIncomplete" name="Rejected as incomplete">
+      <bpmn:incoming>Flow_Incomplete_End</bpmn:incoming>
+      <bpmn:terminateEventDefinition id="EventDefinition_RejectedIncomplete" />
+    </bpmn:endEvent>
+    <bpmn:endEvent id="Event_Decided" name="Decided">
+      <bpmn:incoming>Flow_Decide_End</bpmn:incoming>
+      <bpmn:terminateEventDefinition id="EventDefinition_Decided" />
+    </bpmn:endEvent>
+    <bpmn:subProcess id="Task_OverdueCase" name="Overdue case" triggeredByEvent="true">
+      <bpmn:startEvent id="Event_CaseOverdue" name="Case overdue" isInterrupting="false">
+        <bpmn:outgoing>Flow_Overdue_Review</bpmn:outgoing>
+        <bpmn:timerEventDefinition id="EventDefinition_CaseOverdue">
+          <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P60D</bpmn:timeDuration>
+        </bpmn:timerEventDefinition>
+      </bpmn:startEvent>
+      <bpmn:userTask id="Task_ReviewOverdue" name="Review overdue case" camunda:candidateGroups="supervisors">
+        <bpmn:incoming>Flow_Overdue_Review</bpmn:incoming>
+        <bpmn:outgoing>Flow_Review_End</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:endEvent id="Event_Reviewed" name="Overdue case reviewed">
+        <bpmn:incoming>Flow_Review_End</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="Flow_Overdue_Review" sourceRef="Event_CaseOverdue" targetRef="Task_ReviewOverdue" />
+      <bpmn:sequenceFlow id="Flow_Review_End" sourceRef="Task_ReviewOverdue" targetRef="Event_Reviewed" />
+    </bpmn:subProcess>
+    <bpmn:sequenceFlow id="Flow_Submitted_Fee" sourceRef="Event_Submitted" targetRef="Task_WaitForFee" />
+    <bpmn:sequenceFlow id="Flow_Fee_Capture" sourceRef="Task_WaitForFee" targetRef="Task_CaptureFee" />
+    <bpmn:sequenceFlow id="Flow_Capture_Assess" sourceRef="Task_CaptureFee" targetRef="Task_AssessApplication" />
+    <bpmn:sequenceFlow id="Flow_Assess_Decide" sourceRef="Task_AssessApplication" targetRef="Task_Decide" />
+    <bpmn:sequenceFlow id="Flow_Decide_End" sourceRef="Task_Decide" targetRef="Event_Decided" />
+    <bpmn:sequenceFlow id="Flow_WithdrawnUnpaid_End" sourceRef="Event_WithdrawnBeforePayment" targetRef="Event_WithdrawnUnpaid" />
+    <bpmn:sequenceFlow id="Flow_Overdue_Cancelled" sourceRef="Event_PaymentOverdue" targetRef="Event_Cancelled" />
+    <bpmn:sequenceFlow id="Flow_Withdrawn_Return" sourceRef="Event_WithdrawnDuringAssessment" targetRef="Event_ReturnFee" />
+    <bpmn:sequenceFlow id="Flow_Return_End" sourceRef="Event_ReturnFee" targetRef="Event_Withdrawn" />
+    <bpmn:sequenceFlow id="Flow_Incomplete_End" sourceRef="Event_DocumentsIncomplete" targetRef="Event_RejectedIncomplete" />
+    <bpmn:association id="Association_UndoFee_Refund" associationDirection="One" sourceRef="Event_UndoFee" targetRef="Task_RefundFee" />
+  </bpmn:process>
+  <bpmn:message id="Message_Submitted" name="ApplicationSubmitted" />
+  <bpmn:message id="Message_FeePaid" name="FeePaid" />
+  <bpmn:message id="Message_Withdrawn" name="ApplicationWithdrawn" />
+  <bpmn:error id="Error_DocsIncomplete" name="Documents incomplete" errorCode="DOCS_INCOMPLETE" />
+  <bpmn:escalation id="Escalation_Overdue" name="Inspection overdue" escalationCode="INSPECTION_OVERDUE" />
+  <bpmndi:BPMNDiagram id="BPMNDiagram_check-withdrawal">
+    <bpmndi:BPMNPlane id="BPMNPlane_check-withdrawal" bpmnElement="check-withdrawal">
+      <bpmndi:BPMNShape id="Event_Submitted_di" bpmnElement="Event_Submitted">
+        <dc:Bounds x="57" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_WaitForFee_di" bpmnElement="Task_WaitForFee">
+        <dc:Bounds x="175" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_WithdrawnBeforePayment_di" bpmnElement="Event_WithdrawnBeforePayment">
+        <dc:Bounds x="157" y="92" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_PaymentOverdue_di" bpmnElement="Event_PaymentOverdue">
+        <dc:Bounds x="257" y="92" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CaptureFee_di" bpmnElement="Task_CaptureFee">
+        <dc:Bounds x="325" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_UndoFee_di" bpmnElement="Event_UndoFee">
+        <dc:Bounds x="357" y="92" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_AssessApplication_di" bpmnElement="Task_AssessApplication">
+        <dc:Bounds x="475" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_WithdrawnDuringAssessment_di" bpmnElement="Event_WithdrawnDuringAssessment">
+        <dc:Bounds x="457" y="92" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_DocumentsIncomplete_di" bpmnElement="Event_DocumentsIncomplete">
+        <dc:Bounds x="557" y="92" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Decide_di" bpmnElement="Task_Decide">
+        <dc:Bounds x="625" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_Decided_di" bpmnElement="Event_Decided">
+        <dc:Bounds x="807" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_RejectedIncomplete_di" bpmnElement="Event_RejectedIncomplete">
+        <dc:Bounds x="657" y="192" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_Cancelled_di" bpmnElement="Event_Cancelled">
+        <dc:Bounds x="357" y="332" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_ReturnFee_di" bpmnElement="Event_ReturnFee">
+        <dc:Bounds x="657" y="332" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_Withdrawn_di" bpmnElement="Event_Withdrawn">
+        <dc:Bounds x="807" y="332" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RefundFee_di" bpmnElement="Task_RefundFee">
+        <dc:Bounds x="25" y="450" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_WithdrawnUnpaid_di" bpmnElement="Event_WithdrawnUnpaid">
+        <dc:Bounds x="357" y="472" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_OverdueCase_di" bpmnElement="Task_OverdueCase">
+        <dc:Bounds x="25" y="590" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Submitted_Fee_di" bpmnElement="Flow_Submitted_Fee">
+        <di:waypoint x="93" y="70" />
+        <di:waypoint x="175" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Fee_Capture_di" bpmnElement="Flow_Fee_Capture">
+        <di:waypoint x="275" y="70" />
+        <di:waypoint x="325" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_WithdrawnUnpaid_End_di" bpmnElement="Flow_WithdrawnUnpaid_End">
+        <di:waypoint x="175" y="128" />
+        <di:waypoint x="175" y="490" />
+        <di:waypoint x="357" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Overdue_Cancelled_di" bpmnElement="Flow_Overdue_Cancelled">
+        <di:waypoint x="275" y="128" />
+        <di:waypoint x="275" y="350" />
+        <di:waypoint x="357" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Capture_Assess_di" bpmnElement="Flow_Capture_Assess">
+        <di:waypoint x="425" y="70" />
+        <di:waypoint x="475" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Assess_Decide_di" bpmnElement="Flow_Assess_Decide">
+        <di:waypoint x="575" y="70" />
+        <di:waypoint x="625" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Withdrawn_Return_di" bpmnElement="Flow_Withdrawn_Return">
+        <di:waypoint x="475" y="128" />
+        <di:waypoint x="475" y="350" />
+        <di:waypoint x="657" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Incomplete_End_di" bpmnElement="Flow_Incomplete_End">
+        <di:waypoint x="575" y="128" />
+        <di:waypoint x="575" y="210" />
+        <di:waypoint x="657" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Decide_End_di" bpmnElement="Flow_Decide_End">
+        <di:waypoint x="725" y="70" />
+        <di:waypoint x="807" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Return_End_di" bpmnElement="Flow_Return_End">
+        <di:waypoint x="693" y="350" />
+        <di:waypoint x="807" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Event_CaseOverdue_di" bpmnElement="Event_CaseOverdue">
+        <dc:Bounds x="57" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ReviewOverdue_di" bpmnElement="Task_ReviewOverdue">
+        <dc:Bounds x="175" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_Reviewed_di" bpmnElement="Event_Reviewed">
+        <dc:Bounds x="357" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Overdue_Review_di" bpmnElement="Flow_Overdue_Review">
+        <di:waypoint x="93" y="70" />
+        <di:waypoint x="175" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Review_End_di" bpmnElement="Flow_Review_End">
+        <di:waypoint x="275" y="70" />
+        <di:waypoint x="357" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Event_AssessmentStarted_di" bpmnElement="Event_AssessmentStarted">
+        <dc:Bounds x="57" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DocumentCheck_di" bpmnElement="Task_DocumentCheck">
+        <dc:Bounds x="175" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_ChildOverdue_di" bpmnElement="Event_ChildOverdue">
+        <dc:Bounds x="207" y="92" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_AssessmentFinished_di" bpmnElement="Event_AssessmentFinished">
+        <dc:Bounds x="357" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_NotifyDelay_di" bpmnElement="Task_NotifyDelay">
+        <dc:Bounds x="325" y="170" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_DelayNotified_di" bpmnElement="Event_DelayNotified">
+        <dc:Bounds x="507" y="192" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Assessment_DocumentCheck_di" bpmnElement="Flow_Assessment_DocumentCheck">
+        <di:waypoint x="93" y="70" />
+        <di:waypoint x="175" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DocumentCheck_Finished_di" bpmnElement="Flow_DocumentCheck_Finished">
+        <di:waypoint x="275" y="70" />
+        <di:waypoint x="357" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Overdue_Notify_di" bpmnElement="Flow_Overdue_Notify">
+        <di:waypoint x="225" y="128" />
+        <di:waypoint x="225" y="210" />
+        <di:waypoint x="325" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Notify_End_di" bpmnElement="Flow_Notify_End">
+        <di:waypoint x="425" y="210" />
+        <di:waypoint x="507" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_UndoFee_Refund_di" bpmnElement="Association_UndoFee_Refund">
+        <di:waypoint x="375" y="110" />
+        <di:waypoint x="75" y="490" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

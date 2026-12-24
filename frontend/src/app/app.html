@@ -1,0 +1,13 @@
+<header>
+  <mat-toolbar>
+    <a class="brand" routerLink="/">Paper Trail</a>
+    @if (session.me.hasValue()) {
+      <span class="user">{{ session.me.value().displayName }}</span>
+      <button matButton type="button" (click)="session.signOut()">Sign out</button>
+    }
+  </mat-toolbar>
+</header>
+
+<main>
+  <router-outlet />
+</main>

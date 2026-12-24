@@ -1,0 +1,484 @@
+{
+  "realm": "paper-trail",
+  "displayName": "Paper Trail",
+  "enabled": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 300,
+  "roles": {
+    "realm": [
+      {
+        "name": "APPLICANT"
+      },
+      {
+        "name": "CLERK"
+      },
+      {
+        "name": "INSPECTOR"
+      },
+      {
+        "name": "ENGINEER"
+      },
+      {
+        "name": "DEPT_REVIEWER"
+      },
+      {
+        "name": "CASE_OFFICER"
+      },
+      {
+        "name": "SUPERVISOR"
+      },
+      {
+        "name": "APPEALS_BOARD"
+      },
+      {
+        "name": "APPEALS_CHAIR"
+      },
+      {
+        "name": "ADMIN"
+      }
+    ]
+  },
+  "groups": [
+    {
+      "name": "clerks"
+    },
+    {
+      "name": "inspectors-north"
+    },
+    {
+      "name": "inspectors-south"
+    },
+    {
+      "name": "engineers"
+    },
+    {
+      "name": "dept-fire"
+    },
+    {
+      "name": "dept-environment"
+    },
+    {
+      "name": "dept-heritage"
+    },
+    {
+      "name": "case-officers"
+    },
+    {
+      "name": "supervisors"
+    },
+    {
+      "name": "appeals-board"
+    },
+    {
+      "name": "appeals-chair"
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "paper-trail-api",
+      "name": "Paper Trail API",
+      "enabled": true,
+      "bearerOnly": true
+    },
+    {
+      "clientId": "paper-trail-spa",
+      "name": "Paper Trail",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "${WEB_ORIGIN}",
+        "${WEB_ORIGIN}/*",
+        "${DEV_ORIGIN}",
+        "${DEV_ORIGIN}/*"
+      ],
+      "webOrigins": [
+        "${WEB_ORIGIN}",
+        "${DEV_ORIGIN}"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "protocolMappers": [
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "paper-trail-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "firstName": "Alice",
+      "lastName": "Applicant",
+      "email": "alice@paper-trail.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "APPLICANT"
+      ],
+      "groups": []
+    },
+    {
+      "username": "bob",
+      "firstName": "Bob",
+      "lastName": "Applicant",
+      "email": "bob@paper-trail.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "APPLICANT"
+      ],
+      "groups": []
+    },
+    {
+      "username": "carol",
+      "firstName": "Carol",
+      "lastName": "Clerk",
+      "email": "carol@paper-trail.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CLERK"
+      ],
+      "groups": [
+        "/clerks"
+      ]
+    },
+    {
+      "username": "ivan",
+      "firstName": "Ivan",
+      "lastName": "Inspector",
+      "email": "ivan@paper-trail.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "INSPECTOR"
+      ],
+      "groups": [
+        "/inspectors-north"
+      ]
+    },
+    {
+      "username": "irene",
+      "firstName": "Irene",
+      "lastName": "Inspector",
+      "email": "irene@paper-trail.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "INSPECTOR"
+      ],
+      "groups": [
+        "/inspectors-south"
+      ]
+    },
+    {
+      "username": "erin",
+      "firstName": "Erin",
+      "lastName": "Engineer",
+      "email": "erin@paper-trail.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ENGINEER"
+      ],
+      "groups": [
+        "/engineers"
+      ]
+    },
+    {
+      "username": "fiona",
+      "firstName": "Fiona",
+      "lastName": "Fire",
+      "email": "fiona@paper-trail.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "DEPT_REVIEWER"
+      ],
+      "groups": [
+        "/dept-fire"
+      ]
+    },
+    {
+      "username": "ethan",
+      "firstName": "Ethan",
+      "lastName": "Environment",
+      "email": "ethan@paper-trail.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "DEPT_REVIEWER"
+      ],
+      "groups": [
+        "/dept-environment"
+      ]
+    },
+    {
+      "username": "hannah",
+      "firstName": "Hannah",
+      "lastName": "Heritage",
+      "email": "hannah@paper-trail.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "DEPT_REVIEWER"
+      ],
+      "groups": [
+        "/dept-heritage"
+      ]
+    },
+    {
+      "username": "oscar",
+      "firstName": "Oscar",
+      "lastName": "Officer",
+      "email": "oscar@paper-trail.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CASE_OFFICER"
+      ],
+      "groups": [
+        "/case-officers"
+      ]
+    },
+    {
+      "username": "sam",
+      "firstName": "Sam",
+      "lastName": "Supervisor",
+      "email": "sam@paper-trail.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "SUPERVISOR"
+      ],
+      "groups": [
+        "/supervisors"
+      ]
+    },
+    {
+      "username": "paula",
+      "firstName": "Paula",
+      "lastName": "Panel",
+      "email": "paula@paper-trail.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "APPEALS_BOARD"
+      ],
+      "groups": [
+        "/appeals-board"
+      ]
+    },
+    {
+      "username": "peter",
+      "firstName": "Peter",
+      "lastName": "Panel",
+      "email": "peter@paper-trail.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "APPEALS_BOARD"
+      ],
+      "groups": [
+        "/appeals-board"
+      ]
+    },
+    {
+      "username": "petra",
+      "firstName": "Petra",
+      "lastName": "Panel",
+      "email": "petra@paper-trail.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "APPEALS_BOARD"
+      ],
+      "groups": [
+        "/appeals-board"
+      ]
+    },
+    {
+      "username": "quinn",
+      "firstName": "Quinn",
+      "lastName": "Panel",
+      "email": "quinn@paper-trail.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "APPEALS_BOARD"
+      ],
+      "groups": [
+        "/appeals-board"
+      ]
+    },
+    {
+      "username": "charles",
+      "firstName": "Charles",
+      "lastName": "Chair",
+      "email": "charles@paper-trail.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "APPEALS_CHAIR"
+      ],
+      "groups": [
+        "/appeals-chair"
+      ]
+    },
+    {
+      "username": "adam",
+      "firstName": "Adam",
+      "lastName": "Admin",
+      "email": "adam@paper-trail.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ],
+      "groups": []
+    }
+  ]
+}

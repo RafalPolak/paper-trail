@@ -1,0 +1,6 @@
+{
+  "name": "bpmnlint-plugin-paper-trail",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js"
+}

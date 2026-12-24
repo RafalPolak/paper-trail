@@ -1,0 +1,25 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { provideRouter } from '@angular/router';
+import {
+  authInterceptor,
+  provideAuth,
+  StsConfigLoader,
+  withAppInitializerAuthCheck,
+} from 'angular-auth-oidc-client';
+import { provideApiConfiguration } from './api/api-configuration';
+import { routes } from './app.routes';
+import { oidcConfigLoader } from './core/auth/auth.config';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideBrowserGlobalErrorListeners(),
+    provideRouter(routes),
+    provideHttpClient(withInterceptors([authInterceptor()])),
+    provideApiConfiguration(''),
+    provideAuth(
+      { loader: { provide: StsConfigLoader, useFactory: oidcConfigLoader } },
+      withAppInitializerAuthCheck(),
+    ),
+  ],
+};

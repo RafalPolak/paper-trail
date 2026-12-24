@@ -1,0 +1,45 @@
+package io.papertrail;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.papertrail.support.PostgresContainer;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import org.junit.jupiter.api.Test;
+import org.operaton.bpm.engine.ProcessEngine;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.springframework.boot.SpringApplication;
+
+/** Starts the backend the way production does, through {@code main}, with the production configuration. */
+class ApplicationIT {
+
+    @Test
+    void startsWithTheProductionConfiguration() throws Exception {
+        var running = SpringApplication.from(PaperTrailApplication::main)
+                .with(PostgresContainer.class)
+                .run("--server.port=0", "--spring.flyway.locations=classpath:db/migration,classpath:db/checks");
+
+        try (var context = running.getApplicationContext()) {
+            var engine = (ProcessEngineConfigurationImpl)
+                    context.getBean(ProcessEngine.class).getProcessEngineConfiguration();
+            assertThat(engine.getDatabaseSchemaUpdate()).isEqualTo("false");
+            assertThat(engine.isAuthorizationEnabled()).isFalse();
+            assertThat(engine.isEnforceHistoryTimeToLive()).isTrue();
+            assertThat(engine.getJobExecutor().isActive()).isTrue();
+
+            var port = context.getEnvironment().getRequiredProperty("local.server.port");
+            assertThat(get(port, "/actuator/health").statusCode()).isEqualTo(200);
+            assertThat(get(port, "/api/me").statusCode()).isEqualTo(401);
+            assertThat(get(port, "/engine-rest/engine").statusCode()).as("engine REST API").isEqualTo(401);
+        }
+    }
+
+    private static HttpResponse<String> get(String port, String path) throws Exception {
+        try (var client = HttpClient.newHttpClient()) {
+            var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build();
+            return client.send(request, HttpResponse.BodyHandlers.ofString());
+        }
+    }
+}

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_TransactionCheck" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.40.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
+  <bpmn:process id="check-transaction" name="Shared transaction check" isExecutable="true" camunda:historyTimeToLive="P1D">
+    <bpmn:startEvent id="Event_CheckStarted" name="Check started">
+      <bpmn:outgoing>Flow_Start_Confirm</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_Confirm" name="Confirm record" camunda:formKey="pt:confirm" camunda:candidateGroups="clerks">
+      <bpmn:incoming>Flow_Start_Confirm</bpmn:incoming>
+      <bpmn:outgoing>Flow_Confirm_Store</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_Store" name="Store record" camunda:delegateExpression="${storeRecord}">
+      <bpmn:incoming>Flow_Confirm_Store</bpmn:incoming>
+      <bpmn:outgoing>Flow_Store_Send</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_Send" name="Send message" camunda:asyncBefore="true" camunda:delegateExpression="${sendMessage}">
+      <bpmn:extensionElements>
+        <camunda:failedJobRetryTimeCycle>R3/PT10S</camunda:failedJobRetryTimeCycle>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Store_Send</bpmn:incoming>
+      <bpmn:outgoing>Flow_Send_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Event_CheckFinished" name="Check finished">
+      <bpmn:incoming>Flow_Send_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_Start_Confirm" sourceRef="Event_CheckStarted" targetRef="Task_Confirm" />
+    <bpmn:sequenceFlow id="Flow_Confirm_Store" sourceRef="Task_Confirm" targetRef="Task_Store" />
+    <bpmn:sequenceFlow id="Flow_Store_Send" sourceRef="Task_Store" targetRef="Task_Send" />
+    <bpmn:sequenceFlow id="Flow_Send_End" sourceRef="Task_Send" targetRef="Event_CheckFinished" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_check-transaction">
+    <bpmndi:BPMNPlane id="BPMNPlane_check-transaction" bpmnElement="check-transaction">
+      <bpmndi:BPMNShape id="Event_CheckStarted_di" bpmnElement="Event_CheckStarted">
+        <dc:Bounds x="57" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Confirm_di" bpmnElement="Task_Confirm">
+        <dc:Bounds x="175" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Store_di" bpmnElement="Task_Store">
+        <dc:Bounds x="325" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Send_di" bpmnElement="Task_Send">
+        <dc:Bounds x="475" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_CheckFinished_di" bpmnElement="Event_CheckFinished">
+        <dc:Bounds x="657" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Start_Confirm_di" bpmnElement="Flow_Start_Confirm">
+        <di:waypoint x="93" y="70" />
+        <di:waypoint x="175" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Confirm_Store_di" bpmnElement="Flow_Confirm_Store">
+        <di:waypoint x="275" y="70" />
+        <di:waypoint x="325" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Store_Send_di" bpmnElement="Flow_Store_Send">
+        <di:waypoint x="425" y="70" />
+        <di:waypoint x="475" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Send_End_di" bpmnElement="Flow_Send_End">
+        <di:waypoint x="575" y="70" />
+        <di:waypoint x="657" y="70" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

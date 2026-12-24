@@ -1,0 +1,15 @@
+import { Component, inject } from '@angular/core';
+import { MatButton } from '@angular/material/button';
+import { MatToolbar } from '@angular/material/toolbar';
+import { RouterLink, RouterOutlet } from '@angular/router';
+import { Session } from './core/auth/session';
+
+@Component({
+  selector: 'pt-root',
+  imports: [MatButton, MatToolbar, RouterLink, RouterOutlet],
+  templateUrl: './app.html',
+  styleUrl: './app.scss',
+})
+export class App {
+  protected readonly session = inject(Session);
+}

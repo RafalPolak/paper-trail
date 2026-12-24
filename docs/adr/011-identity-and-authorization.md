@@ -1,0 +1,9 @@
+# ADR-011: Keycloak for sign-in, authorization in our API
+
+**Status:** accepted, 2026-12-24
+
+**Decision.** Keycloak signs users in (authorization code flow with PKCE). The backend validates the token and decides what a user may do. Realm roles control API access. Keycloak groups become candidate groups for tasks. The engine's own authorization stays off.
+
+**Consequences.**
+- Tokens carry the address the browser uses for Keycloak. Containers can't reach that address, so the backend takes the issuer and the key URL as two separate settings.
+- Everything outside `/api` and the health check is refused, so an engine endpoint added by accident would not be reachable.

@@ -1,0 +1,23 @@
+@if (me.isLoading()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading your profile" />
+} @else if (me.error()) {
+  <section role="alert">
+    <h1>We couldn't load your profile</h1>
+    <p>The server didn't respond as expected. Your work is safe.</p>
+    <button matButton="filled" type="button" (click)="me.reload()">Try again</button>
+  </section>
+} @else if (me.hasValue()) {
+  <section>
+    <h1>Welcome, {{ me.value().displayName }}</h1>
+    <dl>
+      <dt>Signed in as</dt>
+      <dd>{{ me.value().username }}</dd>
+      <dt>Roles</dt>
+      <dd>{{ roles().join(', ') || 'None yet' }}</dd>
+      @if (me.value().groups.length > 0) {
+        <dt>Task groups</dt>
+        <dd>{{ me.value().groups.join(', ') }}</dd>
+      }
+    </dl>
+  </section>
+}

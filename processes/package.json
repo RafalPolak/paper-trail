@@ -1,0 +1,23 @@
+{
+  "name": "paper-trail-processes",
+  "private": true,
+  "type": "module",
+  "description": "Linting and layout tools for the BPMN models",
+  "scripts": {
+    "lint": "node scripts/lint.mjs",
+    "test": "node --test lint-rules/test/*.test.mjs",
+    "layout": "node scripts/layout.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "bpmn-auto-layout": "^1.0.0",
+    "bpmn-moddle": "^10.4.0",
+    "bpmnlint": "^12.2.0",
+    "bpmnlint-plugin-camunda-compat": "^2.63.2",
+    "bpmnlint-plugin-paper-trail": "file:./lint-rules",
+    "camunda-bpmn-moddle": "^8.0.2",
+    "modeler-moddle": "^0.2.0"
+  }
+}

@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_ChildCheck" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.40.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
+  <bpmn:process id="check-child" name="Called process check" isExecutable="true" camunda:historyTimeToLive="P1D">
+    <bpmn:startEvent id="Event_ChildStarted" name="Child started">
+      <bpmn:outgoing>Flow_Start_Verify</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_Verify" name="Verify documents" camunda:candidateGroups="clerks">
+      <bpmn:incoming>Flow_Start_Verify</bpmn:incoming>
+      <bpmn:outgoing>Flow_Verify_Gateway</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="Event_VerifyOverdue" name="Verification overdue" cancelActivity="false" attachedToRef="Task_Verify">
+      <bpmn:outgoing>Flow_Overdue_Report</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="EventDefinition_VerifyOverdue">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P2D</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:intermediateThrowEvent id="Event_ReportOverdue" name="Overdue reported">
+      <bpmn:incoming>Flow_Overdue_Report</bpmn:incoming>
+      <bpmn:outgoing>Flow_Report_End</bpmn:outgoing>
+      <bpmn:escalationEventDefinition id="EventDefinition_ReportOverdue" escalationRef="Escalation_Overdue" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:endEvent id="Event_OverdueHandled" name="Overdue handled">
+      <bpmn:incoming>Flow_Report_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Gateway_Complete" name="Complete?" default="Flow_Complete_No">
+      <bpmn:incoming>Flow_Verify_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_Complete_Yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Complete_No</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Event_Complete" name="Documents complete">
+      <bpmn:incoming>Flow_Complete_Yes</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="Event_Incomplete" name="Documents incomplete">
+      <bpmn:incoming>Flow_Complete_No</bpmn:incoming>
+      <bpmn:errorEventDefinition id="EventDefinition_Incomplete" errorRef="Error_DocsIncomplete" />
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_Start_Verify" sourceRef="Event_ChildStarted" targetRef="Task_Verify" />
+    <bpmn:sequenceFlow id="Flow_Verify_Gateway" sourceRef="Task_Verify" targetRef="Gateway_Complete" />
+    <bpmn:sequenceFlow id="Flow_Complete_Yes" name="yes" sourceRef="Gateway_Complete" targetRef="Event_Complete">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${documentsComplete}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Complete_No" name="no" sourceRef="Gateway_Complete" targetRef="Event_Incomplete" />
+    <bpmn:sequenceFlow id="Flow_Overdue_Report" sourceRef="Event_VerifyOverdue" targetRef="Event_ReportOverdue" />
+    <bpmn:sequenceFlow id="Flow_Report_End" sourceRef="Event_ReportOverdue" targetRef="Event_OverdueHandled" />
+  </bpmn:process>
+  <bpmn:error id="Error_DocsIncomplete" name="Documents incomplete" errorCode="DOCS_INCOMPLETE" />
+  <bpmn:escalation id="Escalation_Overdue" name="Inspection overdue" escalationCode="INSPECTION_OVERDUE" />
+  <bpmndi:BPMNDiagram id="BPMNDiagram_check-child">
+    <bpmndi:BPMNPlane id="BPMNPlane_check-child" bpmnElement="check-child">
+      <bpmndi:BPMNShape id="Event_ChildStarted_di" bpmnElement="Event_ChildStarted">
+        <dc:Bounds x="57" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Verify_di" bpmnElement="Task_Verify">
+        <dc:Bounds x="175" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_VerifyOverdue_di" bpmnElement="Event_VerifyOverdue">
+        <dc:Bounds x="207" y="92" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Complete_di" bpmnElement="Gateway_Complete" isMarkerVisible="true">
+        <dc:Bounds x="350" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_Complete_di" bpmnElement="Event_Complete">
+        <dc:Bounds x="507" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_Incomplete_di" bpmnElement="Event_Incomplete">
+        <dc:Bounds x="507" y="192" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_ReportOverdue_di" bpmnElement="Event_ReportOverdue">
+        <dc:Bounds x="357" y="332" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_OverdueHandled_di" bpmnElement="Event_OverdueHandled">
+        <dc:Bounds x="507" y="332" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Start_Verify_di" bpmnElement="Flow_Start_Verify">
+        <di:waypoint x="93" y="70" />
+        <di:waypoint x="175" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Verify_Gateway_di" bpmnElement="Flow_Verify_Gateway">
+        <di:waypoint x="275" y="70" />
+        <di:waypoint x="350" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Overdue_Report_di" bpmnElement="Flow_Overdue_Report">
+        <di:waypoint x="225" y="128" />
+        <di:waypoint x="225" y="350" />
+        <di:waypoint x="357" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Complete_Yes_di" bpmnElement="Flow_Complete_Yes">
+        <di:waypoint x="400" y="70" />
+        <di:waypoint x="507" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Complete_No_di" bpmnElement="Flow_Complete_No">
+        <di:waypoint x="375" y="95" />
+        <di:waypoint x="375" y="210" />
+        <di:waypoint x="507" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Report_End_di" bpmnElement="Flow_Report_End">
+        <di:waypoint x="393" y="350" />
+        <di:waypoint x="507" y="350" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

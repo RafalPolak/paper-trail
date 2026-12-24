@@ -2,7 +2,7 @@
 
 A fictional permit office that runs on BPMN processes. Applicants and staff only ever see our own UI. The process engine, [Operaton](https://operaton.org), is embedded in the backend and never exposed.
 
-**Status:** Phase 1 is done. The first process, *General enquiry*, runs end to end. Six more follow. See the [plan](docs/PLAN.md) and the [decision records](docs/adr/README.md).
+**Status:** two of seven processes run end to end: *General enquiry* and *Applicant verification*. See the [plan](docs/PLAN.md) and the [decision records](docs/adr/README.md).
 
 | Folder | What's in it |
 |---|---|
@@ -36,10 +36,17 @@ Open <http://localhost:8090> and sign in as any demo user. The password is alway
 | `charles` | Appeals chair |
 | `adam` | Administrator |
 
-**Try the first process:**
+**Try a general enquiry:**
 1. Sign in as `alice` and ask a question.
 2. Sign in as `carol` in a private window. Open *Group tasks*, claim the task and answer it. You have five minutes before it is overdue.
 3. Find the email at <http://localhost:8026>, and the answer with its history on Alice's page.
+
+**Try an applicant verification:**
+1. Sign in as `carol`, claim the task about *Robert Applicant* and send his details back with a reason. He is `bob`, but registered under another name.
+2. Sign in as `bob` and open *My profile*. You see the reason and can correct the details.
+3. Back as `carol`, confirm the second attempt.
+
+`alice` has nothing to do here. Her details raised no doubts, so she was verified without a clerk.
 
 Emails the system sends show up at <http://localhost:8026>. To change ports, copy `.env.example` to `.env`.
 

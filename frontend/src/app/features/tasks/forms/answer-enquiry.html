@@ -1,11 +1,11 @@
-@if (details(); as details) {
+@if (enquiry(); as enquiry) {
   <section aria-labelledby="question-heading">
-    <h2 id="question-heading">Question from {{ details.context.applicantName }}</h2>
-    <p class="question">{{ details.context.question }}</p>
-    <p class="sent">Sent {{ formatDateTime(details.context.submittedAt) }}</p>
+    <h2 id="question-heading">Question from {{ enquiry.applicantName }}</h2>
+    <p class="question">{{ enquiry.question }}</p>
+    <p class="sent">Sent {{ formatDateTime(enquiry.submittedAt) }}</p>
   </section>
 
-  <form [formGroup]="form" (ngSubmit)="send(details.task.id)">
+  <form [formGroup]="form" (ngSubmit)="send()">
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Your answer</mat-label>
       <textarea
@@ -16,7 +16,7 @@
         [attr.maxlength]="limit"
       ></textarea>
       <mat-hint>
-        @if (mine()) {
+        @if (work.mine()) {
           The applicant receives this text by email.
         } @else {
           Claim the task to write an answer.
@@ -25,7 +25,7 @@
       <mat-hint align="end">{{ form.controls.answer.value.length }} / {{ limit }}</mat-hint>
       <mat-error>Write at least 10 characters.</mat-error>
     </mat-form-field>
-    <button matButton="filled" type="submit" [disabled]="!mine() || work.busy()">
+    <button matButton="filled" type="submit" [disabled]="!work.mine() || work.busy()">
       Send answer
     </button>
   </form>

@@ -1,0 +1,60 @@
+<h1>My profile</h1>
+
+@if (profile.hasValue()) {
+  @let status = profile.value().status;
+  <div class="columns">
+    <div class="main">
+      @switch (status) {
+        @case ('NOT_SUBMITTED') {
+          <p class="intro">
+            Before you can apply for a permit, we need to know who you are. Most people are verified
+            right away. Sometimes a clerk has to take a look.
+          </p>
+        }
+        @case ('IN_VERIFICATION') {
+          <p class="state" role="status">
+            <strong>A clerk is checking your details.</strong>
+            You don't need to do anything. If something is wrong, we tell you by email.
+          </p>
+        }
+        @case ('VERIFIED') {
+          <p class="state done" role="status">
+            <strong>Your identity is verified.</strong>
+            You are all set to apply for permits.
+          </p>
+        }
+        @case ('REJECTED') {
+          <div class="state problem" role="status">
+            <strong>We couldn't confirm your identity.</strong>
+            <p class="reason">{{ profile.value().rejectionReason }}</p>
+            <p>Correct your details below and send them again.</p>
+          </div>
+        }
+      }
+
+      @if (status === 'NOT_SUBMITTED' || status === 'REJECTED') {
+        <pt-profile-form
+          [details]="profile.value().details"
+          [busy]="busy()"
+          (submitted)="send($event)"
+        />
+        @if (error(); as problem) {
+          <pt-error-notice [error]="problem" />
+        }
+      } @else if (profile.value().details; as details) {
+        <pt-applicant-facts [details]="details" />
+      }
+    </div>
+
+    @if (profile.value().timeline.length > 0) {
+      <section>
+        <h2>What happened so far</h2>
+        <pt-trail [entries]="profile.value().timeline" />
+      </section>
+    }
+  </div>
+} @else if (profile.error()) {
+  <pt-error-notice [error]="profile.error()" retryLabel="Try again" (retry)="profile.reload()" />
+} @else {
+  <div class="skeleton" role="status" aria-label="Loading your profile"></div>
+}

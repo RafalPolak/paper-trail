@@ -1,9 +1,11 @@
-import { inject, Injectable, resource, signal } from '@angular/core';
+import { computed, inject, Injectable, resource, Signal, signal } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { Api } from '../../api/api';
 import { claimTask, completeTask, getTask, releaseTask } from '../../api/functions';
-import { TaskSubmission } from '../../api/models';
+import { TaskContext, TaskSubmission } from '../../api/models';
+
+type ContextOf<K> = Extract<TaskContext, { formKey: K }>;
 
 /**
  * The task on the user's desk. The task page provides it, and the form inside the page uses it to
@@ -24,6 +26,16 @@ export class TaskWork {
   readonly busy = signal(false);
   readonly error = signal<unknown>(undefined);
 
+  readonly mine = computed(() => this.details.value()?.task.claim === 'MINE');
+
+  /** What the form with this key works on. Empty while it loads. */
+  contextOf<K extends TaskContext['formKey']>(formKey: K): Signal<ContextOf<K> | undefined> {
+    return computed(() => {
+      const context = this.details.value()?.context;
+      return context?.formKey === formKey ? (context as ContextOf<K>) : undefined;
+    });
+  }
+
   claim(taskId: string): Promise<void> {
     return this.run(async () => {
       await this.api.invoke(claimTask, { taskId });
@@ -39,8 +51,9 @@ export class TaskWork {
   }
 
   /** @param confirmation tells the user what they achieved, in the past tense */
-  complete(taskId: string, submission: TaskSubmission, confirmation: string): Promise<void> {
+  complete(submission: TaskSubmission, confirmation: string): Promise<void> {
     return this.run(async () => {
+      const taskId = this.taskId() as string;
       await this.api.invoke(completeTask, { taskId, body: submission });
       this.snackBar.open(confirmation, undefined, { duration: 5000 });
       await this.router.navigateByUrl('/inbox');

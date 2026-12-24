@@ -1,9 +1,7 @@
-import { HttpTestingController } from '@angular/common/http/testing';
-import { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { Enquiry } from '../../api/models';
-import { fakeSignIn } from '../../core/auth/session.testing';
+import { render, SERVER_ERROR } from '../../shared/render.testing';
 import { EnquiryList } from './enquiry-list';
 import { EnquiryPage } from './enquiry-page';
 import { NewEnquiry } from './new-enquiry';
@@ -15,26 +13,6 @@ const ENQUIRY: Enquiry = {
   status: 'OPEN',
   submittedAt: '2026-06-01T10:00:00Z',
 };
-
-function render<T>(component: Type<T>, inputs: Record<string, unknown> = {}) {
-  TestBed.configureTestingModule({ providers: [...fakeSignIn().providers, provideRouter([])] });
-  const fixture = TestBed.createComponent(component);
-  Object.entries(inputs).forEach(([name, value]) => fixture.componentRef.setInput(name, value));
-  fixture.detectChanges();
-  return {
-    fixture,
-    element: fixture.nativeElement as HTMLElement,
-    http: TestBed.inject(HttpTestingController),
-    async settle() {
-      // Gives promises after the response time to finish.
-      await new Promise((resolve) => setTimeout(resolve));
-      await fixture.whenStable();
-      fixture.detectChanges();
-    },
-  };
-}
-
-const FAILURE = { status: 500, statusText: 'Server Error' };
 
 describe('EnquiryList', () => {
   it('lists own questions with their state', async () => {
@@ -63,7 +41,7 @@ describe('EnquiryList', () => {
 
   it('offers to try again after a failure', async () => {
     const { element, fixture, http, settle } = render(EnquiryList);
-    http.expectOne('/api/enquiries/mine').flush(null, FAILURE);
+    http.expectOne('/api/enquiries/mine').flush(null, SERVER_ERROR);
     await settle();
 
     element.querySelector<HTMLButtonElement>('[role=alert] button')?.click();
@@ -122,24 +100,8 @@ describe('EnquiryPage', () => {
 });
 
 describe('NewEnquiry', () => {
-  function open() {
-    const page = render(NewEnquiry);
-    const write = (selector: string, text: string) => {
-      const field = page.element.querySelector<HTMLInputElement>(selector);
-      if (field) {
-        field.value = text;
-        field.dispatchEvent(new Event('input'));
-      }
-    };
-    const send = () => {
-      page.element.querySelector('form')?.dispatchEvent(new Event('submit'));
-      page.fixture.detectChanges();
-    };
-    return { ...page, write, send };
-  }
-
   it('sends the question and opens it', async () => {
-    const { http, send, settle, write } = open();
+    const { http, send, settle, write } = render(NewEnquiry);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     write('input', 'Garden shed');
@@ -160,7 +122,7 @@ describe('NewEnquiry', () => {
   });
 
   it('points out what is missing', () => {
-    const { element, http, send, write } = open();
+    const { element, http, send, write } = render(NewEnquiry);
 
     write('input', 'Garden shed');
     write('textarea', 'Why?');
@@ -171,12 +133,12 @@ describe('NewEnquiry', () => {
   });
 
   it('keeps the text when sending fails', async () => {
-    const { element, http, send, settle, write } = open();
+    const { element, http, send, settle, write } = render(NewEnquiry);
 
     write('input', 'Garden shed');
     write('textarea', 'Do I need a permit for a shed?');
     send();
-    http.expectOne('/api/enquiries').flush(null, FAILURE);
+    http.expectOne('/api/enquiries').flush(null, SERVER_ERROR);
     await settle();
 
     expect(element.querySelector('[role=alert]')).not.toBeNull();

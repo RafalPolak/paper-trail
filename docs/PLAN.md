@@ -1,6 +1,6 @@
 # Paper Trail: Implementation Plan
 
-> **Status:** v2 (2026-12-24). Engine decided: **Operaton**. **Phases 0 and 1 are done.** Next is Phase 2.
+> **Status:** v2 (2026-12-24). Engine decided: **Operaton**. **Phases 0 to 2 are done.** Next is Phase 3.
 > **Scope:** A Java/Spring Boot + Angular application that runs 7 BPMN processes and 3 DMN models on Operaton, the open-source fork of Camunda 7, embedded in our backend. Models are drawn in Camunda Modeler. All human work happens in our own UI.
 > Items marked **[Check]** were proven with a small prototype in Phase 0. [§13](#13-phase-0-checks) has the results.
 
@@ -189,7 +189,9 @@ Each spec gives the trigger, the flow and the **test scenarios needed to cover e
 
 - **Trigger:** the applicant completes their profile. Only verified applicants can submit an application.
 - **Flow:** Start → **Service** *Automated pre-check* (→ `riskScore`, `duplicateSuspected`) → **Exclusive** "Manual check needed?" (`${riskScore >= 30 or duplicateSuspected}`, default: no) → yes: **User** *Verify identity* (`clerks`, `pt:verify-identity`) → **Exclusive** "Verified?" → yes: joins the automatic path → **Service** *Activate applicant* → End "Applicant verified". No: **Service** *Notify rejection* (async) → End "Applicant rejected".
-- **Tests:** automatic approval; manual approval; manual rejection.
+- **Pre-check:** another name than in the account (30), under 18 (40), rejected before (30), driving licence (10). The same document, or the same name and date of birth, on another profile counts as a possible duplicate.
+- **After a rejection** the applicant can correct the details and send them again, which starts a new process instance for the same profile.
+- **Tests:** automatic approval; manual approval; manual rejection; both reasons for a manual check.
 
 #### P3: Document check (`pt-document-check`), level 3, reusable
 
@@ -476,7 +478,7 @@ frontend/src/app/
 |---|---|
 | Me | `GET /api/me` |
 | Enquiries | `POST /api/enquiries`, `GET /api/enquiries/mine` |
-| Applicant | `GET` and `PUT /api/applicant-profile` |
+| Applicant | `GET` and `PUT /api/applicant-profile` (own profile only) |
 | Applications | `POST /api/applications` (draft), `PUT /api/applications/{id}`, `GET /api/applications/mine`, `GET /api/applications/{id}` |
 | Application actions | `POST /api/applications/{id}/` + `submit`, `documents`, `documents/resubmission`, `payment`, `withdrawal`, `remediation-completed`, `appeal`, `appeal/withdrawal` |
 | Tasks (staff) | `GET /api/tasks`, `GET /api/tasks/{id}`, `POST` and `DELETE /api/tasks/{id}/claim`, `POST /api/tasks/{id}/completion` |
@@ -491,7 +493,7 @@ One PostgreSQL database. Flyway manages both our tables and the engine's `ACT_*`
 
 | Table | Key columns |
 |---|---|
-| `applicant` | id, username, name, email, verification_status |
+| `applicant`, `applicant_finding` | id, reference (`AP-2026-000001`), username, account_name, email, details (name, date of birth, address, document), attempt, status, rejection_reason, checked_by; one row per finding of the pre-check |
 | `enquiry` | id, reference (`EN-2026-000001`), applicant (username, name, email), subject, question, status, answer, answered_by |
 | `permit_application` | id, reference (`PT-2026-000123`), applicant_id, permit_type, site_address, region, estimated_cost, heritage_zone, flood_zone, status, risk_level, fee, decision, decided_by, signed_off_by, appeal_used, version |
 | `document` | id, application_id, type, filename, content_type, size, storage_key, submission_round |
@@ -636,7 +638,7 @@ docker compose --profile e2e up --build --abort-on-container-exit --exit-code-fr
 |---|---|---|
 | **0: Foundations** (done) | Project scaffolding, compose profiles, Keycloak realm, CI with all gates, and the [Phase 0 checks](#13-phase-0-checks) | M |
 | **1: P1 end to end** (done) | Sign-in, engine integration, inbox, task actions, first form, async email, timeline, error handling. Every later phase reuses this. | L |
-| **2: P2 Applicant verification** | Profile, pre-check, identity form | S |
+| **2: P2 Applicant verification** (done) | Profile, pre-check, identity form | S |
 | **3: P3 Document check** | Upload and storage, screening, resubmission, reminders. Uses a temporary mini P5 that only calls P3. | M |
 | **4: P4 Inspector visit** | First decision table, scheduling, escalation, remediation loop | M |
 | **5: P5 Permit application** | Full orchestrator, classification, simulated payment and refund, reviews, decision and sign-off, side tasks. Case view with the live diagram. P6 stubbed. | L |

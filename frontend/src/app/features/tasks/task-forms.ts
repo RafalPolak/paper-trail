@@ -7,4 +7,5 @@ import { TaskSubmission } from '../../api/models';
  */
 export const TASK_FORMS: Record<TaskSubmission['formKey'], () => Promise<Type<unknown>>> = {
   'pt:answer-enquiry': () => import('./forms/answer-enquiry').then((m) => m.AnswerEnquiry),
+  'pt:verify-identity': () => import('./forms/verify-identity').then((m) => m.VerifyIdentity),
 };

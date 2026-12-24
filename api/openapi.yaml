@@ -15,6 +15,8 @@ security:
 tags:
   - name: Identity
     description: Who is signed in and what they may do
+  - name: Applicant
+    description: The caller's own details, which are verified before they can apply for permits (process P2)
   - name: Enquiries
     description: Questions from applicants, answered by clerks (process P1)
   - name: Tasks
@@ -36,6 +38,43 @@ paths:
                 $ref: '#/components/schemas/Me'
         '401':
           description: Not signed in
+  /api/applicant-profile:
+    get:
+      tags: [Applicant]
+      operationId: getMyProfile
+      summary: The caller's own details and how far their verification is
+      responses:
+        '200':
+          description: The profile. Its status is NOT_SUBMITTED if there is none yet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicantProfile'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      tags: [Applicant]
+      operationId: submitMyProfile
+      summary: Send own details for verification, for the first time or after a rejection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicantDetails'
+      responses:
+        '200':
+          description: The profile. It may be verified already, because simple cases need no manual check.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicantProfile'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/enquiries:
     post:
       tags: [Enquiries]
@@ -317,6 +356,95 @@ components:
         code:
           type: string
           description: Stable name of the error, such as TASK_ALREADY_CLAIMED
+    DocumentType:
+      type: string
+      enum: [IDENTITY_CARD, PASSPORT, DRIVING_LICENCE]
+    ApplicantDetails:
+      type: object
+      required: [fullName, dateOfBirth, street, postalCode, city, documentType, documentNumber]
+      properties:
+        fullName:
+          type: string
+          minLength: 3
+          maxLength: 120
+        dateOfBirth:
+          type: string
+          format: date
+        street:
+          type: string
+          minLength: 3
+          maxLength: 120
+        postalCode:
+          type: string
+          minLength: 2
+          maxLength: 12
+        city:
+          type: string
+          minLength: 2
+          maxLength: 80
+        documentType:
+          $ref: '#/components/schemas/DocumentType'
+        documentNumber:
+          type: string
+          minLength: 5
+          maxLength: 30
+          pattern: '^[A-Za-z0-9 \-]+$'
+          description: Spaces, hyphens and lower case are accepted, but not stored
+    VerificationStatus:
+      type: string
+      enum: [NOT_SUBMITTED, IN_VERIFICATION, VERIFIED, REJECTED]
+    ApplicantProfile:
+      type: object
+      required: [status, timeline]
+      properties:
+        status:
+          $ref: '#/components/schemas/VerificationStatus'
+        details:
+          $ref: '#/components/schemas/ApplicantDetails'
+        rejectionReason:
+          type: string
+        timeline:
+          type: array
+          description: What happened, oldest first
+          items:
+            $ref: '#/components/schemas/TimelineEntry'
+    IdentityFinding:
+      type: string
+      description: Something the automatic check noticed
+      enum: [NAME_DIFFERS, UNDER_AGE, REJECTED_BEFORE, WEAK_DOCUMENT, DOCUMENT_IN_USE, SAME_PERSON]
+    VerifyIdentityContext:
+      type: object
+      required: [formKey, accountName, details, findings, submittedAt]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:verify-identity']
+        accountName:
+          type: string
+          description: The name in the user's account, to compare with their details
+        details:
+          $ref: '#/components/schemas/ApplicantDetails'
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/IdentityFinding'
+        submittedAt:
+          type: string
+          format: date-time
+    VerifyIdentitySubmission:
+      type: object
+      required: [formKey, verified]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:verify-identity']
+        verified:
+          type: boolean
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          description: Required when the identity is not confirmed. The applicant reads it.
     NewEnquiry:
       type: object
       required: [subject, question]
@@ -429,9 +557,11 @@ components:
       description: What the user needs to see to do the task. One type per form.
       oneOf:
         - $ref: '#/components/schemas/AnswerEnquiryContext'
+        - $ref: '#/components/schemas/VerifyIdentityContext'
       discriminator:
         propertyName: formKey
         mapping:
+          'pt:verify-identity': '#/components/schemas/VerifyIdentityContext'
           'pt:answer-enquiry': '#/components/schemas/AnswerEnquiryContext'
     AnswerEnquiryContext:
       type: object
@@ -451,9 +581,11 @@ components:
       description: The result of a task. One type per form, never raw process variables.
       oneOf:
         - $ref: '#/components/schemas/AnswerEnquirySubmission'
+        - $ref: '#/components/schemas/VerifyIdentitySubmission'
       discriminator:
         propertyName: formKey
         mapping:
+          'pt:verify-identity': '#/components/schemas/VerifyIdentitySubmission'
           'pt:answer-enquiry': '#/components/schemas/AnswerEnquirySubmission'
     AnswerEnquirySubmission:
       type: object

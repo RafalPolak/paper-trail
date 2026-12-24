@@ -6,6 +6,8 @@ package io.papertrail.shared;
 public final class ProblemException extends RuntimeException {
 
     public enum Kind {
+        /** The input breaks a rule that the API contract can't express. */
+        INVALID,
         /** It doesn't exist, or the caller may not know that it does. */
         NOT_FOUND,
         /** The caller knows about it, but may not do this. */
@@ -21,6 +23,10 @@ public final class ProblemException extends RuntimeException {
         super(message);
         this.kind = kind;
         this.code = code;
+    }
+
+    public static ProblemException invalid(String code, String message) {
+        return new ProblemException(Kind.INVALID, code, message);
     }
 
     public static ProblemException notFound(String code, String message) {

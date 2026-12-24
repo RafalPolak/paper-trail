@@ -6,6 +6,11 @@ const LABELS: Record<string, string> = {
   ENQUIRY_SUBMITTED: 'You sent your question',
   ENQUIRY_ANSWERED: 'A clerk wrote an answer',
   ANSWER_SENT: 'We emailed you the answer',
+  PROFILE_SUBMITTED: 'You sent your details',
+  IDENTITY_CONFIRMED: 'A clerk confirmed your identity',
+  APPLICANT_VERIFIED: 'Your identity is verified',
+  IDENTITY_REJECTED: 'A clerk could not confirm your identity',
+  REJECTION_SENT: 'We emailed you the reason',
 };
 
 /** The paper trail of a case: what happened, in order. */

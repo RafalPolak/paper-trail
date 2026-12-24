@@ -15,6 +15,7 @@ class ProblemHandler {
     ProblemDetail handle(ProblemException problem) {
         var status =
                 switch (problem.kind()) {
+                    case INVALID -> HttpStatus.BAD_REQUEST;
                     case NOT_FOUND -> HttpStatus.NOT_FOUND;
                     case FORBIDDEN -> HttpStatus.FORBIDDEN;
                     case CONFLICT -> HttpStatus.CONFLICT;

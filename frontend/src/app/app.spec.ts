@@ -60,6 +60,7 @@ describe('routes', () => {
     ['/', 'PT-HOME'],
     ['/inbox', 'PT-INBOX'],
     ['/tasks/1', 'PT-TASK-PAGE'],
+    ['/profile', 'PT-PROFILE-PAGE'],
     ['/enquiries', 'PT-ENQUIRY-LIST'],
     ['/enquiries/new', 'PT-NEW-ENQUIRY'],
     ['/enquiries/1', 'PT-ENQUIRY-PAGE'],

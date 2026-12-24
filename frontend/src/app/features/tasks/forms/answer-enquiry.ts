@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject } from '@angular/core';
+import { Component, effect, inject } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
@@ -16,8 +16,7 @@ const LIMIT = 4000;
 })
 export class AnswerEnquiry {
   protected readonly work = inject(TaskWork);
-  protected readonly details = computed(() => this.work.details.value());
-  protected readonly mine = computed(() => this.details()?.task.claim === 'MINE');
+  protected readonly enquiry = this.work.contextOf('pt:answer-enquiry');
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     answer: ['', [Validators.required, Validators.minLength(10), Validators.maxLength(LIMIT)]],
@@ -28,7 +27,7 @@ export class AnswerEnquiry {
 
   constructor() {
     effect(() => {
-      if (this.mine() && !this.work.busy()) {
+      if (this.work.mine() && !this.work.busy()) {
         this.form.enable();
       } else {
         this.form.disable();
@@ -36,10 +35,9 @@ export class AnswerEnquiry {
     });
   }
 
-  protected send(taskId: string): void {
+  protected send(): void {
     if (this.form.valid) {
       void this.work.complete(
-        taskId,
         { formKey: 'pt:answer-enquiry', answer: this.form.getRawValue().answer.trim() },
         'Answer saved. We are emailing it to the applicant.',
       );

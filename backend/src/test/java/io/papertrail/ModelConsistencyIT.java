@@ -37,7 +37,8 @@ import org.springframework.web.util.HtmlUtils;
 @IntegrationTest
 class ModelConsistencyIT {
 
-    private static final Pattern BEAN_IN_EXPRESSION = Pattern.compile("[$#]\\{\\s*([a-zA-Z]\\w*)\\s*[.}]");
+    /** Finds {@code sla} in {@code ${sla.dueDate('x')}}. A name without a dot is a process variable or a delegate. */
+    private static final Pattern BEAN_IN_EXPRESSION = Pattern.compile("[$#]\\{\\s*([a-zA-Z]\\w*)\\.");
     private static final Pattern DEADLINE = Pattern.compile("sla\\.\\w+\\('(\\w+)'\\)");
 
     @Autowired
@@ -89,7 +90,7 @@ class ModelConsistencyIT {
     void expressionsOnlyCallExistingBeans() {
         var names = find(BEAN_IN_EXPRESSION);
 
-        assertThat(names).allSatisfy(name -> assertThat(context.containsBean(name)).as(name).isTrue());
+        assertThat(names).isNotEmpty().allSatisfy(name -> assertThat(context.containsBean(name)).as(name).isTrue());
     }
 
     @Test

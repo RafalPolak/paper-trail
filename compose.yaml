@@ -112,6 +112,7 @@ services:
       CI: 'true'
       BASE_URL: *web-origin
       MAILPIT_URL: http://mailpit:8025
+      KEYCLOAK_URL: http://keycloak:8080
       # The browser keeps using the public addresses, but connects to the containers.
       HOST_RULES: >-
         MAP localhost:${WEB_PORT:-8090} frontend:8080,

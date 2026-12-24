@@ -1,0 +1,47 @@
+@if (applicant(); as applicant) {
+  <section aria-labelledby="details-heading">
+    <h2 id="details-heading">Details to check</h2>
+    <pt-applicant-facts [details]="applicant.details" [accountName]="applicant.accountName" />
+
+    <h2>Why this needs a person</h2>
+    <ul>
+      @for (finding of applicant.findings; track finding) {
+        <li>{{ findingLabels[finding] }}</li>
+      }
+    </ul>
+  </section>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <h2 id="decision-heading">Is this person who they say they are?</h2>
+    <mat-radio-group formControlName="decision" aria-labelledby="decision-heading" required>
+      <mat-radio-button value="confirm">Yes, confirm the identity</mat-radio-button>
+      <mat-radio-button value="reject">No, send the details back</mat-radio-button>
+    </mat-radio-group>
+    @if (form.controls.decision.value === 'reject') {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Reason</mat-label>
+        <textarea
+          matInput
+          formControlName="reason"
+          rows="4"
+          required
+          [attr.maxlength]="limit"
+        ></textarea>
+        <mat-hint
+          >The applicant receives this text by email and can then correct the details.</mat-hint
+        >
+        <mat-error>Write at least 10 characters.</mat-error>
+      </mat-form-field>
+    }
+    @if (!work.mine()) {
+      <p class="hint">Claim the task to decide.</p>
+    }
+    <button
+      matButton="filled"
+      type="submit"
+      [disabled]="!work.mine() || work.busy() || !form.controls.decision.value"
+    >
+      Save decision
+    </button>
+  </form>
+}

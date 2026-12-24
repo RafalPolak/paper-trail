@@ -2,10 +2,20 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router } from '@angular/router';
-import { TaskClaim, TaskDetails } from '../../api/models';
+import { ApplicantDetails, TaskClaim, TaskDetails } from '../../api/models';
 import { fakeSignIn } from '../../core/auth/session.testing';
 import { TASK_FORMS } from './task-forms';
 import { TaskPage } from './task-page';
+
+const BOB: ApplicantDetails = {
+  fullName: 'Robert Applicant',
+  dateOfBirth: '1975-11-03',
+  street: '3 Harbour Street',
+  postalCode: '10117',
+  city: 'Riverton',
+  documentType: 'DRIVING_LICENCE',
+  documentNumber: 'DL77312208',
+};
 
 function details(claim: TaskClaim): TaskDetails {
   return {
@@ -47,7 +57,7 @@ describe('TaskPage', () => {
   /** Lets requests, lazy loading and rendering settle. */
   async function settle() {
     await fixture.whenStable();
-    await TASK_FORMS['pt:answer-enquiry']();
+    await Promise.all(Object.values(TASK_FORMS).map((load) => load()));
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -177,5 +187,82 @@ describe('TaskPage', () => {
     fixture.detectChanges();
 
     expect(element.querySelector('[role=alert]')?.textContent).toContain('already done');
+  });
+
+  describe('with the identity form', () => {
+    beforeEach(async () => {
+      http.expectOne('/api/tasks/task-1').flush({
+        task: { ...details('MINE').task, formKey: 'pt:verify-identity', title: 'Robert Applicant' },
+        context: {
+          formKey: 'pt:verify-identity',
+          accountName: 'Bob Applicant',
+          details: BOB,
+          findings: ['NAME_DIFFERS', 'WEAK_DOCUMENT'],
+          submittedAt: '2026-06-01T10:00:00Z',
+        },
+      } satisfies TaskDetails);
+      await settle();
+    });
+
+    function choose(decision: 'confirm' | 'reject') {
+      element.querySelector<HTMLInputElement>(`input[value=${decision}]`)?.click();
+      fixture.detectChanges();
+    }
+
+    it('shows what to compare and why', () => {
+      expect(element.querySelector('dl')?.textContent).toContain('Robert Applicant');
+      expect(element.querySelector('dl')?.textContent).toContain('Bob Applicant');
+      expect([...element.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+        'The name differs from the one in the account.',
+        'A driving licence proves less than an identity card or passport.',
+      ]);
+      expect(button('Save decision')?.disabled).toBe(true);
+    });
+
+    it('confirms without asking for a reason', async () => {
+      choose('confirm');
+      expect(element.querySelector('textarea')).toBeNull();
+
+      button('Save decision')?.click();
+      const request = http.expectOne('/api/tasks/task-1/completion');
+      expect(request.request.body).toEqual({ formKey: 'pt:verify-identity', verified: true });
+      request.flush(null);
+      await settle();
+
+      expect(navigate).toHaveBeenCalledWith('/inbox');
+    });
+
+    it('rejects only with a reason', () => {
+      choose('reject');
+      write('No.');
+      button('Save decision')?.click();
+      http.expectNone('/api/tasks/task-1/completion');
+
+      write(' The names do not match. ');
+      button('Save decision')?.click();
+
+      expect(http.expectOne('/api/tasks/task-1/completion').request.body).toEqual({
+        formKey: 'pt:verify-identity',
+        verified: false,
+        reason: 'The names do not match.',
+      });
+    });
+  });
+
+  it('only allows deciding after claiming', async () => {
+    http.expectOne('/api/tasks/task-1').flush({
+      task: { ...details('OPEN').task, formKey: 'pt:verify-identity' },
+      context: {
+        formKey: 'pt:verify-identity',
+        accountName: 'Bob Applicant',
+        details: BOB,
+        findings: ['SAME_PERSON'],
+        submittedAt: '2026-06-01T10:00:00Z',
+      },
+    } satisfies TaskDetails);
+    await settle();
+
+    expect(element.textContent).toContain('Claim the task to decide.');
+    expect(element.querySelector<HTMLInputElement>('input[type=radio]')?.disabled).toBe(true);
   });
 });

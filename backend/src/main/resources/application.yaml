@@ -68,3 +68,4 @@ papertrail:
   # Deadlines used by the BPMN models, see ADR-009.
   sla:
     enquiryAnswer: 3d
+    identityCheck: 2d

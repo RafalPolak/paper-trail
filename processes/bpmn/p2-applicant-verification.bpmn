@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_ApplicantVerification" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.40.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
+  <bpmn:process id="pt-applicant-verification" name="Applicant verification" isExecutable="true" camunda:historyTimeToLive="P180D">
+    <bpmn:startEvent id="Event_ProfileSubmitted" name="Profile submitted">
+      <bpmn:outgoing>Flow_Submitted_PreCheck</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Task_PreCheck" name="Check details automatically" camunda:delegateExpression="${preCheckApplicant}">
+      <bpmn:incoming>Flow_Submitted_PreCheck</bpmn:incoming>
+      <bpmn:outgoing>Flow_PreCheck_ManualCheck</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_ManualCheck" name="Manual check needed?" default="Flow_ManualCheck_No">
+      <bpmn:incoming>Flow_PreCheck_ManualCheck</bpmn:incoming>
+      <bpmn:outgoing>Flow_ManualCheck_No</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ManualCheck_Yes</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_JoinVerified">
+      <bpmn:incoming>Flow_ManualCheck_No</bpmn:incoming>
+      <bpmn:incoming>Flow_Confirmed_Yes</bpmn:incoming>
+      <bpmn:outgoing>Flow_Join_Activate</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_ActivateApplicant" name="Activate applicant" camunda:delegateExpression="${activateApplicant}">
+      <bpmn:incoming>Flow_Join_Activate</bpmn:incoming>
+      <bpmn:outgoing>Flow_Activate_Verified</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Event_ApplicantVerified" name="Applicant verified">
+      <bpmn:incoming>Flow_Activate_Verified</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="Task_VerifyIdentity" name="Verify identity" camunda:formKey="pt:verify-identity" camunda:candidateGroups="clerks" camunda:dueDate="${sla.dueDate(&#39;identityCheck&#39;)}">
+      <bpmn:incoming>Flow_ManualCheck_Yes</bpmn:incoming>
+      <bpmn:outgoing>Flow_Verify_Confirmed</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_IdentityConfirmed" name="Identity confirmed?" default="Flow_Confirmed_No">
+      <bpmn:incoming>Flow_Verify_Confirmed</bpmn:incoming>
+      <bpmn:outgoing>Flow_Confirmed_Yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Confirmed_No</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_NotifyRejection" name="Notify applicant of rejection" camunda:asyncBefore="true" camunda:delegateExpression="${sendIdentityRejection}">
+      <bpmn:extensionElements>
+        <camunda:failedJobRetryTimeCycle>R3/PT1M</camunda:failedJobRetryTimeCycle>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Confirmed_No</bpmn:incoming>
+      <bpmn:outgoing>Flow_Notify_Rejected</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Event_ApplicantRejected" name="Applicant rejected">
+      <bpmn:incoming>Flow_Notify_Rejected</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_Submitted_PreCheck" sourceRef="Event_ProfileSubmitted" targetRef="Task_PreCheck" />
+    <bpmn:sequenceFlow id="Flow_PreCheck_ManualCheck" sourceRef="Task_PreCheck" targetRef="Gateway_ManualCheck" />
+    <bpmn:sequenceFlow id="Flow_ManualCheck_No" name="no" sourceRef="Gateway_ManualCheck" targetRef="Gateway_JoinVerified" />
+    <bpmn:sequenceFlow id="Flow_ManualCheck_Yes" name="yes" sourceRef="Gateway_ManualCheck" targetRef="Task_VerifyIdentity">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${riskScore &gt;= 30 or duplicateSuspected}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Join_Activate" sourceRef="Gateway_JoinVerified" targetRef="Task_ActivateApplicant" />
+    <bpmn:sequenceFlow id="Flow_Activate_Verified" sourceRef="Task_ActivateApplicant" targetRef="Event_ApplicantVerified" />
+    <bpmn:sequenceFlow id="Flow_Verify_Confirmed" sourceRef="Task_VerifyIdentity" targetRef="Gateway_IdentityConfirmed" />
+    <bpmn:sequenceFlow id="Flow_Confirmed_Yes" name="yes" sourceRef="Gateway_IdentityConfirmed" targetRef="Gateway_JoinVerified">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${identityVerified}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Confirmed_No" name="no" sourceRef="Gateway_IdentityConfirmed" targetRef="Task_NotifyRejection" />
+    <bpmn:sequenceFlow id="Flow_Notify_Rejected" sourceRef="Task_NotifyRejection" targetRef="Event_ApplicantRejected" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_pt-applicant-verification">
+    <bpmndi:BPMNPlane id="BPMNPlane_pt-applicant-verification" bpmnElement="pt-applicant-verification">
+      <bpmndi:BPMNShape id="Event_ProfileSubmitted_di" bpmnElement="Event_ProfileSubmitted">
+        <dc:Bounds x="57" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_PreCheck_di" bpmnElement="Task_PreCheck">
+        <dc:Bounds x="175" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_ManualCheck_di" bpmnElement="Gateway_ManualCheck" isMarkerVisible="true">
+        <dc:Bounds x="350" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_JoinVerified_di" bpmnElement="Gateway_JoinVerified" isMarkerVisible="true">
+        <dc:Bounds x="800" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ActivateApplicant_di" bpmnElement="Task_ActivateApplicant">
+        <dc:Bounds x="925" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_ApplicantVerified_di" bpmnElement="Event_ApplicantVerified">
+        <dc:Bounds x="1107" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_VerifyIdentity_di" bpmnElement="Task_VerifyIdentity">
+        <dc:Bounds x="475" y="170" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_IdentityConfirmed_di" bpmnElement="Gateway_IdentityConfirmed" isMarkerVisible="true">
+        <dc:Bounds x="650" y="185" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_NotifyRejection_di" bpmnElement="Task_NotifyRejection">
+        <dc:Bounds x="775" y="170" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_ApplicantRejected_di" bpmnElement="Event_ApplicantRejected">
+        <dc:Bounds x="957" y="192" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Submitted_PreCheck_di" bpmnElement="Flow_Submitted_PreCheck">
+        <di:waypoint x="93" y="70" />
+        <di:waypoint x="175" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_PreCheck_ManualCheck_di" bpmnElement="Flow_PreCheck_ManualCheck">
+        <di:waypoint x="275" y="70" />
+        <di:waypoint x="350" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ManualCheck_No_di" bpmnElement="Flow_ManualCheck_No">
+        <di:waypoint x="400" y="70" />
+        <di:waypoint x="800" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ManualCheck_Yes_di" bpmnElement="Flow_ManualCheck_Yes">
+        <di:waypoint x="375" y="95" />
+        <di:waypoint x="375" y="210" />
+        <di:waypoint x="475" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Join_Activate_di" bpmnElement="Flow_Join_Activate">
+        <di:waypoint x="850" y="70" />
+        <di:waypoint x="925" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Activate_Verified_di" bpmnElement="Flow_Activate_Verified">
+        <di:waypoint x="1025" y="70" />
+        <di:waypoint x="1107" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Verify_Confirmed_di" bpmnElement="Flow_Verify_Confirmed">
+        <di:waypoint x="575" y="210" />
+        <di:waypoint x="650" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Confirmed_Yes_di" bpmnElement="Flow_Confirmed_Yes">
+        <di:waypoint x="700" y="210" />
+        <di:waypoint x="750" y="210" />
+        <di:waypoint x="750" y="140" />
+        <di:waypoint x="750" y="140" />
+        <di:waypoint x="750" y="70" />
+        <di:waypoint x="800" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Confirmed_No_di" bpmnElement="Flow_Confirmed_No">
+        <di:waypoint x="700" y="210" />
+        <di:waypoint x="775" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Notify_Rejected_di" bpmnElement="Flow_Notify_Rejected">
+        <di:waypoint x="875" y="210" />
+        <di:waypoint x="957" y="210" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

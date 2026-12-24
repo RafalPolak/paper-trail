@@ -2,3 +2,4 @@
 papertrail:
   sla:
     enquiryAnswer: 5m
+    identityCheck: 5m

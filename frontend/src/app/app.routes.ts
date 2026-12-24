@@ -23,6 +23,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/tasks/task-page').then((m) => m.TaskPage),
       },
       {
+        path: 'profile',
+        title: 'My profile | Paper Trail',
+        loadComponent: () => import('./features/profile/profile-page').then((m) => m.ProfilePage),
+      },
+      {
         path: 'enquiries',
         title: 'My questions | Paper Trail',
         loadComponent: () => import('./features/enquiries/enquiry-list').then((m) => m.EnquiryList),

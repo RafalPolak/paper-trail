@@ -1,7 +1,9 @@
 package io.papertrail.permit.adapter.out.persistence;
 
+import io.papertrail.permit.ApplicationStatus;
 import io.papertrail.permit.domain.PermitApplication;
 import io.papertrail.permit.domain.PermitApplications;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.Query;
@@ -14,6 +16,16 @@ interface JpaPermitApplications extends PermitApplications, Repository<PermitApp
     List<PermitApplication> findByApplicant(String username);
 
     @Override
+    @Query("""
+            select a from PermitApplication a where a.status in :statuses
+            order by a.createdAt desc limit :limit offset :offset""")
+    List<PermitApplication> findByStatus(Collection<ApplicationStatus> statuses, int offset, int limit);
+
+    @Override
     @Query(value = "select nextval('permit_application_number')", nativeQuery = true)
     long nextNumber();
+
+    @Override
+    @Query(value = "select nextval('permit_number')", nativeQuery = true)
+    long nextPermitNumber();
 }

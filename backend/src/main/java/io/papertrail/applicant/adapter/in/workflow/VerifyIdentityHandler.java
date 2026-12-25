@@ -9,6 +9,7 @@ import io.papertrail.applicant.application.ApplicantDesk;
 import io.papertrail.identity.CurrentUser;
 import io.papertrail.tasks.TaskActionHandler;
 import io.papertrail.tasks.TaskSubject;
+import io.papertrail.workflow.WorkItem;
 import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.Set;
@@ -44,8 +45,8 @@ class VerifyIdentityHandler implements TaskActionHandler<VerifyIdentitySubmissio
     }
 
     @Override
-    public TaskContext context(String businessKey) {
-        var profile = desk.get(UUID.fromString(businessKey));
+    public TaskContext context(WorkItem item) {
+        var profile = desk.get(UUID.fromString(item.businessKey()));
         return new VerifyIdentityContext(
                 VerifyIdentityContext.FormKeyEnum.PT_VERIFY_IDENTITY,
                 profile.account().name(),
@@ -58,8 +59,8 @@ class VerifyIdentityHandler implements TaskActionHandler<VerifyIdentitySubmissio
     }
 
     @Override
-    public Map<String, Object> complete(String businessKey, VerifyIdentitySubmission submission, CurrentUser user) {
-        var profileId = UUID.fromString(businessKey);
+    public Map<String, Object> complete(WorkItem item, VerifyIdentitySubmission submission, CurrentUser user) {
+        var profileId = UUID.fromString(item.businessKey());
         if (submission.getVerified()) {
             desk.confirmIdentity(profileId, user.username());
         } else {

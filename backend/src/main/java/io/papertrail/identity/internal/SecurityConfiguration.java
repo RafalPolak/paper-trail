@@ -1,6 +1,7 @@
 package io.papertrail.identity.internal;
 
 import io.papertrail.identity.CurrentUser;
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
@@ -20,6 +21,8 @@ class SecurityConfiguration {
     @Bean
     SecurityFilterChain apiSecurity(HttpSecurity http) throws Exception {
         return http.authorizeHttpRequests(requests -> requests
+                        // Otherwise every unexpected error would look like a missing permission.
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/actuator/health/**").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().denyAll())

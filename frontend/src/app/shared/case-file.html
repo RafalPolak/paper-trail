@@ -1,0 +1,50 @@
+@for (note of file().details.notes; track $index) {
+  <div class="note" [class.quiet]="note.kind === 'MORATORIUM_NOT_AFFECTED'">
+    <strong>{{ noteLabels[note.kind] }}</strong>
+    <p>{{ note.text }}</p>
+    <p class="by">{{ note.author }}, {{ formatDateTime(note.writtenAt) }}</p>
+  </div>
+}
+
+@if (file().reviews.length > 0) {
+  <h2>What the departments think</h2>
+  <ul>
+    @for (review of file().reviews; track review.department) {
+      <li>
+        <h3>
+          {{ departmentLabels[review.department] }}
+          @if (review.recommendation === 'APPROVE') {
+            <pt-status-chip tone="good">Approve</pt-status-chip>
+          } @else {
+            <pt-status-chip tone="bad">Reject</pt-status-chip>
+          }
+        </h3>
+        <p>{{ review.comments }}</p>
+        <p class="by">{{ review.reviewer }}, {{ formatDateTime(review.reviewedAt) }}</p>
+      </li>
+    }
+  </ul>
+}
+
+@if (file().visits.length > 0) {
+  <h2>Visits to the site</h2>
+  <pt-visit-list [visits]="file().visits" />
+}
+
+<h2>Documents</h2>
+<ul>
+  @for (slot of file().folder.slots; track slot.type) {
+    <li>
+      <h3>{{ documentLabels[slot.type] }}</h3>
+      @if (slot.document; as document) {
+        <pt-stored-file
+          [applicationId]="file().details.application.id"
+          [type]="slot.type"
+          [document]="document"
+        />
+      } @else {
+        <p class="by">Not sent yet</p>
+      }
+    </li>
+  }
+</ul>

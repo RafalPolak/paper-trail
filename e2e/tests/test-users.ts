@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 const KEYCLOAK = process.env['KEYCLOAK_URL'] ?? 'http://localhost:8180';
 
 /**
@@ -5,7 +7,7 @@ const KEYCLOAK = process.env['KEYCLOAK_URL'] ?? 'http://localhost:8180';
  * use up an applicant need a fresh one each time, so that they can run again on the same database.
  */
 export async function createApplicant(firstName: string): Promise<string> {
-  const username = `${firstName}-${Date.now()}`.toLowerCase();
+  const username = `${firstName}-${randomUUID().slice(0, 8)}`.toLowerCase();
   const token = await adminToken();
   const users = `${KEYCLOAK}/admin/realms/paper-trail/users`;
 

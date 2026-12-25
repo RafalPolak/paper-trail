@@ -204,6 +204,9 @@
     <bpmndi:BPMNPlane id="BPMNPlane_pt-site-inspection" bpmnElement="pt-site-inspection">
       <bpmndi:BPMNShape id="Event_InspectionRequested_di" bpmnElement="Event_InspectionRequested">
         <dc:Bounds x="57" y="52" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="30" y="92" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_AssignTeam_di" bpmnElement="Task_AssignTeam">
         <dc:Bounds x="175" y="30" width="100" height="80" />
@@ -213,6 +216,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_AwaitingInspection_di" bpmnElement="Event_AwaitingInspection">
         <dc:Bounds x="507" y="52" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="480" y="92" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_ToSchedule_di" bpmnElement="Gateway_ToSchedule" isMarkerVisible="true">
         <dc:Bounds x="650" y="45" width="50" height="50" />
@@ -222,30 +228,48 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_ScheduleLate_di" bpmnElement="Event_ScheduleLate">
         <dc:Bounds x="757" y="92" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="793" y="114" width="62" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_ScheduleDeadline_di" bpmnElement="Event_ScheduleDeadline">
         <dc:Bounds x="857" y="92" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="893" y="114" width="62" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_AnnounceAndWait_di" bpmnElement="Gateway_AnnounceAndWait">
         <dc:Bounds x="950" y="45" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_VisitTime_di" bpmnElement="Event_VisitTime">
         <dc:Bounds x="1107" y="52" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1080" y="92" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_RecordFindings_di" bpmnElement="Task_RecordFindings">
         <dc:Bounds x="1225" y="30" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_FollowUp_di" bpmnElement="Gateway_FollowUp">
         <dc:Bounds x="1400" y="45" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1380" y="15" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_FollowUpDone_di" bpmnElement="Gateway_FollowUpDone">
         <dc:Bounds x="1700" y="45" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_Outcome_di" bpmnElement="Gateway_Outcome" isMarkerVisible="true">
         <dc:Bounds x="1850" y="45" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1830" y="15" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_InspectionPassed_di" bpmnElement="Event_InspectionPassed">
         <dc:Bounds x="2007" y="52" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1980" y="92" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_ReassignInspection_di" bpmnElement="Task_ReassignInspection">
         <dc:Bounds x="925" y="170" width="100" height="80" />
@@ -255,12 +279,18 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_VisitAnnounced_di" bpmnElement="Event_VisitAnnounced">
         <dc:Bounds x="1257" y="192" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1230" y="232" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_StructuralReview_di" bpmnElement="Task_StructuralReview">
         <dc:Bounds x="1675" y="170" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_AwaitingRemediation_di" bpmnElement="Event_AwaitingRemediation">
         <dc:Bounds x="2157" y="192" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2130" y="232" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_RequestAndWait_di" bpmnElement="Gateway_RequestAndWait">
         <dc:Bounds x="2300" y="185" width="50" height="50" />
@@ -270,27 +300,45 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_RepairsOverdue_di" bpmnElement="Event_RepairsOverdue">
         <dc:Bounds x="2457" y="232" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2493" y="254" width="62" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_NotRepaired_di" bpmnElement="Event_NotRepaired">
         <dc:Bounds x="2457" y="332" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2430" y="372" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_ReportDelay_di" bpmnElement="Event_ReportDelay">
         <dc:Bounds x="957" y="472" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="930" y="512" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_DelayReported_di" bpmnElement="Event_DelayReported">
         <dc:Bounds x="1107" y="472" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1080" y="512" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_NotifyFireDepartment_di" bpmnElement="Task_NotifyFireDepartment">
         <dc:Bounds x="1525" y="450" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_InspectionFailed_di" bpmnElement="Event_InspectionFailed">
         <dc:Bounds x="2007" y="472" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1980" y="512" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_RequestRepairs_di" bpmnElement="Task_RequestRepairs">
         <dc:Bounds x="2275" y="450" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_RepairsRequested_di" bpmnElement="Event_RepairsRequested">
         <dc:Bounds x="2457" y="472" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2430" y="512" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_Requested_Assign_di" bpmnElement="Flow_Requested_Assign">
         <di:waypoint x="93" y="70" />
@@ -349,16 +397,25 @@
       <bpmndi:BPMNEdge id="Flow_FollowUp_None_di" bpmnElement="Flow_FollowUp_None">
         <di:waypoint x="1450" y="70" />
         <di:waypoint x="1700" y="70" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1456" y="52" width="48" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_FollowUp_Engineer_di" bpmnElement="Flow_FollowUp_Engineer">
         <di:waypoint x="1425" y="95" />
         <di:waypoint x="1425" y="210" />
         <di:waypoint x="1675" y="210" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1431" y="192" width="78" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_FollowUp_Fire_di" bpmnElement="Flow_FollowUp_Fire">
         <di:waypoint x="1425" y="95" />
         <di:waypoint x="1425" y="490" />
         <di:waypoint x="1525" y="490" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1431" y="458" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Done_Outcome_di" bpmnElement="Flow_Done_Outcome">
         <di:waypoint x="1750" y="70" />
@@ -367,16 +424,25 @@
       <bpmndi:BPMNEdge id="Flow_Outcome_Pass_di" bpmnElement="Flow_Outcome_Pass">
         <di:waypoint x="1900" y="70" />
         <di:waypoint x="2007" y="70" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1906" y="52" width="60" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Outcome_Repair_di" bpmnElement="Flow_Outcome_Repair">
         <di:waypoint x="1875" y="95" />
         <di:waypoint x="1875" y="210" />
         <di:waypoint x="2157" y="210" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1881" y="178" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Outcome_Fail_di" bpmnElement="Flow_Outcome_Fail">
         <di:waypoint x="1875" y="95" />
         <di:waypoint x="1875" y="490" />
         <di:waypoint x="2007" y="490" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1881" y="458" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Reassign_ToSchedule_di" bpmnElement="Flow_Reassign_ToSchedule">
         <di:waypoint x="975" y="250" />

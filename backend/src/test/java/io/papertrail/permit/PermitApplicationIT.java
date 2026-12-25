@@ -2,7 +2,6 @@ package io.papertrail.permit;
 
 import static io.papertrail.support.TestUsers.applicant;
 import static io.papertrail.support.TestUsers.clerk;
-import static io.papertrail.support.TestUsers.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.contains;
@@ -17,7 +16,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
-import io.papertrail.identity.Role;
 import io.papertrail.support.IntegrationTest;
 import io.papertrail.support.PermitJourney;
 import io.papertrail.workflow.ProcessMessage;
@@ -37,13 +35,13 @@ class PermitApplicationIT extends PermitJourney {
     Processes processes;
 
     @Test
-    void aCompleteApplicationGetsInspected() throws Exception {
+    void aSimpleApplicationIsDecidedOnceItsDocumentsAreComplete() throws Exception {
         verifyIdentity();
         var id = draft();
         upload(id, "OWNERSHIP_PROOF", "deed.pdf", pdf("deed")).andExpect(status().isNoContent());
         upload(id, "PHOTOS", "blurred.pdf", pdf("blurred")).andExpect(status().isNoContent());
         upload(id, "PHOTOS", "photos.pdf", pdf("sharp")).andExpect(status().isNoContent());
-        submit(id).andExpect(status().isNoContent());
+        submitAndPay(id);
         application(id).andExpect(jsonPath("$.application.status").value("IN_DOCUMENT_CHECK"));
 
         var taskId = claimTask(id);
@@ -58,9 +56,14 @@ class PermitApplicationIT extends PermitJourney {
         decide(taskId, "\"problems\": []").andExpect(status().isNoContent());
 
         application(id)
-                .andExpect(jsonPath("$.application.status").value("AWAITING_INSPECTION"))
+                .andExpect(jsonPath("$.application.status").value("AWAITING_DECISION"))
                 .andExpect(jsonPath("$.timeline[*].type").value(contains(
-                        "APPLICATION_SUBMITTED", "IN_DOCUMENT_CHECK", "IN_REVIEW", "AWAITING_INSPECTION")));
+                        "APPLICATION_SUBMITTED",
+                        "AWAITING_PAYMENT",
+                        "FEE_PAID",
+                        "IN_DOCUMENT_CHECK",
+                        "IN_REVIEW",
+                        "AWAITING_DECISION")));
     }
 
     @Test
@@ -68,7 +71,7 @@ class PermitApplicationIT extends PermitJourney {
         verifyIdentity();
         var id = draft();
         upload(id, "OWNERSHIP_PROOF", "deed.pdf", pdf("unreadable"));
-        submit(id);
+        submitAndPay(id);
 
         var taskId = claimTask(id);
         decide(taskId, "\"problems\": []")
@@ -98,7 +101,7 @@ class PermitApplicationIT extends PermitJourney {
                 .andExpect(jsonPath("$.context.previousNote").value("We can't read the deed."));
         download(id, "OWNERSHIP_PROOF", clerk("carol")).andExpect(content().bytes(pdf("readable")));
         decide(secondTask, "\"problems\": []");
-        application(id).andExpect(jsonPath("$.application.status").value("AWAITING_INSPECTION"));
+        application(id).andExpect(jsonPath("$.application.status").value("AWAITING_DECISION"));
     }
 
     /** The reason why the email runs next to the waiting, not before it. */
@@ -135,6 +138,8 @@ class PermitApplicationIT extends PermitJourney {
                 .andExpect(jsonPath("$.application.status").value("REJECTED_INCOMPLETE"))
                 .andExpect(jsonPath("$.timeline[*].type").value(contains(
                         "APPLICATION_SUBMITTED",
+                        "AWAITING_PAYMENT",
+                        "FEE_PAID",
                         "IN_DOCUMENT_CHECK",
                         "AWAITING_DOCUMENTS",
                         "REJECTED_INCOMPLETE",
@@ -227,7 +232,7 @@ class PermitApplicationIT extends PermitJourney {
     }
 
     @Test
-    void documentsAreOnlyForTheApplicantAndForClerks() throws Exception {
+    void documentsAreOnlyForTheApplicantAndForCaseStaff() throws Exception {
         var id = draft();
         upload(id, "PHOTOS", "Haus ä.pdf", pdf("house"));
 
@@ -237,9 +242,10 @@ class PermitApplicationIT extends PermitJourney {
                 .andExpect(header().string("Content-Disposition", containsString("Haus%20%C3%A4.pdf")))
                 .andExpect(content().bytes(pdf("house")));
         download(id, "PHOTOS", clerk("carol")).andExpect(status().isOk());
+        download(id, "PHOTOS", ETHAN).andExpect(status().isOk());
         download(id, "OWNERSHIP_PROOF", applicant(alice)).andExpect(status().isNotFound());
         download(id, "PHOTOS", applicant("bob")).andExpect(status().isNotFound());
-        download(id, "PHOTOS", user("ivan", Role.INSPECTOR, "inspectors-north")).andExpect(status().isNotFound());
+        download(id, "PHOTOS", IVAN).andExpect(status().isNotFound());
         mvc.perform(multipart(HttpMethod.PUT, "/api/applications/{id}/documents/PHOTOS", id)
                         .file(new MockMultipartFile("file", "other.pdf", null, pdf("other")))
                         .with(applicant("bob")))

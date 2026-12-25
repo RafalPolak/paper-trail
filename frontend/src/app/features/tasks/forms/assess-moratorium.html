@@ -1,0 +1,40 @@
+@if (moratorium(); as moratorium) {
+  <section aria-labelledby="project-heading">
+    <h2>The moratorium of {{ formatDateTime(moratorium.declaredAt) }}</h2>
+    <p class="text">{{ moratorium.reason }}</p>
+    <h2 id="project-heading">The project</h2>
+    <pt-project-facts [data]="moratorium.data" [applicantName]="moratorium.applicantName" />
+    <pt-attached-case-file [applicationId]="moratorium.applicationId" />
+  </section>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <h2 id="verdict-heading">Does it affect this project?</h2>
+    <mat-radio-group formControlName="verdict" aria-labelledby="verdict-heading" required>
+      <mat-radio-button value="affected">Yes, it does</mat-radio-button>
+      <mat-radio-button value="not-affected">No, it doesn't</mat-radio-button>
+    </mat-radio-group>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>What does this mean for the decision?</mat-label>
+      <textarea
+        matInput
+        formControlName="note"
+        rows="5"
+        required
+        [attr.maxlength]="limit"
+      ></textarea>
+      <mat-hint>Only staff read this text. Whoever decides the application sees it.</mat-hint>
+      <mat-error>Write at least 10 characters.</mat-error>
+    </mat-form-field>
+
+    @if (!work.mine()) {
+      <p class="hint">Claim the task to assess the case.</p>
+    }
+    <button
+      matButton="filled"
+      type="submit"
+      [disabled]="!work.mine() || work.busy() || !form.controls.verdict.value"
+    >
+      Save assessment
+    </button>
+  </form>
+}

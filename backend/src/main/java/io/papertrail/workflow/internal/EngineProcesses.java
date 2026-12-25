@@ -2,6 +2,7 @@ package io.papertrail.workflow.internal;
 
 import io.papertrail.shared.ProblemException;
 import io.papertrail.workflow.ProcessMessage;
+import io.papertrail.workflow.ProcessSignal;
 import io.papertrail.workflow.Processes;
 import java.util.Map;
 import org.operaton.bpm.engine.MismatchingMessageCorrelationException;
@@ -43,5 +44,12 @@ class EngineProcesses implements Processes {
             // The status of the case allowed it, so a deadline or a colleague was faster just now.
             throw ProblemException.conflict("TOO_LATE", "This isn't possible any more. Reload the page to see why.");
         }
+    }
+
+    @Override
+    public void broadcast(ProcessSignal signal, String username, Map<String, Object> variables) {
+        engineUser.run(username, () -> runtime.createSignalEvent(signal.nameInModel())
+                .setVariables(variables)
+                .send());
     }
 }

@@ -1,8 +1,8 @@
 package io.papertrail.inspection.adapter.in.workflow;
 
-import io.papertrail.api.generated.model.TaskContext;
 import io.papertrail.api.generated.model.RecordInspectionContext;
 import io.papertrail.api.generated.model.RecordInspectionSubmission;
+import io.papertrail.api.generated.model.TaskContext;
 import io.papertrail.identity.CurrentUser;
 import io.papertrail.inspection.adapter.in.VisitMapper;
 import io.papertrail.inspection.application.InspectionDesk;
@@ -13,6 +13,7 @@ import io.papertrail.permit.PermitTaskSubjects;
 import io.papertrail.permit.ProjectDataMapper;
 import io.papertrail.tasks.TaskActionHandler;
 import io.papertrail.tasks.TaskSubject;
+import io.papertrail.workflow.WorkItem;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
@@ -49,8 +50,8 @@ class RecordInspectionHandler implements TaskActionHandler<RecordInspectionSubmi
     }
 
     @Override
-    public TaskContext context(String businessKey) {
-        var applicationId = UUID.fromString(businessKey);
+    public TaskContext context(WorkItem item) {
+        var applicationId = UUID.fromString(item.businessKey());
         var permitCase = permitCases.findCase(applicationId).orElseThrow();
         List<Visit> visits = desk.findAll(applicationId);
         return new RecordInspectionContext(
@@ -62,9 +63,9 @@ class RecordInspectionHandler implements TaskActionHandler<RecordInspectionSubmi
     }
 
     @Override
-    public Map<String, Object> complete(String businessKey, RecordInspectionSubmission submission, CurrentUser user) {
+    public Map<String, Object> complete(WorkItem item, RecordInspectionSubmission submission, CurrentUser user) {
         desk.record(
-                UUID.fromString(businessKey),
+                UUID.fromString(item.businessKey()),
                 Outcome.valueOf(submission.getOutcome().name()),
                 submission.getReport(),
                 submission.getStructuralConcern(),

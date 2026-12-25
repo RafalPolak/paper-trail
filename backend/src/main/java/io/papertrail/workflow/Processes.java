@@ -21,4 +21,7 @@ public interface Processes {
 
     /** Delivers a message to the process of this case. Fails with a conflict if nothing waits for it any more. */
     void deliver(ProcessMessage message, String businessKey, String username);
+
+    /** Tells every running process that listens. It is fine if there is none. */
+    void broadcast(ProcessSignal signal, String username, Map<String, Object> variables);
 }

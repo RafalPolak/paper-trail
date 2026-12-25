@@ -23,7 +23,8 @@ The first group is checked by `npm run lint`. The backend refuses to start if a 
 - End events that conclude a case are terminate end events, so that emails and side tasks don't keep it open.
 - Form keys look like `pt:verify-documents`.
 - Expressions only call named beans. No scripts.
-- Steps with an external side effect, such as sending an email, are marked *Asynchronous before*.
+- Steps with an external side effect, such as sending an email, are marked *Asynchronous before*. On a compensation handler the engine ignores that, so mark the event that triggers it.
+- A step that exists several times in one case has a local variable `topic`. For a multi-instance step, that is the name of its element variable. Input parameters can't read the element variable.
 - A status change is an intermediate event with a milestone listener ([ADR-008](../docs/adr/008-milestones.md)).
 - Never put an email in front of the event that waits for its answer. Run both in parallel.
 - Messages and signals in PascalCase, error and escalation codes in SCREAMING_SNAKE_CASE.
@@ -44,4 +45,4 @@ The build fails until all four are in place ([ADR-007](../docs/adr/007-typed-tas
 |---|---|
 | `npm run lint` | Checks every model, including the small ones used by backend tests |
 | `npm test` | Tests our own lint rules |
-| `npm run layout -- file.bpmn` | Generates a layout for a model written by hand. **It replaces the existing layout**, so don't use it on diagrams drawn in the Modeler. |
+| `npm run layout -- file.bpmn` | Generates a layout for a model written by hand, with labels and a separate diagram for each subprocess. **It replaces the existing layout**, so don't use it on diagrams drawn in the Modeler. |

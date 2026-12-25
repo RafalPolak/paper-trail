@@ -11,6 +11,7 @@ import io.papertrail.support.IntegrationTest;
 import io.papertrail.tasks.internal.TaskActions;
 import io.papertrail.workflow.ExternalSideEffect;
 import io.papertrail.workflow.ProcessMessage;
+import io.papertrail.workflow.ProcessSignal;
 import io.papertrail.workflow.internal.Sla;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -29,6 +30,7 @@ import org.operaton.bpm.model.bpmn.BpmnModelInstance;
 import org.operaton.bpm.model.bpmn.instance.BoundaryEvent;
 import org.operaton.bpm.model.bpmn.instance.BusinessRuleTask;
 import org.operaton.bpm.model.bpmn.instance.CallActivity;
+import org.operaton.bpm.model.bpmn.instance.CompensateEventDefinition;
 import org.operaton.bpm.model.bpmn.instance.EndEvent;
 import org.operaton.bpm.model.bpmn.instance.ErrorEventDefinition;
 import org.operaton.bpm.model.bpmn.instance.EscalationEventDefinition;
@@ -36,11 +38,13 @@ import org.operaton.bpm.model.bpmn.instance.Event;
 import org.operaton.bpm.model.bpmn.instance.Message;
 import org.operaton.bpm.model.bpmn.instance.Process;
 import org.operaton.bpm.model.bpmn.instance.ServiceTask;
+import org.operaton.bpm.model.bpmn.instance.Signal;
 import org.operaton.bpm.model.bpmn.instance.ThrowEvent;
 import org.operaton.bpm.model.bpmn.instance.UserTask;
 import org.operaton.bpm.model.bpmn.instance.operaton.OperatonIn;
 import org.operaton.bpm.model.dmn.Dmn;
 import org.operaton.bpm.model.dmn.instance.Decision;
+import org.operaton.bpm.model.dmn.instance.InformationRequirement;
 import org.operaton.bpm.model.xml.instance.ModelElementInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
@@ -128,6 +132,16 @@ class ModelConsistencyIT {
     }
 
     @Test
+    void signalsInModelsAndCodeAreTheSame() {
+        var inModels = all(Signal.class).stream().map(Signal::getName).collect(Collectors.toSet());
+        var inCode = Arrays.stream(ProcessSignal.values())
+                .map(ProcessSignal::nameInModel)
+                .collect(Collectors.toSet());
+
+        assertThat(inModels).isEqualTo(inCode);
+    }
+
+    @Test
     void everyMilestoneIsAStatus() {
         assertThat(find(MILESTONE)).isNotEmpty().allSatisfy(
                 name -> assertThatCode(() -> ApplicationStatus.valueOf(name)).doesNotThrowAnyException());
@@ -159,14 +173,18 @@ class ModelConsistencyIT {
     @Test
     void everyDecisionExistsAndIsUsed() throws IOException {
         var decisions = new TreeSet<String>();
+        var used = all(BusinessRuleTask.class).stream()
+                .map(BusinessRuleTask::getOperatonDecisionRef)
+                .collect(Collectors.toCollection(TreeSet::new));
         for (var file : resources.getResources("classpath:dmn/*.dmn")) {
-            Dmn.readModelFromStream(file.getInputStream())
-                    .getModelElementsByType(Decision.class)
-                    .forEach(decision -> decisions.add(decision.getId()));
+            var model = Dmn.readModelFromStream(file.getInputStream());
+            model.getModelElementsByType(Decision.class).forEach(decision -> decisions.add(decision.getId()));
+            // Some decisions are only there for others.
+            model.getModelElementsByType(InformationRequirement.class)
+                    .forEach(requirement -> used.add(requirement.getRequiredDecision().getId()));
         }
 
-        assertThat(all(BusinessRuleTask.class).stream().map(BusinessRuleTask::getOperatonDecisionRef))
-                .containsExactlyInAnyOrderElementsOf(decisions);
+        assertThat(used).isEqualTo(decisions);
     }
 
     private Set<String> escalationCodes(Class<? extends Event> type) {
@@ -188,9 +206,20 @@ class ModelConsistencyIT {
         for (var task : all(ServiceTask.class)) {
             var bean = task.getOperatonDelegateExpression().replaceAll("[${}]", "");
             if (context.findAnnotationOnBean(bean, ExternalSideEffect.class) != null) {
-                assertThat(task.isOperatonAsyncBefore()).as("%s is asynchronous before", task.getId()).isTrue();
+                assertThat(runsInBackground(task)).as("%s runs in the background", task.getId()).isTrue();
             }
         }
+    }
+
+    /** The engine ignores "Asynchronous before" on compensation handlers. The event that triggers them counts. */
+    private boolean runsInBackground(ServiceTask task) {
+        if (!task.isForCompensation()) {
+            return task.isOperatonAsyncBefore();
+        }
+        var triggers = all(ThrowEvent.class).stream()
+                .filter(event -> !event.getChildElementsByType(CompensateEventDefinition.class).isEmpty())
+                .toList();
+        return !triggers.isEmpty() && triggers.stream().allMatch(ThrowEvent::isOperatonAsyncBefore);
     }
 
     private <T extends ModelElementInstance> List<T> all(Class<T> type) {

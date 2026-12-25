@@ -3,6 +3,7 @@ package io.papertrail.tasks;
 import io.papertrail.api.generated.model.TaskContext;
 import io.papertrail.api.generated.model.TaskSubmission;
 import io.papertrail.identity.CurrentUser;
+import io.papertrail.workflow.WorkItem;
 import java.util.Map;
 import java.util.Set;
 
@@ -21,12 +22,12 @@ public interface TaskActionHandler<S extends TaskSubmission> {
     Map<String, TaskSubject> describe(Set<String> businessKeys);
 
     /** Everything a person needs to see to do the task. */
-    TaskContext context(String businessKey);
+    TaskContext context(WorkItem item);
 
     /**
      * Applies the user's decision to the case. Runs in the same transaction as completing the task.
      *
      * @return variables that decide how the process continues
      */
-    Map<String, Object> complete(String businessKey, S submission, CurrentUser user);
+    Map<String, Object> complete(WorkItem item, S submission, CurrentUser user);
 }

@@ -1,0 +1,35 @@
+@if (overdue(); as overdue) {
+  <section aria-labelledby="project-heading">
+    <h2>This case takes too long</h2>
+    <p class="text">
+      It started on {{ formatDateTime(overdue.createdAt) }}. This is where it is now:
+      {{ statusLabels[overdue.status].label.toLowerCase() }}.
+    </p>
+    <h2 id="project-heading">The project</h2>
+    <pt-project-facts [data]="overdue.data" [applicantName]="overdue.applicantName" />
+    <pt-attached-case-file [applicationId]="overdue.applicationId" />
+  </section>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <h2>What happens next?</h2>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Why does it take so long, and what do you do about it?</mat-label>
+      <textarea
+        matInput
+        formControlName="note"
+        rows="5"
+        required
+        [attr.maxlength]="limit"
+      ></textarea>
+      <mat-hint>Only staff read this text. The case goes on in the meantime.</mat-hint>
+      <mat-error>Write at least 10 characters.</mat-error>
+    </mat-form-field>
+
+    @if (!work.mine()) {
+      <p class="hint">Claim the task to write a note.</p>
+    }
+    <button matButton="filled" type="submit" [disabled]="!work.mine() || work.busy()">
+      Save note
+    </button>
+  </form>
+}

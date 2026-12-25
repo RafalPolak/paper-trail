@@ -1,8 +1,8 @@
 package io.papertrail.inspection.adapter.in.workflow;
 
-import io.papertrail.api.generated.model.TaskContext;
 import io.papertrail.api.generated.model.StructuralReviewContext;
 import io.papertrail.api.generated.model.StructuralReviewSubmission;
+import io.papertrail.api.generated.model.TaskContext;
 import io.papertrail.identity.CurrentUser;
 import io.papertrail.inspection.application.InspectionDesk;
 import io.papertrail.permit.PermitCases;
@@ -10,6 +10,7 @@ import io.papertrail.permit.PermitTaskSubjects;
 import io.papertrail.permit.ProjectDataMapper;
 import io.papertrail.tasks.TaskActionHandler;
 import io.papertrail.tasks.TaskSubject;
+import io.papertrail.workflow.WorkItem;
 import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.Set;
@@ -45,8 +46,8 @@ class StructuralReviewHandler implements TaskActionHandler<StructuralReviewSubmi
     }
 
     @Override
-    public TaskContext context(String businessKey) {
-        var applicationId = UUID.fromString(businessKey);
+    public TaskContext context(WorkItem item) {
+        var applicationId = UUID.fromString(item.businessKey());
         var permitCase = permitCases.findCase(applicationId).orElseThrow();
         var visit = desk.latest(applicationId);
         return new StructuralReviewContext(
@@ -58,9 +59,9 @@ class StructuralReviewHandler implements TaskActionHandler<StructuralReviewSubmi
     }
 
     @Override
-    public Map<String, Object> complete(String businessKey, StructuralReviewSubmission submission, CurrentUser user) {
+    public Map<String, Object> complete(WorkItem item, StructuralReviewSubmission submission, CurrentUser user) {
         var outcome = desk.review(
-                UUID.fromString(businessKey), submission.getSafe(), submission.getAssessment(), user.username());
+                UUID.fromString(item.businessKey()), submission.getSafe(), submission.getAssessment(), user.username());
         return Map.of("outcome", outcome.name());
     }
 }

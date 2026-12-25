@@ -20,14 +20,19 @@ class StoredTimeline implements Timeline {
 
     @Override
     public void record(String caseId, String type, String actor) {
-        events.save(new CaseEvent(caseId, type, actor, clock.instant()));
+        events.save(new CaseEvent(caseId, type, actor, clock.instant(), false));
+    }
+
+    @Override
+    public void recordInternally(String caseId, String type, String actor) {
+        events.save(new CaseEvent(caseId, type, actor, clock.instant(), true));
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<Entry> of(String caseId) {
         return events.findByCaseIdOrderById(caseId).stream()
-                .map(event -> new Entry(event.type(), event.actor(), event.occurredAt()))
+                .map(event -> new Entry(event.type(), event.actor(), event.occurredAt(), event.isInternal()))
                 .toList();
     }
 }

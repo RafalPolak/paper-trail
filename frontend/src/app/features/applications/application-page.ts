@@ -8,10 +8,14 @@ import {
   getDocuments,
   getMyProfile,
   listVisits,
+  payFee,
   resubmitDocuments,
   submitApplication,
+  withdrawApplication,
 } from '../../api/functions';
+import { formatDate } from '../../shared/dates';
 import { ErrorNotice } from '../../shared/error-notice';
+import { formatEuros } from '../../shared/money';
 import { PERMIT_LABELS, STATUS_LABELS } from '../../shared/permit-labels';
 import { ProjectFacts } from '../../shared/project-facts';
 import { StateNotice } from '../../shared/state-notice';
@@ -62,7 +66,11 @@ export class ApplicationPage {
     () => this.page.value()?.folder.slots.filter((slot) => slot.needed).length ?? 0,
   );
   protected readonly busy = signal(false);
+  /** Withdrawing can't be undone, so it takes a second click. */
+  protected readonly withdrawing = signal(false);
   protected readonly error = signal<unknown>(undefined);
+  protected readonly formatDate = formatDate;
+  protected readonly formatEuros = formatEuros;
   protected readonly permitLabels = PERMIT_LABELS;
   protected readonly statusLabels = STATUS_LABELS;
 
@@ -75,6 +83,16 @@ export class ApplicationPage {
   protected resubmit(): Promise<void> {
     return this.run(() =>
       this.api.invoke(resubmitDocuments, { applicationId: this.applicationId() }),
+    );
+  }
+
+  protected pay(): Promise<void> {
+    return this.run(() => this.api.invoke(payFee, { applicationId: this.applicationId() }));
+  }
+
+  protected withdraw(): Promise<void> {
+    return this.run(() =>
+      this.api.invoke(withdrawApplication, { applicationId: this.applicationId() }),
     );
   }
 

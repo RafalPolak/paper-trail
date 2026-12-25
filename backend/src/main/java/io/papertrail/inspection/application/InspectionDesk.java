@@ -2,16 +2,18 @@ package io.papertrail.inspection.application;
 
 import static io.papertrail.workflow.ProcessMessage.REMEDIATION_COMPLETED;
 
+import io.papertrail.identity.CurrentUser;
 import io.papertrail.inspection.domain.Outcome;
 import io.papertrail.inspection.domain.Visit;
 import io.papertrail.inspection.domain.Visits;
-import io.papertrail.notification.Notifications;
 import io.papertrail.notification.Notifications.Email;
+import io.papertrail.notification.Notifications;
 import io.papertrail.permit.ApplicationStatus;
 import io.papertrail.permit.PermitCase;
 import io.papertrail.permit.PermitCases;
 import io.papertrail.shared.OfficeTime;
 import io.papertrail.shared.ProblemException;
+import io.papertrail.shared.RetryOnConflict;
 import io.papertrail.timeline.Timeline;
 import io.papertrail.workflow.Processes;
 import java.time.Clock;
@@ -81,17 +83,23 @@ public class InspectionDesk {
 
     // ---- Applicants
 
+    @RetryOnConflict
     public void completeRemediation(UUID applicationId, String username) {
-        if (getOwn(applicationId, username).status() != ApplicationStatus.AWAITING_REMEDIATION) {
+        if (permitCases.getOwn(applicationId, username).status() != ApplicationStatus.AWAITING_REMEDIATION) {
             throw ProblemException.conflict("NOTHING_TO_REPAIR", "We aren't waiting for repairs right now.");
         }
         timeline.record(applicationId.toString(), "REPAIRS_REPORTED", username);
         processes.deliver(REMEDIATION_COMPLETED, applicationId.toString(), username);
     }
 
+    // ---- Applicants and case staff
+
     @Transactional(readOnly = true)
-    public List<Visit> findOwn(UUID applicationId, String username) {
-        return findAll(getOwn(applicationId, username).id());
+    public List<Visit> findVisible(UUID applicationId, CurrentUser user) {
+        var visible = user.isCaseStaff()
+                ? permitCases.getSubmitted(applicationId)
+                : permitCases.getOwn(applicationId, user.username());
+        return findAll(visible.id());
     }
 
     // ---- The process, in the background
@@ -182,12 +190,5 @@ public class InspectionDesk {
 
     private PermitCase getCase(UUID applicationId) {
         return permitCases.findCase(applicationId).orElseThrow();
-    }
-
-    private PermitCase getOwn(UUID applicationId, String username) {
-        return permitCases.findCase(applicationId)
-                .filter(found -> found.belongsTo(username))
-                .orElseThrow(() -> ProblemException.notFound(
-                        "APPLICATION_NOT_FOUND", "We couldn't find this application."));
     }
 }

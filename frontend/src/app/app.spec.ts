@@ -30,7 +30,10 @@ describe('App', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('.user')?.textContent).toBe('Fiona Fire');
-    expect(element.querySelector('nav')?.textContent?.trim()).toBe('Inbox');
+    expect([...element.querySelectorAll('nav a')].map((a) => a.textContent?.trim())).toEqual([
+      'Inbox',
+      'Cases',
+    ]);
     element.querySelector('button')?.click();
 
     expect(oidc.logoff).toHaveBeenCalledOnce();

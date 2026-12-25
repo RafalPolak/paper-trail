@@ -1,0 +1,84 @@
+<a routerLink="/cases">Back to all cases</a>
+
+@if (file.hasValue()) {
+  @let details = file.value().details;
+  @let application = details.application;
+  @let status = statusLabels[application.status];
+  <header>
+    <h1>{{ permitLabels[application.permitType] }}, {{ application.siteAddress }}</h1>
+    <p>
+      {{ application.reference }}
+      <pt-status-chip [tone]="status.tone">{{ status.label }}</pt-status-chip>
+    </p>
+  </header>
+
+  <section aria-labelledby="process-heading">
+    <h2 id="process-heading">Where the case is</h2>
+    @if (processes.hasValue()) {
+      @if (processes.value().length > 1) {
+        <mat-button-toggle-group
+          aria-label="Which process"
+          hideSingleSelectionIndicator
+          [value]="shown()"
+          (change)="shown.set($event.value)"
+        >
+          @for (process of processes.value(); track process.name) {
+            <mat-button-toggle [value]="process.name">{{ process.name }}</mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+      }
+      @if (view(); as view) {
+        <pt-process-map [view]="view" />
+      }
+    } @else if (processes.error()) {
+      <pt-error-notice
+        [error]="processes.error()"
+        retryLabel="Try again"
+        (retry)="processes.reload()"
+      />
+    } @else {
+      <div class="skeleton" role="status" aria-label="Loading the diagram"></div>
+    }
+  </section>
+
+  <div class="columns">
+    <div>
+      @if (details.decision; as decision) {
+        <section aria-labelledby="decision-heading">
+          <h2 id="decision-heading">Decision</h2>
+          <p>
+            <strong>{{ decision.approved ? 'Approved' : 'Rejected' }}</strong>
+            by {{ decision.decidedBy }}, {{ formatDateTime(decision.decidedAt) }}
+          </p>
+          @if (decision.signedBy; as signedBy) {
+            <p>{{ decision.approved ? 'Signed' : 'Signature refused' }} by {{ signedBy }}</p>
+          }
+          @if (decision.reason; as reason) {
+            <p class="text">{{ reason }}</p>
+          }
+          @if (details.permit; as permit) {
+            <p>Permit {{ permit.number }}, valid until {{ formatDate(permit.expiresOn) }}</p>
+          }
+        </section>
+      }
+      <section aria-labelledby="project-heading">
+        <h2 id="project-heading">The project</h2>
+        <pt-project-facts
+          [data]="details.data"
+          [applicantName]="details.applicantName"
+          [riskLevel]="details.riskLevel"
+          [fee]="details.fee"
+        />
+      </section>
+      <pt-case-file [file]="file.value()" />
+    </div>
+    <section aria-labelledby="trail-heading">
+      <h2 id="trail-heading">What happened so far</h2>
+      <pt-trail [entries]="details.timeline" [forStaff]="true" />
+    </section>
+  </div>
+} @else if (file.error()) {
+  <pt-error-notice [error]="file.error()" retryLabel="Try again" (retry)="file.reload()" />
+} @else {
+  <div class="skeleton" role="status" aria-label="Loading the case"></div>
+}

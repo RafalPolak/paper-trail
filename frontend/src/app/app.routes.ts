@@ -47,6 +47,16 @@ export const routes: Routes = [
           import('./features/applications/application-form').then((m) => m.ApplicationForm),
       },
       {
+        path: 'cases',
+        title: 'Cases | Paper Trail',
+        loadComponent: () => import('./features/cases/case-list').then((m) => m.CaseList),
+      },
+      {
+        path: 'cases/:applicationId',
+        title: 'Case | Paper Trail',
+        loadComponent: () => import('./features/cases/case-page').then((m) => m.CasePage),
+      },
+      {
         path: 'profile',
         title: 'My profile | Paper Trail',
         loadComponent: () => import('./features/profile/profile-page').then((m) => m.ProfilePage),

@@ -18,3 +18,4 @@ Each record states one decision, why we made it, and what it costs. Written when
 | [012](012-testing-and-coverage-gates.md) | 95% coverage gates, including models |
 | [013](013-docker-compose.md) | One Compose file with three profiles |
 | [014](014-camunda-modeler.md) | Camunda Modeler in Camunda 7 mode |
+| [015](015-live-diagram-for-staff.md) | Staff see the live diagram in our own UI |

@@ -1,17 +1,25 @@
 package io.papertrail.permit.domain;
 
+import static io.papertrail.permit.ApplicationStatus.APPROVED;
 import static io.papertrail.permit.ApplicationStatus.AWAITING_DECISION;
 import static io.papertrail.permit.ApplicationStatus.AWAITING_DOCUMENTS;
 import static io.papertrail.permit.ApplicationStatus.AWAITING_INSPECTION;
+import static io.papertrail.permit.ApplicationStatus.AWAITING_PAYMENT;
 import static io.papertrail.permit.ApplicationStatus.AWAITING_REMEDIATION;
-import static io.papertrail.permit.ApplicationStatus.DRAFT;
+import static io.papertrail.permit.ApplicationStatus.CANCELLED_UNPAID;
 import static io.papertrail.permit.ApplicationStatus.IN_DOCUMENT_CHECK;
 import static io.papertrail.permit.ApplicationStatus.IN_REVIEW;
+import static io.papertrail.permit.ApplicationStatus.REJECTED;
 import static io.papertrail.permit.ApplicationStatus.REJECTED_INCOMPLETE;
 import static io.papertrail.permit.ApplicationStatus.SUBMITTED;
+import static io.papertrail.permit.ApplicationStatus.WITHDRAWN;
 
 import io.papertrail.permit.ApplicationStatus;
+import io.papertrail.permit.Decision;
+import io.papertrail.permit.Permit;
+import io.papertrail.permit.PermitCase;
 import io.papertrail.permit.ProjectData;
+import io.papertrail.permit.Terms;
 import io.papertrail.shared.ProblemException;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -20,25 +28,15 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.Period;
 import java.time.ZoneOffset;
-import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
 @Entity
 public class PermitApplication {
-
-    /** Which status may follow which. A model that breaks this is wrong, so the transaction fails. */
-    private static final Map<ApplicationStatus, Set<ApplicationStatus>> NEXT = Map.of(
-            DRAFT, Set.of(SUBMITTED),
-            SUBMITTED, Set.of(IN_DOCUMENT_CHECK),
-            IN_DOCUMENT_CHECK, Set.of(AWAITING_DOCUMENTS, IN_REVIEW, REJECTED_INCOMPLETE),
-            AWAITING_DOCUMENTS, Set.of(IN_DOCUMENT_CHECK, REJECTED_INCOMPLETE),
-            IN_REVIEW, Set.of(AWAITING_INSPECTION),
-            AWAITING_INSPECTION, Set.of(AWAITING_REMEDIATION, AWAITING_DECISION),
-            AWAITING_REMEDIATION, Set.of(AWAITING_INSPECTION, AWAITING_DECISION),
-            AWAITING_DECISION, Set.of(),
-            REJECTED_INCOMPLETE, Set.of());
 
     @Id
     private UUID id;
@@ -55,6 +53,17 @@ public class PermitApplication {
     private ApplicationStatus status;
 
     private Instant createdAt;
+
+    /** Null until it is submitted. */
+    @Embedded
+    private Terms terms;
+
+    /** Null until someone decides. While a second signature is missing, applicants may not see it. */
+    @Embedded
+    private Decision decision;
+
+    @Embedded
+    private Permit permit;
 
     /** Null until it is stored, which also tells Spring Data that the application is new. */
     @Version
@@ -73,7 +82,7 @@ public class PermitApplication {
         application.reference = "PT-%d-%06d".formatted(now.atOffset(ZoneOffset.UTC).getYear(), number);
         application.applicant = applicant;
         application.project = project;
-        application.status = DRAFT;
+        application.status = ApplicationStatus.DRAFT;
         application.createdAt = now;
         return application;
     }
@@ -88,15 +97,54 @@ public class PermitApplication {
         moveTo(SUBMITTED);
     }
 
+    public void setTerms(Terms terms) {
+        this.terms = terms;
+    }
+
     public void moveTo(ApplicationStatus next) {
-        if (!NEXT.get(status).contains(next)) {
+        if (!next().contains(next)) {
             throw new IllegalStateException("%s can't go from %s to %s".formatted(reference, status, next));
         }
         status = next;
     }
 
+    /** Which status may follow. A model that breaks this is wrong, so the transaction fails. */
+    private Set<ApplicationStatus> next() {
+        return switch (status) {
+            case DRAFT -> Set.of(SUBMITTED);
+            case SUBMITTED -> Set.of(AWAITING_PAYMENT);
+            case AWAITING_PAYMENT -> Set.of(IN_DOCUMENT_CHECK, CANCELLED_UNPAID, WITHDRAWN);
+            case IN_DOCUMENT_CHECK -> Set.of(AWAITING_DOCUMENTS, IN_REVIEW, REJECTED_INCOMPLETE, WITHDRAWN);
+            case AWAITING_DOCUMENTS -> Set.of(IN_DOCUMENT_CHECK, REJECTED_INCOMPLETE, WITHDRAWN);
+            // After the inspection, the departments may still be busy.
+            case IN_REVIEW -> Set.of(AWAITING_INSPECTION, AWAITING_DECISION, WITHDRAWN);
+            case AWAITING_INSPECTION -> Set.of(AWAITING_REMEDIATION, IN_REVIEW, WITHDRAWN);
+            case AWAITING_REMEDIATION -> Set.of(AWAITING_INSPECTION, IN_REVIEW, WITHDRAWN);
+            case AWAITING_DECISION -> Set.of(APPROVED, REJECTED);
+            case APPROVED, REJECTED, REJECTED_INCOMPLETE, CANCELLED_UNPAID, WITHDRAWN -> Set.of();
+        };
+    }
+
+    public boolean isWithdrawable() {
+        return next().contains(WITHDRAWN);
+    }
+
+    public void decide(boolean approved, String reason, String officer, Instant now) {
+        decision = new Decision(approved, reason, officer, now, null);
+    }
+
+    /** A supervisor confirms the approval, or refuses it. */
+    public void sign(boolean confirmed, String refusal, String supervisor) {
+        decision = decision.sign(confirmed, refusal, supervisor);
+    }
+
+    /** @param number running number, becomes part of the number on the permit */
+    public void issuePermit(long number, LocalDate today, Period validity) {
+        permit = new Permit("BP-%d-%06d".formatted(today.getYear(), number), today, today.plus(validity));
+    }
+
     private void requireDraft() {
-        if (status != DRAFT) {
+        if (status != ApplicationStatus.DRAFT) {
             throw ProblemException.conflict(
                     "ALREADY_SUBMITTED", "This application is already submitted. You can't change it any more.");
         }
@@ -128,5 +176,36 @@ public class PermitApplication {
 
     public Instant createdAt() {
         return createdAt;
+    }
+
+    public Optional<Terms> terms() {
+        return Optional.ofNullable(terms);
+    }
+
+    public Optional<Decision> decision() {
+        return Optional.ofNullable(decision);
+    }
+
+    /** The decision as soon as the applicant may know it. */
+    public Optional<Decision> announcedDecision() {
+        return decision().filter(made -> !status.isOpen());
+    }
+
+    public Optional<Permit> permit() {
+        return Optional.ofNullable(permit);
+    }
+
+    /** The view of this application for other modules. */
+    public PermitCase toCase() {
+        return new PermitCase(
+                id,
+                reference,
+                status,
+                project,
+                new PermitCase.Applicant(applicant.username(), applicant.name(), applicant.email()),
+                createdAt,
+                terms(),
+                decision(),
+                permit());
     }
 }

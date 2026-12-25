@@ -7,6 +7,7 @@ import io.papertrail.enquiry.application.EnquiryDesk;
 import io.papertrail.identity.CurrentUser;
 import io.papertrail.tasks.TaskActionHandler;
 import io.papertrail.tasks.TaskSubject;
+import io.papertrail.workflow.WorkItem;
 import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.Set;
@@ -42,8 +43,8 @@ class AnswerEnquiryHandler implements TaskActionHandler<AnswerEnquirySubmission>
     }
 
     @Override
-    public TaskContext context(String businessKey) {
-        var enquiry = desk.get(UUID.fromString(businessKey));
+    public TaskContext context(WorkItem item) {
+        var enquiry = desk.get(UUID.fromString(item.businessKey()));
         return new AnswerEnquiryContext(
                 AnswerEnquiryContext.FormKeyEnum.PT_ANSWER_ENQUIRY,
                 enquiry.applicant().name(),
@@ -53,8 +54,8 @@ class AnswerEnquiryHandler implements TaskActionHandler<AnswerEnquirySubmission>
 
     /** The process has only one way forward, so it needs no variables. */
     @Override
-    public Map<String, Object> complete(String businessKey, AnswerEnquirySubmission submission, CurrentUser user) {
-        desk.answer(UUID.fromString(businessKey), submission.getAnswer(), user.username());
+    public Map<String, Object> complete(WorkItem item, AnswerEnquirySubmission submission, CurrentUser user) {
+        desk.answer(UUID.fromString(item.businessKey()), submission.getAnswer(), user.username());
         return Map.of();
     }
 }

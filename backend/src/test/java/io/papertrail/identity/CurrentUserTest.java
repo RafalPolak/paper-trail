@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 class CurrentUserTest {
@@ -37,6 +39,15 @@ class CurrentUserTest {
         var user = CurrentUser.from(token().claim("realm_access", Map.of("roles", "ADMIN")).build());
 
         assertThat(user.roles()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(Role.class)
+    void onlySomeRolesReadWholeCaseFiles(Role role) {
+        var user = new CurrentUser("42", "sam", "Sam", "sam@paper-trail.example", Set.of(role), Set.of());
+
+        assertThat(user.isCaseStaff())
+                .isEqualTo(Set.of(Role.CLERK, Role.DEPT_REVIEWER, Role.CASE_OFFICER, Role.SUPERVISOR).contains(role));
     }
 
     private static Jwt.Builder token() {

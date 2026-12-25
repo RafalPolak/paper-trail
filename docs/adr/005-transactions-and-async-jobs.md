@@ -9,6 +9,9 @@
 **Consequences.**
 - No outbox and no distributed transaction.
 - A message may be sent twice if the app dies between sending and committing. Senders therefore record what they sent.
-- Compensation only reaches tasks in the same scope as the throw event. `WithdrawalProcessTest` covers the shape P5 will use: the withdrawal boundary event, the compensation throw and *Capture fee* all sit at process level.
+- Compensation only reaches tasks in the same scope as the throw event. In P5, the withdrawal, the event *Return fee* and *Book fee* all sit at process level.
 - A process never waits for an email before it can receive the answer to it. `pt-document-check` asks the applicant and waits for documents side by side, and a terminate end event drops an email that is still stuck when the check is over.
 - The engine stores times without a zone, so the backend always runs in UTC. `PaperTrailApplication` sets that itself.
+- The engine ignores *Asynchronous before* on compensation handlers. A refund marked that way would still run inside the applicant's request. The event that triggers the compensation is asynchronous instead, and `ModelConsistencyIT` checks that.
+- When an applicant pays, the payment provider is called last, after the case and the process have changed. If anything fails before that, no money moves.
+- A background job and a person can change the same process at the same moment, for example when an applicant pays while the email about the fee is being sent. One of the two then fails. Jobs repeat themselves. For people, `@RetryOnConflict` repeats the whole transaction, so they don't notice. `ArchitectureTest` fails when an action on a running process lacks it. The engine reports such conflicts in two ways, and `EngineUser` translates both.

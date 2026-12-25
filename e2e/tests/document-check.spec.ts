@@ -1,10 +1,20 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { expectAccessible, expectEmail, fillProfile, openAs, openTask, upload } from './support';
+import {
+  expectAccessible,
+  expectEmail,
+  fillProfile,
+  openAs,
+  openTask,
+  payFee,
+  upload,
+} from './support';
 import { createApplicant } from './test-users';
 
-// P5 calls P3: apply, forget a document, send it later, get into review.
-test('an application gets into review after a missing document was sent', async ({ browser }) => {
+// P5 calls P3: apply, forget a document, send it later. A small project needs nothing else.
+test('an application gets ready to decide after a missing document was sent', async ({
+  browser,
+}) => {
   const username = await createApplicant('Dora');
   const address = `${Date.now()} Mill Lane, 10115 Riverton`;
   const note = `The photos are missing for ${address}.`;
@@ -34,12 +44,14 @@ test('an application gets into review after a missing document was sent', async 
     await dora.goto(applicationPage);
   });
 
-  await test.step('the applicant uploads one of two documents and submits', async () => {
+  await test.step('the applicant uploads one of two documents, submits and pays', async () => {
     await upload(dora, 'Upload proof of ownership', 'deed.pdf', `Deed for ${address}`);
     await expect(dora.getByRole('button', { name: 'deed.pdf' })).toBeVisible();
     await expect(dora.getByText('One document is still missing.')).toBeVisible();
     await dora.getByRole('button', { name: 'Submit application' }).click();
-    await expect(dora.getByText('A clerk is checking your documents.')).toBeVisible();
+    await expect(dora.getByRole('button', { name: 'Pay €148' })).toBeVisible();
+    await expectAccessible(dora);
+    await payFee(dora);
     await expectAccessible(dora);
   });
 
@@ -76,7 +88,7 @@ test('an application gets into review after a missing document was sent', async 
     await expect(carol.getByText('Documents accepted.')).toBeVisible();
 
     await dora.reload();
-    await expect(dora.getByText('An inspector visits the site.')).toBeVisible();
+    await expect(dora.getByText('We have everything we need.', { exact: true })).toBeVisible();
     await expectAccessible(dora);
   });
 });

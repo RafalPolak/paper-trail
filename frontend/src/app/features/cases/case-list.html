@@ -1,0 +1,49 @@
+<h1>Cases</h1>
+
+<nav
+  mat-tab-nav-bar
+  mat-stretch-tabs="false"
+  mat-align-tabs="start"
+  [tabPanel]="panel"
+  aria-label="Which cases"
+>
+  <a mat-tab-link routerLink="/cases" [active]="!closed()">Open</a>
+  <a mat-tab-link routerLink="/cases" [queryParams]="{ closed: true }" [active]="closed()"
+    >Closed</a
+  >
+</nav>
+
+<mat-tab-nav-panel #panel>
+  @if (cases.hasValue()) {
+    @let page = cases.value();
+    <ul>
+      @for (item of page.items; track item.application.id) {
+        @let application = item.application;
+        @let status = statusLabels[application.status];
+        <li>
+          <div>
+            <a [routerLink]="['/cases', application.id]">
+              {{ permitLabels[application.permitType] }}, {{ application.siteAddress }}
+            </a>
+            <p>
+              {{ application.reference }}, {{ item.applicantName }}, started
+              {{ formatDateTime(application.createdAt) }}
+            </p>
+          </div>
+          <pt-status-chip [tone]="status.tone">{{ status.label }}</pt-status-chip>
+        </li>
+      } @empty {
+        <li class="empty">
+          <p>{{ closed() ? 'No case is closed yet.' : 'No case is open right now.' }}</p>
+        </li>
+      }
+    </ul>
+    @if (page.total > page.items.length) {
+      <p>Showing the newest {{ page.items.length }} of {{ page.total }} cases.</p>
+    }
+  } @else if (cases.error()) {
+    <pt-error-notice [error]="cases.error()" retryLabel="Try again" (retry)="cases.reload()" />
+  } @else {
+    <div class="skeleton" role="status" aria-label="Loading cases"></div>
+  }
+</mat-tab-nav-panel>

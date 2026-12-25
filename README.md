@@ -2,7 +2,7 @@
 
 A fictional permit office that runs on BPMN processes. Applicants and staff only ever see our own UI. The process engine, [Operaton](https://operaton.org), is embedded in the backend and never exposed.
 
-**Status:** four of seven processes run end to end: *General enquiry*, *Applicant verification*, *Document check* and *Inspector visit*. The main process, *Permit application*, connects the last two so far. See the [plan](docs/PLAN.md) and the [decision records](docs/adr/README.md).
+**Status:** five of seven processes run end to end: *General enquiry*, *Applicant verification*, *Document check*, *Inspector visit* and the main process, *Permit application*. *Appeal* and *Renewal reminders* are next. See the [plan](docs/PLAN.md) and the [decision records](docs/adr/README.md).
 
 | Folder | What's in it |
 |---|---|
@@ -49,7 +49,7 @@ Open <http://localhost:8090> and sign in as any demo user. The password is alway
 `alice` has nothing to do here. Her details raised no doubts, so she was verified without a clerk.
 
 **Try a document check:**
-1. Sign in as `carol`, claim the task about *12 Mill Lane* and ask for the missing documents. Alice forgot them all.
+1. Sign in as `carol`, claim the task about *12 Mill Lane* and ask for the missing documents. Alice has paid the fee, but forgot all documents.
 2. Sign in as `alice`, open the application, upload two files (PDF, JPEG or PNG) and send them.
 3. Back as `carol`, open the files and accept them, or ask again. After two more tries the application is rejected, and also if Alice sends nothing for ten minutes.
 
@@ -58,6 +58,14 @@ Open <http://localhost:8090> and sign in as any demo user. The password is alway
 2. Sign in as `ivan`, claim *Schedule visit* and choose a time a minute or two from now. If nobody does this within four minutes, `sam` has to find another team.
 3. When it is time, the visit appears under *My tasks*. Write down what you found and ask for a repair.
 4. As `alice`, report that the repairs are done. An inspector then comes again.
+
+**Try a decision:**
+1. The site is in the flood zone, so the environment department has a say, too. Sign in as `ethan` and write a review.
+2. Sign in as `oscar`, open *Cases* and then Alice's case. The diagram shows what is done and what is still missing.
+3. Once the inspection and the review are done, claim *Decide application* and approve it.
+4. As `alice`, find the number of the permit on the application page and in the email.
+
+For more, apply as `alice` yourself: a project above 250,000 euros also needs the signature of `sam`. Withdraw an application before the decision, and the fee comes back. The payment is simulated, no real money moves.
 
 Emails the system sends show up at <http://localhost:8026>. To change ports, copy `.env.example` to `.env`.
 

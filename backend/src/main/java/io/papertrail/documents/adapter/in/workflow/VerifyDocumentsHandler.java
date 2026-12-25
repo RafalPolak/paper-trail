@@ -6,14 +6,15 @@ import io.papertrail.api.generated.model.VerifyDocumentsContext;
 import io.papertrail.api.generated.model.VerifyDocumentsSubmission;
 import io.papertrail.documents.adapter.in.DocumentMapper;
 import io.papertrail.documents.application.DocumentDesk;
-import io.papertrail.documents.domain.DocumentCheck;
 import io.papertrail.documents.domain.DocumentCheck.Outcome;
+import io.papertrail.documents.domain.DocumentCheck;
 import io.papertrail.identity.CurrentUser;
 import io.papertrail.permit.PermitCase;
 import io.papertrail.permit.PermitTaskSubjects;
 import io.papertrail.permit.ProjectDataMapper;
 import io.papertrail.tasks.TaskActionHandler;
 import io.papertrail.tasks.TaskSubject;
+import io.papertrail.workflow.WorkItem;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -47,8 +48,8 @@ class VerifyDocumentsHandler implements TaskActionHandler<VerifyDocumentsSubmiss
     }
 
     @Override
-    public TaskContext context(String businessKey) {
-        var applicationId = UUID.fromString(businessKey);
+    public TaskContext context(WorkItem item) {
+        var applicationId = UUID.fromString(item.businessKey());
         var folder = desk.open(applicationId);
         PermitCase permitCase = folder.permitCase();
         return new VerifyDocumentsContext(
@@ -62,10 +63,10 @@ class VerifyDocumentsHandler implements TaskActionHandler<VerifyDocumentsSubmiss
     }
 
     @Override
-    public Map<String, Object> complete(String businessKey, VerifyDocumentsSubmission submission, CurrentUser user) {
+    public Map<String, Object> complete(WorkItem item, VerifyDocumentsSubmission submission, CurrentUser user) {
         Set<PermitDocumentType> problems = submission.getProblems();
         var outcome = desk.decide(
-                UUID.fromString(businessKey),
+                UUID.fromString(item.businessKey()),
                 problems.stream().map(DocumentMapper::toDomain).collect(Collectors.toSet()),
                 submission.getNote(),
                 user.username());

@@ -24,6 +24,11 @@ public class TestMail implements MailSender {
         this.down = down;
     }
 
+    /** So a test only sees what comes next. */
+    public void forget(String recipient) {
+        sent.removeIf(message -> List.of(message.getTo()).contains(recipient));
+    }
+
     public List<SimpleMailMessage> sentTo(String recipient) {
         return sent.stream().filter(message -> List.of(message.getTo()).contains(recipient)).toList();
     }

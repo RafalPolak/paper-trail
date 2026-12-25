@@ -6,6 +6,7 @@ import io.papertrail.permit.PermitType;
 import io.papertrail.permit.ProjectData;
 import io.papertrail.permit.Region;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 final class TestCases {
@@ -26,7 +27,11 @@ final class TestCases {
                 "PT-2026-000001",
                 status,
                 project(PermitType.RENOVATION, false),
-                new PermitCase.Applicant("alice", "Alice", "alice@paper-trail.example"));
+                new PermitCase.Applicant("alice", "Alice", "alice@paper-trail.example"),
+                NOW,
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty());
     }
 
     static Document document(DocumentType type, int round) {

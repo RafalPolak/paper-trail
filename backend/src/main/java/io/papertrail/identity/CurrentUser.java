@@ -1,6 +1,7 @@
 package io.papertrail.identity;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -18,9 +19,17 @@ import org.springframework.security.oauth2.jwt.Jwt;
 public record CurrentUser(
         String id, String username, String displayName, String email, Set<Role> roles, Set<String> groups) {
 
+    private static final Set<Role> CASE_STAFF =
+            Set.of(Role.CLERK, Role.DEPT_REVIEWER, Role.CASE_OFFICER, Role.SUPERVISOR);
+
     public CurrentUser {
         roles = Set.copyOf(roles);
         groups = Set.copyOf(groups);
+    }
+
+    /** Whether this person needs whole case files for their work, not only the task in front of them. */
+    public boolean isCaseStaff() {
+        return !Collections.disjoint(roles, CASE_STAFF);
     }
 
     public static CurrentUser from(Jwt token) {

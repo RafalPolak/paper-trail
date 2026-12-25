@@ -1,0 +1,43 @@
+@if (review(); as review) {
+  <section aria-labelledby="project-heading">
+    <h2 id="project-heading">The project</h2>
+    <pt-project-facts [data]="review.data" [applicantName]="review.applicantName" />
+    <pt-attached-case-file [applicationId]="review.applicationId" />
+  </section>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <h2>Your view for {{ departmentLabels[review.department].toLowerCase() }}</h2>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>What should the case officer know?</mat-label>
+      <textarea
+        matInput
+        formControlName="comments"
+        rows="5"
+        required
+        [attr.maxlength]="limit"
+      ></textarea>
+      <mat-hint>Only staff read this text.</mat-hint>
+      <mat-error>Write at least 10 characters.</mat-error>
+    </mat-form-field>
+    <h3 id="recommendation-heading">What do you recommend?</h3>
+    <mat-radio-group
+      formControlName="recommendation"
+      aria-labelledby="recommendation-heading"
+      required
+    >
+      <mat-radio-button value="APPROVE">Approve the project</mat-radio-button>
+      <mat-radio-button value="REJECT">Reject the project</mat-radio-button>
+    </mat-radio-group>
+
+    @if (!work.mine()) {
+      <p class="hint">Claim the task to write a review.</p>
+    }
+    <button
+      matButton="filled"
+      type="submit"
+      [disabled]="!work.mine() || work.busy() || !form.controls.recommendation.value"
+    >
+      Save review
+    </button>
+  </form>
+}

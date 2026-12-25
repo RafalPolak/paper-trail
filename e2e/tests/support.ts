@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { Browser, expect, Page } from '@playwright/test';
 import { pdf } from './files';
@@ -22,7 +23,9 @@ export async function openAs(browser: Browser, username: string): Promise<Page> 
 
 export async function expectAccessible(page: Page): Promise<void> {
   const { violations } = await new AxeBuilder({ page }).analyze();
-  expect(violations.map(({ id, help, nodes }) => `${id}: ${help} (${nodes[0].target})`)).toEqual([]);
+  expect(violations.map(({ id, help, nodes }) => `${id}: ${help} (${nodes[0].target})`)).toEqual(
+    [],
+  );
 }
 
 const MAILPIT = process.env['MAILPIT_URL'] ?? 'http://localhost:8026';
@@ -63,10 +66,58 @@ export async function openTask(clerk: Page, title: string): Promise<void> {
 }
 
 /** Uploads a small PDF. */
-export async function upload(page: Page, button: string, name: string, text: string): Promise<void> {
+export async function upload(
+  page: Page,
+  button: string,
+  name: string,
+  text: string,
+): Promise<void> {
   const choosing = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: button }).click();
   await (await choosing).setFiles(pdf(name, text));
+}
+
+export async function payFee(applicant: Page): Promise<void> {
+  await expect(applicant.getByText('Please pay the fee.')).toBeVisible();
+  await applicant.getByRole('button', { name: /^Pay €/ }).click();
+  await expect(applicant.getByText('A clerk is checking your documents.')).toBeVisible();
+}
+
+export async function acceptDocuments(clerk: Page, address: string): Promise<void> {
+  await openTask(clerk, address);
+  await clerk.getByRole('button', { name: 'Accept documents' }).click();
+  await expect(clerk.getByText('Documents accepted.')).toBeVisible();
+}
+
+/** The next morning, as a date field wants it. */
+export function tomorrowMorning(): string {
+  const day = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return `${day}T09:30`;
+}
+
+/** Schedules a visit and makes it right away. Everything is fine. */
+export async function passInspection(inspector: Page, id: string, address: string): Promise<void> {
+  await openTask(inspector, address);
+  await inspector.getByLabel('Date and time').fill(tomorrowMorning());
+  await inspector.getByRole('button', { name: 'Schedule visit' }).click();
+  await expect(inspector.getByText('Visit scheduled.')).toBeVisible();
+  await fireTimer(id, 'Event_VisitTime');
+  await inspector.goto('/inbox');
+  await inspector.getByRole('link', { name: address }).click();
+  await inspector.getByLabel('What did you find?').fill('Everything is as planned.');
+  await inspector.getByRole('radio', { name: 'Everything is fine' }).check();
+  await inspector.getByRole('button', { name: 'Save findings' }).click();
+  await expect(inspector.getByText('Findings saved.')).toBeVisible();
+}
+
+/** Writes the review of a department. */
+export async function recommendApproval(reviewer: Page, address: string): Promise<void> {
+  await openTask(reviewer, address);
+  await reviewer.getByLabel('What should the case officer know?').fill('We have no objections.');
+  await reviewer.getByRole('radio', { name: 'Approve the project' }).check();
+  await expectAccessible(reviewer);
+  await reviewer.getByRole('button', { name: 'Save review' }).click();
+  await expect(reviewer.getByText('Review saved.')).toBeVisible();
 }
 
 export interface SubmittedApplication {
@@ -76,13 +127,22 @@ export interface SubmittedApplication {
   address: string;
 }
 
-/** A new applicant proves who they are, applies for a renovation with all documents, and submits. */
+/** The risk of a project decides who has a say, see processes/dmn/application-classification.dmn. */
+export interface Project {
+  /** In euros. Above 250,000, a project is risky. */
+  cost?: string;
+  /** Needs an inspection and the environment department. */
+  inFloodZone?: boolean;
+}
+
+/** A new applicant proves who they are, applies for a renovation with all documents, submits and pays. */
 export async function submitApplication(
   browser: Browser,
   firstName: string,
+  { cost = '30000', inFloodZone = false }: Project = {},
 ): Promise<SubmittedApplication> {
   const username = await createApplicant(firstName);
-  const address = `${Date.now()} ${firstName} Road, 10115 Riverton`;
+  const address = `${randomUUID().slice(0, 8)} ${firstName} Road, 10115 Riverton`;
   const applicant = await openAs(browser, username);
 
   await applicant.getByRole('link', { name: 'My profile' }).click();
@@ -93,14 +153,17 @@ export async function submitApplication(
   await applicant.goto('/applications/new');
   await applicant.getByLabel('Address of the site').fill(address);
   await applicant.getByLabel('Describe your project').fill('New balcony facing the garden.');
-  await applicant.getByLabel('Estimated cost in euros').fill('30000');
+  await applicant.getByLabel('Estimated cost in euros').fill(cost);
+  if (inFloodZone) {
+    await applicant.getByLabel('The site is in the flood zone').check();
+  }
   await applicant.getByRole('button', { name: 'Save and add documents' }).click();
   await upload(applicant, 'Upload proof of ownership', 'deed.pdf', 'Deed');
   await expect(applicant.getByRole('button', { name: 'deed.pdf' })).toBeVisible();
   await upload(applicant, 'Upload photos of the site', 'photos.pdf', 'Photos');
   await expect(applicant.getByRole('button', { name: 'photos.pdf' })).toBeVisible();
   await applicant.getByRole('button', { name: 'Submit application' }).click();
-  await expect(applicant.getByText('A clerk is checking your documents.')).toBeVisible();
+  await payFee(applicant);
 
   const id = applicant.url().split('/').pop() ?? '';
   return { applicant, email: `${username}@paper-trail.example`, id, address };

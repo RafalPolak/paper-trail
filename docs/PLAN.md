@@ -1,6 +1,6 @@
 # Paper Trail: Implementation Plan
 
-> **Status:** v2 (2026-12-24). Engine decided: **Operaton**. **Phases 0 to 4 are done.** Next is Phase 5.
+> **Status:** v2 (2026-12-24). Engine decided: **Operaton**. **Phases 0 to 5 are done.** Next is Phase 6.
 > **Scope:** A Java/Spring Boot + Angular application that runs 7 BPMN processes and 3 DMN models on Operaton, the open-source fork of Camunda 7, embedded in our backend. Models are drawn in Camunda Modeler. All human work happens in our own UI.
 > Items marked **[Check]** were proven with a small prototype in Phase 0. [§13](#13-phase-0-checks) has the results.
 
@@ -227,37 +227,39 @@ Each spec gives the trigger, the flow and the **test scenarios needed to cover e
 
 - **Trigger:** `POST /api/applications/{id}/submit` moves the application from `DRAFT` to `SUBMITTED` and correlates the **message start** `PermitApplicationSubmitted` in one transaction. A second submit fails the status check, so the process can't start twice.
 - **Main flow:**
-  1. Message start → milestone `SUBMITTED`.
-  2. **Business rule** *Classify application* and **Business rule** *Determine required reviews*, both from `application-classification`:
-     - `risk-level` (FIRST, already built in Phase 4, because the inspection needs it): permit type, estimated cost, heritage and flood zone → `LOW`/`MEDIUM`/`HIGH`
-     - `application-terms` (UNIQUE, uses `risk-level`) → `riskLevel`, `fee`, `requiresInspection`
+  1. Message start. The application is already `SUBMITTED`.
+  2. **Business rule** *Classify application* and **Business rule** *Determine required reviews*, both from `application-classification`, then **Service** *Record risk and fee*:
+     - `risk-level` (FIRST): permit type, estimated cost, heritage and flood zone → `LOW`/`MEDIUM`/`HIGH`
+     - `application-terms` (UNIQUE, uses `risk-level`) → `riskLevel`, `fee`, `requiresInspection` (not for low risk)
      - `required-reviews` (COLLECT, uses `risk-level`) → list such as `fire`, `heritage`
-  3. **Service** *Request fee* (async) → **Receive task** `FeePaid`.
-     - **Interrupting boundary timer** `payment` → **Service** *Cancel unpaid application* → **Terminate end** "Cancelled (unpaid)".
-     - **Interrupting boundary message** `ApplicationWithdrawn` → *Confirm withdrawal*. Nothing to refund yet.
-  4. **Service** *Capture fee* with a **compensation boundary** → *Refund fee*.
+  3. Milestone `AWAITING_PAYMENT` → **Parallel split:** **Service** *Ask applicant for fee* (async) → end. **Receive task** `FeePaid`:
+     - **Interrupting boundary timer** `payment` → milestone `CANCELLED_UNPAID` → **Service** *Notify applicant of cancellation* (async) → **Terminate end** "Cancelled, not paid".
+     - **Interrupting boundary message** `ApplicationWithdrawn` → same way out as in step 5. Nothing to refund yet.
+  4. **Service** *Book fee* with a **compensation boundary** → *Refund fee*.
   5. **Embedded subprocess** *Assess application*:
-     - **Call activity** *Document check* (P3).
-     - **Parallel split.** Branch A: **multi-instance parallel user task** *Departmental review* over the required reviews (candidate group `dept-${department}`, `pt:departmental-review`). Branch B: **Exclusive** "Inspection required?" → **Call activity** *Site inspection* (P4), with a **non-interrupting escalation boundary** `INSPECTION_OVERDUE` → **Service** *Notify applicant of delay* (async). **Parallel join.**
-     - **Boundary error** `DOCS_INCOMPLETE` on the subprocess → **Service** *Notify rejection* (async) → **Terminate end** "Rejected (incomplete)".
-     - **Interrupting boundary message** `ApplicationWithdrawn` on the subprocess → **Compensation throw** targeting *Capture fee* (runs *Refund fee*) → **Service** *Confirm withdrawal* (async) → **Terminate end** "Withdrawn". Running child processes are cancelled.
+     - **Call activity** *Document check* (P3) → milestone `IN_REVIEW`.
+     - **Parallel split.** Branch A: **multi-instance parallel user task** *Departmental review* over the required reviews (candidate group `dept-${topic}`, `pt:departmental-review`). Branch B: **Exclusive** "Site inspection needed?" → **Call activity** *Site inspection* (P4), with a **non-interrupting escalation boundary** `INSPECTION_OVERDUE` → **Service** *Notify applicant of delay* (async) → milestone `IN_REVIEW`. **Parallel join.**
+     - **Boundary error** `DOCS_INCOMPLETE` on the subprocess → milestone `REJECTED_INCOMPLETE` → **Service** *Notify applicant of missing documents* (async) → **Terminate end** "Documents never arrived".
+     - **Interrupting boundary message** `ApplicationWithdrawn` on the subprocess → milestone `WITHDRAWN` → **Compensation throw** *Return fee* (async, runs *Refund fee*) → **Service** *Confirm withdrawal* (async) → **Terminate end** "Withdrawn". Running child processes are cancelled.
   6. Milestone `AWAITING_DECISION` → **User** *Decide application* (`case-officers`, `pt:decide-application`). From here on, withdrawal is no longer possible.
-  7. **Exclusive** "High-risk approval?" → yes: **User** *Supervisor sign-off* (`supervisors`, `pt:supervisor-signoff`). The signer must not be the person who decided.
+  7. **Exclusive** "Second signature needed?" → yes, for approvals of high-risk projects: **User** *Sign off approval* (`supervisors`, `pt:supervisor-signoff`). The signer must not be the person who decided. Until then, the applicant doesn't see the decision.
   8. **Exclusive** "Approved?"
-     - Yes → **Service** *Issue permit* → **Service** *Notify approval* (async) → **Terminate end** "Permit issued".
+     - Yes → **Service** *Issue permit* → milestone `APPROVED` → **Service** *Send permit to applicant* (async) → **Terminate end** "Permit issued".
+     - *Built so far:* No → milestone `REJECTED` → **Service** *Notify applicant of rejection* (async) → **Terminate end** "Rejected". *In Phase 6:*
      - No → milestone `REJECTED` → **Service** *Notify rejection* (async) → **Exclusive** "Appeal still available?" → no (already used) → **Terminate end** "Rejected (final)". Yes → **Event-based gateway**:
        - **Message** `AppealFiled` → **Call activity** *Appeal* (P6) → **Exclusive** outcome: `UPHELD` → *Issue permit*. `REMANDED` → back to *Decide application*. `DISMISSED`, `INADMISSIBLE` or `WITHDRAWN` → **Terminate end** "Rejected (final)".
        - **Timer** `appealWindow` → **Terminate end** "Rejected (final)".
 - **Event subprocesses (non-interrupting):**
   - **Timer** `caseSla` → **User** *Review overdue case* (`supervisors`, `pt:review-overdue-case`).
-  - **Signal** `MoratoriumDeclared` → **User** *Assess moratorium impact* (`supervisors`, `pt:assess-moratorium`, async before). The admin broadcasts it from the UI to all open cases.
+  - **Signal** `MoratoriumDeclared` → **User** *Assess moratorium* (`supervisors`, `pt:assess-moratorium`, async before). The admin broadcasts it to all open cases. So far only through the API, the screen follows in Phase 8.
+  - Both write a note into the case file. Whoever decides the application sees it.
 - **Why terminate ends:** a side task from an event subprocess may still be open when the case is decided. A normal end event would leave the instance running until someone closes that task. The terminate end closes everything.
-- **Why withdrawal is a boundary event:** Operaton compensates activities in the *current scope*, and the docs don't promise that a throw inside an event subprocess reaches the main process. Here *Capture fee* and the throw event sit in the same scope, which is the documented case. **[Check]**
+- **Why withdrawal is a boundary event:** Operaton compensates activities in the *current scope*, and the docs don't promise that a throw inside an event subprocess reaches the main process. Here *Book fee* and the throw event sit in the same scope, which is the documented case.
 - **Tests (child processes stubbed):** low risk, no inspection → issued; high risk → sign-off approved; high risk → sign-off refused; rejected → appeal window passes; appeal `UPHELD`, `REMANDED` → approved, `REMANDED` → rejected again (no second appeal), `DISMISSED`; payment deadline; withdrawal before payment (no refund); withdrawal during assessment (refund, children cancelled); documents incomplete; inspection overdue; 0, 1 and 3 departments; overdue-case task closed by the terminate end; moratorium task.
 
 ```mermaid
 flowchart LR
-  S(("Submitted")) --> C["Classify (DMN)"] --> FP["Wait for fee"] --> CF["Capture fee"]
+  S(("Submitted")) --> C["Classify (DMN)"] --> FP["Wait for fee"] --> CF["Book fee"]
   FP -->|deadline| X1(("Cancelled"))
   FP -->|withdrawn| W["Confirm withdrawal"] --> X3(("Withdrawn"))
   CF -. compensation .-> RF["Refund fee"]
@@ -333,10 +335,12 @@ flowchart TB
 | `permit` | The `PermitApplication` aggregate and P5 |
 | `documents` | Upload, storage port with a filesystem adapter, P3 |
 | `inspection`, `appeal`, `renewal` | P4, P6, P7 |
-| `payment` | **Simulated** payment gateway behind a port |
+| `payment` | The fee, with a **simulated** payment gateway behind a port |
+| `review` | Departmental reviews |
+| `cases` | Case files and diagrams for staff, notes by supervisors, moratoriums |
 | `notification` | Email templates and sending, with a log that prevents duplicates |
 | `timeline` | Case history fed by domain events |
-| `monitoring` | Admin API: instances, diagrams, incidents and retry, moratorium, renewal scan |
+| `monitoring` | Admin API: instances, incidents and retry, renewal scan |
 
 Inside each domain module:
 
@@ -426,7 +430,10 @@ Timers and due dates call the `sla` bean, for example `${sla.duration('payment')
 | `remediation` | 30 days | 10 min |
 | `appealWindow` | 30 days | 10 min |
 | `voting` | 10 days | 5 min |
+| `departmentalReview` | 10 days | 5 min |
+| `decision` / `signOff` | 5 / 2 days | 5 min |
 | `caseSla` | 60 days | 15 min |
+| `overdueReview` / `moratoriumAssessment` | 2 / 5 days | 5 min |
 
 ### 5.8 Security (ADR-011)
 
@@ -485,7 +492,7 @@ frontend/src/app/
 | Applications | `POST /api/applications` (draft), `PUT /api/applications/{id}`, `GET /api/applications/mine`, `GET /api/applications/{id}` |
 | Application actions | `POST /api/applications/{id}/` + `submit`, `documents`, `documents/resubmission`, `payment`, `withdrawal`, `remediation-completed`, `appeal`, `appeal/withdrawal` |
 | Tasks (staff) | `GET /api/tasks`, `GET /api/tasks/{id}`, `POST` and `DELETE /api/tasks/{id}/claim`, `POST /api/tasks/{id}/completion` |
-| Cases (staff) | `GET /api/cases`, `GET /api/cases/{id}`, `GET /api/cases/{id}/timeline`, `GET /api/cases/{id}/process` (diagram + highlights) |
+| Cases (staff) | `GET /api/cases`, `GET /api/cases/{id}` (with timeline and notes), `GET /api/cases/{id}/reviews`, `GET /api/cases/{id}/processes` (diagrams + highlights) |
 | Admin | `GET /api/admin/process-instances`, `GET /api/admin/incidents`, `POST /api/admin/incidents/{id}/retry`, `POST /api/admin/moratorium`, `POST /api/admin/renewal-scans` |
 
 ---
@@ -498,15 +505,15 @@ One PostgreSQL database. Flyway manages both our tables and the engine's `ACT_*`
 |---|---|
 | `applicant`, `applicant_finding` | id, reference (`AP-2026-000001`), username, account_name, email, details (name, date of birth, address, document), attempt, status, rejection_reason, checked_by; one row per finding of the pre-check |
 | `enquiry` | id, reference (`EN-2026-000001`), applicant (username, name, email), subject, question, status, answer, answered_by |
-| `permit_application` | id, reference (`PT-2026-000123`), applicant_id, permit_type, site_address, region, estimated_cost, heritage_zone, flood_zone, status, risk_level, fee, decision, decided_by, signed_off_by, appeal_used, version |
+| `permit_application` | id, reference (`PT-2026-000123`), applicant_id, permit_type, site_address, region, estimated_cost, heritage_zone, flood_zone, status, risk_level, fee, approved, decision_reason, decided_by, signed_by, permit_number, permit_issued_on, permit_expires_on, version (Phase 6: appeal_used) |
 | `document` | id, application_id, type, round, filename, size, storage_key, uploaded_at |
 | `document_check`, `document_check_problem` | application_id, round, note, checked_by, checked_at; one row per document to send again |
 | `departmental_review` | id, application_id, department, recommendation, comments, reviewer |
 | `visit` | id, application_id, number, inspector, visit_at, outcome, report, structural_concern, safety_hazard, engineer, assessment |
-| `payment` | id, application_id, amount, status |
+| `payment` | id, application_id, amount, receipt, paid_at, booked_at, refunded_at |
 | `appeal`, `appeal_vote` | grounds, admissible, outcome; member, vote (unique per appeal and member) |
-| `permit` | id, application_id, number, issued_at, expires_at |
-| `case_event` | id, case_id, type, actor, occurred_at |
+| `moratorium`, `case_note` | reason, declared_by; application_id, kind, text, author |
+| `case_event` | id, case_id, type, actor, occurred_at, internal |
 | `notification` | dedupe_key, recipient, subject, sent_at |
 
 ---
@@ -645,7 +652,7 @@ docker compose -f compose.yaml -f compose.e2e.yaml --profile e2e up --build --ab
 | **2: P2 Applicant verification** (done) | Profile, pre-check, identity form | S |
 | **3: P3 Document check** (done) | Upload and storage, screening, resubmission, reminders. Uses a temporary mini P5 that only calls P3. | M |
 | **4: P4 Inspector visit** (done) | First decision table, scheduling, escalation, remediation loop | M |
-| **5: P5 Permit application** | Full orchestrator, classification, simulated payment and refund, reviews, decision and sign-off, side tasks. Case view with the live diagram. P6 stubbed. | L |
+| **5: P5 Permit application** (done) | Full orchestrator, classification, simulated payment and refund, reviews, decision and sign-off, side tasks. Case view with the live diagram. A rejection is final until Phase 6. | L |
 | **6: P6 Appeal** | Admissibility, panel, voting, chair, appeal withdrawal. Connected to P5. | M |
 | **7: P7 Renewal reminders** | Timer and manual start, reminders, phone fallback | S |
 | **8: Monitor and polish** | Admin monitor, incidents, moratorium screen, cross-process journey, accessibility, demo script, README | M |
@@ -724,7 +731,7 @@ References: [Operaton releases](https://github.com/operaton/operaton/releases) �
 
 ### 16.2 ADR backlog
 
-001 Engine and licensing · 002 Modular monolith · 003 Backend as the only entry point · 004 Data ownership and minimal variables · 005 Transactions and async jobs · 006 Task inbox · 007 Typed task actions · 008 Milestones · 009 Deadlines from configuration · 010 Spec-first API · 011 Identity and authorization · 012 Testing and coverage gates · 013 Docker Compose and images · 014 Camunda Modeler and namespaces
+001 Engine and licensing · 002 Modular monolith · 003 Backend as the only entry point · 004 Data ownership and minimal variables · 005 Transactions and async jobs · 006 Task inbox · 007 Typed task actions · 008 Milestones · 009 Deadlines from configuration · 010 Spec-first API · 011 Identity and authorization · 012 Testing and coverage gates · 013 Docker Compose and images · 014 Camunda Modeler and namespaces · 015 Live diagram for staff
 
 ### 16.3 Demo users (fictional, created by the Keycloak realm import)
 

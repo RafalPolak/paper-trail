@@ -23,8 +23,16 @@ for (const file of process.argv.slice(2)) {
   console.log(`Laid out ${file}`);
 }
 
-/** Repairs two gaps in the generated layout: stacked boundary events and missing associations. */
+/** Repairs gaps in the generated layout. */
 function tidy(definitions) {
+  spreadBoundaryEvents(definitions);
+  placeLabels(definitions);
+  drawAssociations(definitions);
+  separateSubprocesses(definitions);
+}
+
+/** Without this, all boundary events of a task lie on top of each other. */
+function spreadBoundaryEvents(definitions) {
   const plane = definitions.diagrams[0].plane;
   const di = new Map(plane.planeElement.map((element) => [element.bpmnElement, element]));
   const elements = [...di.keys()];
@@ -52,7 +60,12 @@ function tidy(definitions) {
       }
     });
   }
+}
 
+/** Compensation handlers are connected by associations, which the generator leaves out. */
+function drawAssociations(definitions) {
+  const plane = definitions.diagrams[0].plane;
+  const di = new Map(plane.planeElement.map((element) => [element.bpmnElement, element]));
   const processes = definitions.rootElements.filter((element) => element.$type === 'bpmn:Process');
   for (const association of processes.flatMap((process) => process.artifacts ?? [])) {
     if (association.$type !== 'bpmn:Association' || di.has(association)) {
@@ -69,5 +82,65 @@ function tidy(definitions) {
     });
     edge.$parent = plane;
     plane.planeElement.push(edge);
+  }
+}
+
+/** Without a stored place, viewers guess one, break words in the middle, and write across lines. */
+function placeLabels(definitions) {
+  for (const { plane } of definitions.diagrams) {
+    for (const element of plane.planeElement) {
+      const { bpmnElement, bounds: shape, waypoint } = element;
+      const bounds = bpmnElement.name && (waypoint ? flowLabel(bpmnElement, waypoint) : shapeLabel(bpmnElement, shape));
+      if (bounds) {
+        element.label = moddle.create('bpmndi:BPMNLabel', { bounds: moddle.create('dc:Bounds', bounds) });
+      }
+    }
+  }
+}
+
+function shapeLabel(element, { x, y, width, height }) {
+  const center = x + width / 2;
+  if (element.$instanceOf('bpmn:Gateway')) {
+    return { x: center - 45, y: y - 30, width: 90, height: 28 };
+  }
+  if (element.$instanceOf('bpmn:BoundaryEvent')) {
+    // Next to the line that leaves the event at the bottom.
+    return { x: x + width, y: y + height / 2 + 4, width: 62, height: 28 };
+  }
+  if (element.$instanceOf('bpmn:Event')) {
+    return { x: center - 45, y: y + height + 4, width: 90, height: 28 };
+  }
+  return undefined;
+}
+
+/** Above the start of the last horizontal part, where flows from the same gateway have already separated. */
+function flowLabel({ name }, waypoint) {
+  const needed = name.length * 6 + 12;
+  const width = Math.min(90, needed);
+  const height = needed > 90 ? 28 : 14;
+  for (let end = waypoint.length - 1; end > 0; end--) {
+    const [from, to] = [waypoint[end - 1], waypoint[end]];
+    if (from.y === to.y && to.x - from.x >= 40) {
+      return { x: from.x + 6, y: from.y - height - 4, width, height };
+    }
+  }
+  return undefined;
+}
+
+/** Every collapsed subprocess gets a diagram of its own, which viewers open on demand. */
+function separateSubprocesses(definitions) {
+  const [{ plane: main }] = definitions.diagrams;
+  const subprocesses = main.planeElement
+    .filter(({ bpmnElement, isExpanded }) => bpmnElement.$instanceOf('bpmn:SubProcess') && !isExpanded)
+    .map(({ bpmnElement }) => bpmnElement);
+  for (const subprocess of subprocesses) {
+    const inside = main.planeElement.filter(({ bpmnElement }) => bpmnElement.$parent === subprocess);
+    main.planeElement = main.planeElement.filter((element) => !inside.includes(element));
+    const plane = moddle.create('bpmndi:BPMNPlane', {
+      id: `${subprocess.id}_plane`,
+      bpmnElement: subprocess,
+      planeElement: inside
+    });
+    definitions.diagrams.push(moddle.create('bpmndi:BPMNDiagram', { id: `${subprocess.id}_diagram`, plane }));
   }
 }

@@ -1,23 +1,14 @@
 import { expect, Page, test } from '@playwright/test';
 import {
+  acceptDocuments,
   expectAccessible,
   expectEmail,
   fireTimer,
   openAs,
   openTask,
   submitApplication,
+  tomorrowMorning,
 } from './support';
-
-function tomorrowMorning(): string {
-  const day = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  return `${day}T09:30`;
-}
-
-async function acceptDocuments(clerk: Page, address: string): Promise<void> {
-  await openTask(clerk, address);
-  await clerk.getByRole('button', { name: 'Accept documents' }).click();
-  await expect(clerk.getByText('Documents accepted.')).toBeVisible();
-}
 
 async function scheduleVisit(inspector: Page, address: string): Promise<void> {
   await openTask(inspector, address);
@@ -34,7 +25,10 @@ async function openVisit(inspector: Page, address: string): Promise<void> {
 
 // P4: visit, second opinion, repairs, second visit.
 test('a site passes after a review by an engineer and repairs', async ({ browser }) => {
-  const { applicant, email, id, address } = await submitApplication(browser, 'Greta');
+  test.slow(); // Two visits and four people
+  const { applicant, email, id, address } = await submitApplication(browser, 'Greta', {
+    inFloodZone: true,
+  });
   const report = `The balcony railing is loose. Case ${id}.`;
   await acceptDocuments(await openAs(browser, 'carol'), address);
   const ivan = await openAs(browser, 'ivan');
@@ -64,7 +58,9 @@ test('a site passes after a review by an engineer and repairs', async ({ browser
     const erin = await openAs(browser, 'erin');
     await openTask(erin, address);
     await expect(erin.getByText(report)).toBeVisible();
-    await erin.getByLabel('What is the state of the structure?').fill('The balcony itself is safe.');
+    await erin
+      .getByLabel('What is the state of the structure?')
+      .fill('The balcony itself is safe.');
     await erin.getByRole('radio', { name: 'Yes' }).check();
     await expectAccessible(erin);
     await erin.getByRole('button', { name: 'Save assessment' }).click();
@@ -93,13 +89,15 @@ test('a site passes after a review by an engineer and repairs', async ({ browser
     await expect(ivan.getByText('Findings saved.')).toBeVisible();
 
     await applicant.reload();
-    await expect(applicant.getByText('We have everything we need.', { exact: true })).toBeVisible();
+    await expect(applicant.getByText('The inspection is over')).toBeVisible();
     await expect(applicant.getByText('All fine')).toBeVisible();
   });
 });
 
 test('another team takes over when nobody schedules a visit', async ({ browser }) => {
-  const { applicant, email, id, address } = await submitApplication(browser, 'Hugo');
+  const { applicant, email, id, address } = await submitApplication(browser, 'Hugo', {
+    inFloodZone: true,
+  });
   await acceptDocuments(await openAs(browser, 'carol'), address);
 
   await fireTimer(id, 'Event_ScheduleLate');

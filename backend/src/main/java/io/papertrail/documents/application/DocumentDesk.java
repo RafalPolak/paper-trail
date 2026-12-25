@@ -3,23 +3,23 @@ package io.papertrail.documents.application;
 import static io.papertrail.workflow.ProcessMessage.DOCUMENTS_RESUBMITTED;
 
 import io.papertrail.documents.domain.Document;
-import io.papertrail.documents.domain.DocumentCheck;
 import io.papertrail.documents.domain.DocumentCheck.Outcome;
+import io.papertrail.documents.domain.DocumentCheck;
 import io.papertrail.documents.domain.DocumentChecks;
 import io.papertrail.documents.domain.DocumentStorage;
 import io.papertrail.documents.domain.DocumentType;
 import io.papertrail.documents.domain.Documents;
 import io.papertrail.documents.domain.FileSignature;
-import io.papertrail.documents.domain.Folder;
 import io.papertrail.documents.domain.Folder.Slot;
+import io.papertrail.documents.domain.Folder;
 import io.papertrail.identity.CurrentUser;
-import io.papertrail.identity.Role;
-import io.papertrail.notification.Notifications;
 import io.papertrail.notification.Notifications.Email;
+import io.papertrail.notification.Notifications;
 import io.papertrail.permit.ApplicationStatus;
 import io.papertrail.permit.PermitCase;
 import io.papertrail.permit.PermitCases;
 import io.papertrail.shared.ProblemException;
+import io.papertrail.shared.RetryOnConflict;
 import io.papertrail.timeline.Timeline;
 import io.papertrail.workflow.Processes;
 import java.io.InputStream;
@@ -93,6 +93,7 @@ public class DocumentDesk {
         documents.save(document);
     }
 
+    @RetryOnConflict
     public void resubmit(UUID applicationId, CurrentUser user) {
         var folder = openOwn(applicationId, user);
         if (folder.permitCase().status() != ApplicationStatus.AWAITING_DOCUMENTS) {
@@ -105,12 +106,12 @@ public class DocumentDesk {
         processes.deliver(DOCUMENTS_RESUBMITTED, applicationId.toString(), user.username());
     }
 
-    // ---- Applicants and clerks
+    // ---- Applicants and case staff
 
     @Transactional(readOnly = true)
     public Folder open(UUID applicationId, CurrentUser user) {
         var folder = open(applicationId);
-        if (!folder.permitCase().belongsTo(user.username()) && !user.roles().contains(Role.CLERK)) {
+        if (!folder.permitCase().belongsTo(user.username()) && !user.isCaseStaff()) {
             throw notFound();
         }
         return folder;

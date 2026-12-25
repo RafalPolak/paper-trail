@@ -26,10 +26,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 @IntegrationTest
 class InspectionIT extends PermitJourney {
 
-    private static final RequestPostProcessor IVAN = user("ivan", Role.INSPECTOR, "inspectors-north");
     private static final RequestPostProcessor IRENE = user("irene", Role.INSPECTOR, "inspectors-south");
     private static final RequestPostProcessor ERIN = user("erin", Role.ENGINEER, "engineers");
-    private static final RequestPostProcessor SAM = user("sam", Role.SUPERVISOR, "supervisors");
 
     @Test
     void anInspectorSchedulesVisitsAndPassesTheSite() throws Exception {
@@ -57,20 +55,27 @@ class InspectionIT extends PermitJourney {
                 .andExpect(jsonPath("$.code").value("TASK_IS_PERSONAL"));
         record(visitTask, "PASS", "Everything is in order.", false, false).andExpect(status().isNoContent());
 
-        assertThat(jobs.isFinished(id)).isTrue();
         application(id)
-                .andExpect(jsonPath("$.application.status").value("AWAITING_DECISION"))
+                .andExpect(jsonPath("$.application.status").value("IN_REVIEW"))
                 .andExpect(jsonPath("$.timeline[*].type").value(contains(
                         "APPLICATION_SUBMITTED",
+                        "AWAITING_PAYMENT",
+                        "FEE_PAID",
                         "IN_DOCUMENT_CHECK",
                         "IN_REVIEW",
                         "AWAITING_INSPECTION",
                         "VISIT_SCHEDULED",
                         "VISIT_RECORDED",
-                        "AWAITING_DECISION")));
+                        "INSPECTION_FINISHED")));
         visits(id, applicant(alice))
                 .andExpect(jsonPath("$[0].outcome").value("PASS"))
                 .andExpect(jsonPath("$[0].report").value("Everything is in order."));
+
+        // The environment department was busy all the time.
+        openTask(findTasks(id, "GROUPS", ETHAN).getFirst(), ETHAN)
+                .andExpect(jsonPath("$.context.department").value("ENVIRONMENT"));
+        review(id, ETHAN, "APPROVE").andExpect(status().isNoContent());
+        application(id).andExpect(jsonPath("$.application.status").value("AWAITING_DECISION"));
     }
 
     @Test
@@ -96,7 +101,7 @@ class InspectionIT extends PermitJourney {
         openTask(visitTask, IVAN).andExpect(jsonPath("$.context.visits").value(hasSize(1)));
         record(visitTask, "PASS", "The railing is fixed.", false, false);
 
-        application(id).andExpect(jsonPath("$.application.status").value("AWAITING_DECISION"));
+        application(id).andExpect(jsonPath("$.application.status").value("IN_REVIEW"));
         visits(id, applicant(alice)).andExpect(jsonPath("$[*].outcome").value(contains("REMEDIABLE", "PASS")));
     }
 
@@ -122,7 +127,7 @@ class InspectionIT extends PermitJourney {
         jobs.runFor(id);
         assertThat(mail.sentTo("fire-department@paper-trail.example"))
                 .anySatisfy(message -> assertThat(message.getText()).contains("Cracks and a gas smell."));
-        application(id).andExpect(jsonPath("$.application.status").value("AWAITING_DECISION"));
+        application(id).andExpect(jsonPath("$.application.status").value("IN_REVIEW"));
         visits(id, applicant(alice))
                 .andExpect(jsonPath("$[0].outcome").value("FAIL"))
                 .andExpect(jsonPath("$[0].assessment").value("The wall is about to collapse."));
@@ -178,7 +183,7 @@ class InspectionIT extends PermitJourney {
     }
 
     @Test
-    void visitsAreOnlyForTheApplicant() throws Exception {
+    void visitsAreOnlyForTheApplicantAndForCaseStaff() throws Exception {
         var id = readyForInspection();
 
         visits(id, applicant("bob")).andExpect(status().isNotFound());
@@ -186,13 +191,15 @@ class InspectionIT extends PermitJourney {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value(containsString("couldn't find")));
         visits(id, IVAN).andExpect(status().isForbidden());
+        visits(id, OSCAR).andExpect(status().isOk());
+        visits(draft(), OSCAR).andExpect(status().isNotFound());
     }
 
     private String readyForInspection() throws Exception {
         verifyIdentity();
-        var id = draft();
+        var id = draft(data().replace("\"floodZone\": false", "\"floodZone\": true"));
         uploadAll(id);
-        submit(id).andExpect(status().isNoContent());
+        submitAndPay(id);
         decide(claimTask(id), "\"problems\": []").andExpect(status().isNoContent());
         application(id).andExpect(jsonPath("$.application.status").value("AWAITING_INSPECTION"));
         return id;
@@ -205,10 +212,6 @@ class InspectionIT extends PermitJourney {
         jobs.runFor(id);
         jobs.fireTimer(id, "Event_VisitTime");
         return id;
-    }
-
-    private ResultActions openTask(String taskId, RequestPostProcessor user) throws Exception {
-        return mvc.perform(get("/api/tasks/{id}", taskId).with(user)).andExpect(status().isOk());
     }
 
     private ResultActions schedule(String taskId, RequestPostProcessor inspector, Duration fromNow) throws Exception {

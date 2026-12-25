@@ -1,8 +1,8 @@
 package io.papertrail.inspection.adapter.in.workflow;
 
-import io.papertrail.api.generated.model.TaskContext;
 import io.papertrail.api.generated.model.ScheduleInspectionContext;
 import io.papertrail.api.generated.model.ScheduleInspectionSubmission;
+import io.papertrail.api.generated.model.TaskContext;
 import io.papertrail.identity.CurrentUser;
 import io.papertrail.inspection.adapter.in.VisitMapper;
 import io.papertrail.inspection.application.InspectionDesk;
@@ -11,6 +11,7 @@ import io.papertrail.permit.PermitTaskSubjects;
 import io.papertrail.permit.ProjectDataMapper;
 import io.papertrail.tasks.TaskActionHandler;
 import io.papertrail.tasks.TaskSubject;
+import io.papertrail.workflow.WorkItem;
 import java.util.Date;
 import java.util.Map;
 import java.util.Set;
@@ -46,8 +47,8 @@ class ScheduleInspectionHandler implements TaskActionHandler<ScheduleInspectionS
     }
 
     @Override
-    public TaskContext context(String businessKey) {
-        var applicationId = UUID.fromString(businessKey);
+    public TaskContext context(WorkItem item) {
+        var applicationId = UUID.fromString(item.businessKey());
         var permitCase = permitCases.findCase(applicationId).orElseThrow();
         return new ScheduleInspectionContext(
                 ScheduleInspectionContext.FormKeyEnum.PT_SCHEDULE_INSPECTION,
@@ -57,9 +58,9 @@ class ScheduleInspectionHandler implements TaskActionHandler<ScheduleInspectionS
     }
 
     @Override
-    public Map<String, Object> complete(String businessKey, ScheduleInspectionSubmission submission, CurrentUser user) {
+    public Map<String, Object> complete(WorkItem item, ScheduleInspectionSubmission submission, CurrentUser user) {
         var visitAt = submission.getVisitAt().toInstant();
-        desk.schedule(UUID.fromString(businessKey), visitAt, user.username());
+        desk.schedule(UUID.fromString(item.businessKey()), visitAt, user.username());
         return Map.of("visitAt", Date.from(visitAt), "inspector", user.username());
     }
 }

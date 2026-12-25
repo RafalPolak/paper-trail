@@ -1,6 +1,6 @@
 package io.papertrail.permit.adapter.in.workflow;
 
-import io.papertrail.permit.application.PermitDesk;
+import io.papertrail.permit.application.PermitLetters;
 import io.papertrail.workflow.ExternalSideEffect;
 import java.util.UUID;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
@@ -11,14 +11,14 @@ import org.springframework.stereotype.Component;
 @ExternalSideEffect
 class SendIncompleteRejection implements JavaDelegate {
 
-    private final PermitDesk desk;
+    private final PermitLetters letters;
 
-    SendIncompleteRejection(PermitDesk desk) {
-        this.desk = desk;
+    SendIncompleteRejection(PermitLetters letters) {
+        this.letters = letters;
     }
 
     @Override
     public void execute(DelegateExecution execution) {
-        desk.sendIncompleteRejection(UUID.fromString(execution.getProcessBusinessKey()));
+        letters.sendIncompleteRejection(UUID.fromString(execution.getProcessBusinessKey()));
     }
 }

@@ -34,9 +34,10 @@ class TaskActionsTest {
     @Test
     void theHandlerDecidesWhichVariablesTheProcessGets() {
         var submission = new AnswerEnquirySubmission();
-        when(handler.complete("case-1", submission, CAROL)).thenReturn(Map.of("answered", true));
+        var task = task("pt:answer-enquiry");
+        when(handler.complete(task, submission, CAROL)).thenReturn(Map.of("answered", true));
 
-        var variables = new TaskActions(List.of(handler)).complete(task("pt:answer-enquiry"), submission, CAROL);
+        var variables = new TaskActions(List.of(handler)).complete(task, submission, CAROL);
 
         assertThat(variables).containsExactly(Map.entry("answered", true));
     }
@@ -61,6 +62,14 @@ class TaskActionsTest {
 
     private static WorkItem task(String formKey) {
         return new WorkItem(
-                "task-1", "Answer enquiry", formKey, "case-1", Instant.EPOCH, Optional.empty(), Optional.of("carol"), 50);
+                "task-1",
+                "Answer enquiry",
+                formKey,
+                "case-1",
+                Instant.EPOCH,
+                Optional.empty(),
+                Optional.of("carol"),
+                50,
+                Optional.empty());
     }
 }

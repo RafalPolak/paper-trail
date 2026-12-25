@@ -1,5 +1,6 @@
 package io.papertrail.workflow.internal;
 
+import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toSet;
 
 import io.papertrail.shared.ProblemException;
@@ -11,8 +12,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.TaskAlreadyClaimedException;
 import org.operaton.bpm.engine.TaskService;
+import org.operaton.bpm.engine.runtime.VariableInstance;
 import org.operaton.bpm.engine.task.IdentityLink;
 import org.operaton.bpm.engine.task.Task;
 import org.operaton.bpm.engine.task.TaskQuery;
@@ -21,12 +24,17 @@ import org.springframework.stereotype.Component;
 @Component
 class EngineTaskInbox implements TaskInbox {
 
+    /** Input parameter of user tasks, see {@link WorkItem#topic()}. */
+    private static final String TOPIC = "topic";
+
     private final TaskService tasks;
+    private final RuntimeService runtime;
     private final BusinessKeys businessKeys;
     private final EngineUser engineUser;
 
-    EngineTaskInbox(TaskService tasks, BusinessKeys businessKeys, EngineUser engineUser) {
+    EngineTaskInbox(TaskService tasks, RuntimeService runtime, BusinessKeys businessKeys, EngineUser engineUser) {
         this.tasks = tasks;
+        this.runtime = runtime;
         this.businessKeys = businessKeys;
         this.engineUser = engineUser;
     }
@@ -56,7 +64,10 @@ class EngineTaskInbox implements TaskInbox {
 
     private List<WorkItem> toWorkItems(List<Task> found) {
         var keys = businessKeys.of(found.stream().map(Task::getProcessInstanceId).collect(toSet()));
+        var topics = topicsOf(found);
         return found.stream()
+                // Without a case, the process has ended since the first query, and the task with it.
+                .filter(task -> keys.containsKey(task.getProcessInstanceId()))
                 .map(task -> new WorkItem(
                         task.getId(),
                         task.getName(),
@@ -65,8 +76,22 @@ class EngineTaskInbox implements TaskInbox {
                         task.getCreateTime().toInstant(),
                         Optional.ofNullable(task.getDueDate()).map(Date::toInstant),
                         Optional.ofNullable(task.getAssignee()),
-                        task.getPriority()))
+                        task.getPriority(),
+                        Optional.ofNullable(topics.get(task.getExecutionId()))))
                 .toList();
+    }
+
+    /** One query, however many tasks. */
+    private Map<String, String> topicsOf(List<Task> found) {
+        if (found.isEmpty()) {
+            return Map.of();
+        }
+        return runtime.createVariableInstanceQuery()
+                .variableName(TOPIC)
+                .executionIdIn(found.stream().map(Task::getExecutionId).toArray(String[]::new))
+                .list()
+                .stream()
+                .collect(toMap(VariableInstance::getExecutionId, topic -> (String) topic.getValue()));
     }
 
     @Override

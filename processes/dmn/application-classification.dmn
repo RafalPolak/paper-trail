@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/" xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_RiskLevel" name="Risk level" namespace="http://camunda.org/schema/1.0/dmn" exporter="Camunda Modeler" exporterVersion="5.40.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/" xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_ApplicationClassification" name="Application classification" namespace="http://camunda.org/schema/1.0/dmn" exporter="Camunda Modeler" exporterVersion="5.40.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
 <decision id="risk-level" name="Risk level" camunda:historyTimeToLive="P180D">
 <decisionTable id="DecisionTable_RiskLevel" hitPolicy="FIRST">
 <input id="Input_permitType" label="Project"><inputExpression id="InputExpression_permitType" typeRef="string"><text>permitType</text></inputExpression></input>
@@ -16,5 +16,38 @@
 <rule id="Rule_Otherwise"><inputEntry id="Rule_Otherwise_permitType"><text>-</text></inputEntry><inputEntry id="Rule_Otherwise_estimatedCost"><text>-</text></inputEntry><inputEntry id="Rule_Otherwise_heritageZone"><text>-</text></inputEntry><inputEntry id="Rule_Otherwise_floodZone"><text>-</text></inputEntry><outputEntry id="Rule_Otherwise_riskLevel"><text>"LOW"</text></outputEntry></rule>
 </decisionTable>
 </decision>
-<dmndi:DMNDI><dmndi:DMNDiagram><dmndi:DMNShape dmnElementRef="risk-level"><dc:Bounds height="80" width="180" x="160" y="100" /></dmndi:DMNShape></dmndi:DMNDiagram></dmndi:DMNDI>
+<decision id="application-terms" name="Risk, fee and inspection" camunda:historyTimeToLive="P180D">
+<informationRequirement id="InformationRequirement_Terms_Risk"><requiredDecision href="#risk-level" /></informationRequirement>
+<decisionTable id="DecisionTable_Terms" hitPolicy="UNIQUE">
+<input id="Input_Terms_riskLevel" label="Risk level"><inputExpression id="InputExpression_Terms_riskLevel" typeRef="string"><text>riskLevel</text></inputExpression></input>
+<output id="Output_Terms_riskLevel" label="Risk level" name="riskLevel" typeRef="string" />
+<output id="Output_Terms_fee" label="Fee in euros" name="fee" typeRef="long" />
+<output id="Output_Terms_requiresInspection" label="Inspection needed" name="requiresInspection" typeRef="boolean" />
+<rule id="Rule_LowRisk"><inputEntry id="Rule_LowRisk_In0"><text>"LOW"</text></inputEntry><outputEntry id="Rule_LowRisk_Out0"><text>riskLevel</text></outputEntry><outputEntry id="Rule_LowRisk_Out1"><text>100 + floor(estimatedCost / 1000)</text></outputEntry><outputEntry id="Rule_LowRisk_Out2"><text>false</text></outputEntry></rule>
+<rule id="Rule_MediumRisk"><inputEntry id="Rule_MediumRisk_In0"><text>"MEDIUM"</text></inputEntry><outputEntry id="Rule_MediumRisk_Out0"><text>riskLevel</text></outputEntry><outputEntry id="Rule_MediumRisk_Out1"><text>250 + floor(estimatedCost / 1000)</text></outputEntry><outputEntry id="Rule_MediumRisk_Out2"><text>true</text></outputEntry></rule>
+<rule id="Rule_HighRisk"><inputEntry id="Rule_HighRisk_In0"><text>"HIGH"</text></inputEntry><outputEntry id="Rule_HighRisk_Out0"><text>riskLevel</text></outputEntry><outputEntry id="Rule_HighRisk_Out1"><text>500 + floor(estimatedCost / 1000)</text></outputEntry><outputEntry id="Rule_HighRisk_Out2"><text>true</text></outputEntry></rule>
+</decisionTable>
+</decision>
+<decision id="required-reviews" name="Required reviews" camunda:historyTimeToLive="P180D">
+<informationRequirement id="InformationRequirement_Reviews_Risk"><requiredDecision href="#risk-level" /></informationRequirement>
+<decisionTable id="DecisionTable_Reviews" hitPolicy="COLLECT">
+<input id="Input_Reviews_permitType" label="Project"><inputExpression id="InputExpression_Reviews_permitType" typeRef="string"><text>permitType</text></inputExpression></input>
+<input id="Input_Reviews_riskLevel" label="Risk level"><inputExpression id="InputExpression_Reviews_riskLevel" typeRef="string"><text>riskLevel</text></inputExpression></input>
+<input id="Input_Reviews_heritageZone" label="Heritage zone"><inputExpression id="InputExpression_Reviews_heritageZone" typeRef="boolean"><text>heritageZone</text></inputExpression></input>
+<input id="Input_Reviews_floodZone" label="Flood zone"><inputExpression id="InputExpression_Reviews_floodZone" typeRef="boolean"><text>floodZone</text></inputExpression></input>
+<output id="Output_Reviews_department" label="Department" name="department" typeRef="string" />
+<rule id="Rule_FireNewSpace"><inputEntry id="Rule_FireNewSpace_In0"><text>"NEW_BUILDING","EXTENSION"</text></inputEntry><inputEntry id="Rule_FireNewSpace_In1"><text>-</text></inputEntry><inputEntry id="Rule_FireNewSpace_In2"><text>-</text></inputEntry><inputEntry id="Rule_FireNewSpace_In3"><text>-</text></inputEntry><outputEntry id="Rule_FireNewSpace_Out0"><text>"fire"</text></outputEntry></rule>
+<rule id="Rule_FireHighRisk"><inputEntry id="Rule_FireHighRisk_In0"><text>not("NEW_BUILDING","EXTENSION")</text></inputEntry><inputEntry id="Rule_FireHighRisk_In1"><text>"HIGH"</text></inputEntry><inputEntry id="Rule_FireHighRisk_In2"><text>-</text></inputEntry><inputEntry id="Rule_FireHighRisk_In3"><text>-</text></inputEntry><outputEntry id="Rule_FireHighRisk_Out0"><text>"fire"</text></outputEntry></rule>
+<rule id="Rule_Heritage"><inputEntry id="Rule_Heritage_In0"><text>-</text></inputEntry><inputEntry id="Rule_Heritage_In1"><text>-</text></inputEntry><inputEntry id="Rule_Heritage_In2"><text>true</text></inputEntry><inputEntry id="Rule_Heritage_In3"><text>-</text></inputEntry><outputEntry id="Rule_Heritage_Out0"><text>"heritage"</text></outputEntry></rule>
+<rule id="Rule_EnvironmentFlood"><inputEntry id="Rule_EnvironmentFlood_In0"><text>-</text></inputEntry><inputEntry id="Rule_EnvironmentFlood_In1"><text>-</text></inputEntry><inputEntry id="Rule_EnvironmentFlood_In2"><text>-</text></inputEntry><inputEntry id="Rule_EnvironmentFlood_In3"><text>true</text></inputEntry><outputEntry id="Rule_EnvironmentFlood_Out0"><text>"environment"</text></outputEntry></rule>
+<rule id="Rule_EnvironmentDemolition"><inputEntry id="Rule_EnvironmentDemolition_In0"><text>"DEMOLITION"</text></inputEntry><inputEntry id="Rule_EnvironmentDemolition_In1"><text>-</text></inputEntry><inputEntry id="Rule_EnvironmentDemolition_In2"><text>-</text></inputEntry><inputEntry id="Rule_EnvironmentDemolition_In3"><text>false</text></inputEntry><outputEntry id="Rule_EnvironmentDemolition_Out0"><text>"environment"</text></outputEntry></rule>
+</decisionTable>
+</decision>
+<dmndi:DMNDI><dmndi:DMNDiagram>
+<dmndi:DMNShape dmnElementRef="risk-level"><dc:Bounds height="80" width="180" x="300" y="280" /></dmndi:DMNShape>
+<dmndi:DMNShape dmnElementRef="application-terms"><dc:Bounds height="80" width="180" x="160" y="100" /></dmndi:DMNShape>
+<dmndi:DMNShape dmnElementRef="required-reviews"><dc:Bounds height="80" width="180" x="440" y="100" /></dmndi:DMNShape>
+<dmndi:DMNEdge dmnElementRef="InformationRequirement_Terms_Risk"><di:waypoint x="360" y="280" /><di:waypoint x="250" y="180" /></dmndi:DMNEdge>
+<dmndi:DMNEdge dmnElementRef="InformationRequirement_Reviews_Risk"><di:waypoint x="420" y="280" /><di:waypoint x="530" y="180" /></dmndi:DMNEdge>
+</dmndi:DMNDiagram></dmndi:DMNDI>
 </definitions>

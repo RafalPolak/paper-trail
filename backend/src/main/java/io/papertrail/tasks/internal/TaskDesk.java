@@ -9,6 +9,7 @@ import io.papertrail.api.generated.model.TaskScope;
 import io.papertrail.api.generated.model.TaskSubmission;
 import io.papertrail.identity.CurrentUser;
 import io.papertrail.shared.ProblemException;
+import io.papertrail.shared.RetryOnConflict;
 import io.papertrail.tasks.TaskSubject;
 import io.papertrail.workflow.TaskInbox;
 import io.papertrail.workflow.WorkItem;
@@ -75,6 +76,7 @@ class TaskDesk {
     }
 
     /** The case and the process change together, or not at all (ADR-005). */
+    @RetryOnConflict
     public void complete(String taskId, TaskSubmission submission, CurrentUser user) {
         var item = findOwn(taskId, user);
         var variables = actions.complete(item, submission, user);

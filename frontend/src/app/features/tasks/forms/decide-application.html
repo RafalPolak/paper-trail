@@ -1,0 +1,49 @@
+@if (decision(); as decision) {
+  <section aria-labelledby="project-heading">
+    <h2 id="project-heading">The project</h2>
+    <pt-project-facts
+      [data]="decision.data"
+      [applicantName]="decision.applicantName"
+      [riskLevel]="decision.riskLevel"
+    />
+    <pt-attached-case-file [applicationId]="decision.applicationId" />
+  </section>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <h2 id="verdict-heading">Do you approve this project?</h2>
+    <mat-radio-group formControlName="verdict" aria-labelledby="verdict-heading" required>
+      <mat-radio-button value="approve">Yes, approve it</mat-radio-button>
+      <mat-radio-button value="reject">No, reject it</mat-radio-button>
+    </mat-radio-group>
+    @if (decision.approvalNeedsSignature && form.controls.verdict.value === 'approve') {
+      <p class="hint" role="status">
+        This project is risky, so a supervisor has to sign your approval.
+      </p>
+    }
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{
+        form.controls.verdict.value === 'reject' ? 'Why?' : 'Message to the applicant (optional)'
+      }}</mat-label>
+      <textarea
+        matInput
+        formControlName="reason"
+        rows="5"
+        [required]="form.controls.verdict.value === 'reject'"
+        [attr.maxlength]="limit"
+      ></textarea>
+      <mat-hint>The applicant reads this text.</mat-hint>
+      <mat-error>Write at least 10 characters.</mat-error>
+    </mat-form-field>
+
+    @if (!work.mine()) {
+      <p class="hint">Claim the task to decide.</p>
+    }
+    <button
+      matButton="filled"
+      type="submit"
+      [disabled]="!work.mine() || work.busy() || !form.controls.verdict.value"
+    >
+      Save decision
+    </button>
+  </form>
+}

@@ -5,6 +5,9 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5433/papertrail}
     username: ${DB_USERNAME:papertrail}
     password: ${DB_PASSWORD:papertrail}
+  jackson:
+    # Optional fields of the API are left out when they are empty.
+    default-property-inclusion: non_null
   jpa:
     open-in-view: false
     hibernate:
@@ -76,10 +79,13 @@ papertrail:
     directory: ${DOCUMENTS_DIRECTORY:data/documents}
     # How often applicants may send documents again before the application is rejected.
     max-resubmissions: 2
+  permits:
+    validity: 3y
   # Deadlines used by the BPMN models, see ADR-009.
   sla:
     enquiryAnswer: 3d
     identityCheck: 2d
+    payment: 7d
     documentCheck: 2d
     documentResubmission: 14d
     scheduleWarning: 3d
@@ -88,3 +94,9 @@ papertrail:
     inspectionReport: 2d
     structuralReview: 5d
     remediation: 30d
+    departmentalReview: 10d
+    decision: 5d
+    signOff: 2d
+    caseSla: 60d
+    overdueReview: 2d
+    moratoriumAssessment: 5d

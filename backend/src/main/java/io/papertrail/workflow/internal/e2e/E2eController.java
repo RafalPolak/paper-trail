@@ -1,12 +1,14 @@
 package io.papertrail.workflow.internal.e2e;
 
 import org.operaton.bpm.engine.ManagementService;
+import org.operaton.bpm.engine.OptimisticLockingException;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
@@ -31,10 +33,14 @@ class E2eController {
         this.management = management;
     }
 
-    /** Fires one timer of one case right now. Other cases don't notice, so tests can run side by side. */
+    /**
+     * Fires one timer of one case right now. Other cases don't notice, so tests can run side by side. When
+     * another step of the case finishes at the same moment, it tries again, just like the job executor.
+     */
+    @Retryable(includes = OptimisticLockingException.class, maxRetries = 5, delay = 50)
     @PostMapping("/e2e/cases/{businessKey}/timers/{timerEventId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void fireTimer(@PathVariable String businessKey, @PathVariable String timerEventId) {
+    public void fireTimer(@PathVariable String businessKey, @PathVariable String timerEventId) {
         var instances = runtime.createProcessInstanceQuery().processInstanceBusinessKey(businessKey).list().stream()
                 .map(ProcessInstance::getId)
                 .toList();

@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import {
   Application,
   ApplicationData,
+  ApplicationDetails,
   ApplicationStatus,
   DocumentSlot,
   SiteVisit,
@@ -121,7 +122,7 @@ describe('ApplicationForm', () => {
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     http
       .expectOne('/api/applications/a1')
-      .flush({ application: APPLICATION, data: DATA, timeline: [] });
+      .flush({ application: APPLICATION, data: DATA, withdrawable: false, timeline: [] });
     await settle();
     expect(element.querySelector('h1')?.textContent).toBe('Change your application');
     expect(element.querySelector('textarea')?.value).toBe('New windows for the front.');
@@ -161,15 +162,18 @@ describe('ApplicationPage', () => {
     slots: DocumentSlot[],
     profile: VerificationStatus = 'VERIFIED',
     visits: SiteVisit[] = [],
+    more: Partial<ApplicationDetails> = {},
   ) {
     const page = render(ApplicationPage, { applicationId: 'a1' });
     async function answer(currentStatus = status, note?: string) {
       page.http.expectOne('/api/applications/a1').flush({
         application: { ...APPLICATION, status: currentStatus },
         data: DATA,
+        withdrawable: false,
         timeline:
           currentStatus === 'DRAFT' ? [] : [{ type: currentStatus, occurredAt: '2026-06-01' }],
-      });
+        ...more,
+      } satisfies ApplicationDetails);
       page.http.expectOne('/api/applications/a1/documents').flush({ slots, note });
       page.http.expectOne('/api/applications/a1/visits').flush(visits);
       if (currentStatus === 'DRAFT') {
@@ -245,6 +249,8 @@ describe('ApplicationPage', () => {
     ['AWAITING_INSPECTION', 'An inspector visits the site.'],
     ['AWAITING_DECISION', 'We have everything we need.'],
     ['REJECTED_INCOMPLETE', 'We had to reject this application.'],
+    ['CANCELLED_UNPAID', 'We closed this application.'],
+    ['WITHDRAWN', 'You withdrew this application.'],
   ] as const)('explains the status %s', async (status, expected) => {
     const { element } = await open(status, [{ ...PHOTOS, uploadable: false }]);
 
@@ -276,6 +282,77 @@ describe('ApplicationPage', () => {
     });
 
     expect(button('The repairs are done')).toBeUndefined();
+  });
+
+  it('takes the fee', async () => {
+    const { answer, button, element, fixture, http } = await open(
+      'AWAITING_PAYMENT',
+      [{ ...PHOTOS, uploadable: false }],
+      'VERIFIED',
+      [],
+      { fee: 1148 },
+    );
+    expect(element.textContent).toContain('No real money moves.');
+    expect(element.querySelector('pt-project-facts')?.textContent).toContain('€1,148');
+
+    button('Pay €1,148')?.click();
+    http.expectOne({ url: '/api/applications/a1/payment', method: 'POST' }).flush(null);
+    await vi.waitFor(async () => {
+      fixture.detectChanges();
+      await answer('IN_DOCUMENT_CHECK');
+    });
+
+    expect(button('Pay €1,148')).toBeUndefined();
+  });
+
+  it('withdraws only after a second click', async () => {
+    const { button, element, fixture, http } = await open(
+      'IN_REVIEW',
+      [{ ...PHOTOS, uploadable: false }],
+      'VERIFIED',
+      [],
+      { withdrawable: true },
+    );
+
+    button('Withdraw application')?.click();
+    fixture.detectChanges();
+    expect(element.textContent).toContain("you can't bring it back");
+    button('Keep it')?.click();
+    fixture.detectChanges();
+    http.expectNone('/api/applications/a1/withdrawal');
+
+    button('Withdraw application')?.click();
+    fixture.detectChanges();
+    button('Yes, withdraw it')?.click();
+    http.expectOne({ url: '/api/applications/a1/withdrawal', method: 'POST' });
+  });
+
+  it('hands over the permit', async () => {
+    const { element } = await open('APPROVED', [{ ...PHOTOS, uploadable: false }], 'VERIFIED', [], {
+      decisionReason: 'Keep the old trees.',
+      permit: { number: 'BP-2026-000001', issuedOn: '2026-06-09', expiresOn: '2029-06-09' },
+    });
+
+    const notice = element.querySelector('pt-state-notice.good')?.textContent;
+    expect(notice).toContain('BP-2026-000001');
+    expect(notice).toContain('9 June 2029');
+    expect(notice).toContain('Keep the old trees.');
+    expect(element.querySelector('#withdraw-heading')).toBeNull();
+  });
+
+  it('explains a rejection, and an approval without a message', async () => {
+    const rejected = await open('REJECTED', [], 'VERIFIED', [], {
+      decisionReason: 'Too close to the river.',
+    });
+    expect(rejected.element.querySelector('pt-state-notice.bad')?.textContent).toContain(
+      'Too close to the river.',
+    );
+
+    TestBed.resetTestingModule();
+    const approved = await open('APPROVED', []);
+    expect(approved.element.querySelector('pt-state-notice')?.textContent?.trim()).toBe(
+      'Your project is approved.',
+    );
   });
 
   it('explains when the application does not exist', async () => {

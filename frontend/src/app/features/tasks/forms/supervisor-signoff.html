@@ -1,0 +1,44 @@
+@if (approval(); as approval) {
+  <section aria-labelledby="project-heading">
+    <h2>{{ approval.decidedBy }} approved this project</h2>
+    @if (approval.reason; as reason) {
+      <p class="text">{{ reason }}</p>
+    }
+    <h2 id="project-heading">The project</h2>
+    <pt-project-facts [data]="approval.data" [applicantName]="approval.applicantName" />
+    <pt-attached-case-file [applicationId]="approval.applicationId" />
+  </section>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <h2 id="verdict-heading">Do you sign this approval?</h2>
+    <mat-radio-group formControlName="verdict" aria-labelledby="verdict-heading" required>
+      <mat-radio-button value="sign">Yes, sign it</mat-radio-button>
+      <mat-radio-button value="refuse">No, reject the application</mat-radio-button>
+    </mat-radio-group>
+    @if (form.controls.verdict.value === 'refuse') {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Why?</mat-label>
+        <textarea
+          matInput
+          formControlName="reason"
+          rows="5"
+          required
+          [attr.maxlength]="limit"
+        ></textarea>
+        <mat-hint>The applicant reads this text instead of the message above.</mat-hint>
+        <mat-error>Write at least 10 characters.</mat-error>
+      </mat-form-field>
+    }
+
+    @if (!work.mine()) {
+      <p class="hint">Claim the task to sign.</p>
+    }
+    <button
+      matButton="filled"
+      type="submit"
+      [disabled]="!work.mine() || work.busy() || !form.controls.verdict.value"
+    >
+      Save
+    </button>
+  </form>
+}

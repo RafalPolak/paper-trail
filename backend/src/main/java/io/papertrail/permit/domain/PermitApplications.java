@@ -1,5 +1,6 @@
 package io.papertrail.permit.domain;
 
+import io.papertrail.permit.ApplicationStatus;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -17,5 +18,12 @@ public interface PermitApplications {
     /** Newest first. */
     List<PermitApplication> findByApplicant(String username);
 
+    /** Newest first. */
+    List<PermitApplication> findByStatus(Collection<ApplicationStatus> statuses, int offset, int limit);
+
+    long countByStatusIn(Collection<ApplicationStatus> statuses);
+
     long nextNumber();
+
+    long nextPermitNumber();
 }

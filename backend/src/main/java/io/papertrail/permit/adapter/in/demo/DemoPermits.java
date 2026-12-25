@@ -34,10 +34,10 @@ class DemoPermits implements ApplicationRunner {
                 PermitType.RENOVATION,
                 "12 Mill Lane, 10115 Riverton",
                 Region.NORTH,
-                "New windows and insulation for the front of the house.",
+                "Raise the ground floor and renew the cellar after the last flood.",
                 48_000,
                 false,
-                false));
+                true));
         desk.submit(application.id(), ALICE.username());
     }
 }

@@ -35,7 +35,7 @@ public class TaskActions {
     }
 
     TaskContext context(WorkItem item) {
-        return handler(item.formKey()).context(item.businessKey());
+        return handler(item.formKey()).context(item);
     }
 
     Map<String, Object> complete(WorkItem item, TaskSubmission submission, CurrentUser user) {
@@ -47,7 +47,7 @@ public class TaskActions {
         if (!handler.submissionType().isInstance(submission)) {
             throw ProblemException.conflict("WRONG_FORM", "This task needs a different form. Reload the page.");
         }
-        return handler.complete(item.businessKey(), handler.submissionType().cast(submission), user);
+        return handler.complete(item, handler.submissionType().cast(submission), user);
     }
 
     private TaskActionHandler<?> handler(String formKey) {

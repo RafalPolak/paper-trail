@@ -15,4 +15,13 @@ export const TASK_FORMS: Record<TaskSubmission['formKey'], () => Promise<Type<un
     import('./forms/reassign-inspection').then((m) => m.ReassignInspection),
   'pt:record-inspection': () => import('./forms/record-inspection').then((m) => m.RecordInspection),
   'pt:structural-review': () => import('./forms/structural-review').then((m) => m.StructuralReview),
+  'pt:departmental-review': () =>
+    import('./forms/departmental-review').then((m) => m.DepartmentalReview),
+  'pt:decide-application': () =>
+    import('./forms/decide-application').then((m) => m.DecideApplication),
+  'pt:supervisor-signoff': () =>
+    import('./forms/supervisor-signoff').then((m) => m.SupervisorSignoff),
+  'pt:review-overdue-case': () =>
+    import('./forms/review-overdue-case').then((m) => m.ReviewOverdueCase),
+  'pt:assess-moratorium': () => import('./forms/assess-moratorium').then((m) => m.AssessMoratorium),
 };

@@ -9,3 +9,4 @@
 - Status and process change in the same transaction. If the page says "send us documents", the process is already waiting for them.
 - `PermitApplication` knows which status may follow which. A model that skips a step fails instead of corrupting the case.
 - `ModelConsistencyIT` fails when a milestone isn't a known status.
+- Some steps are nobody's business but the office's, such as an approval that still needs a second signature. The timeline marks them as internal, and applicants don't get them.

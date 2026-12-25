@@ -12,7 +12,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@PreAuthorize("hasRole('APPLICANT')")
 class InspectionController implements InspectionsApi {
 
     private final InspectionDesk desk;
@@ -24,11 +23,13 @@ class InspectionController implements InspectionsApi {
     }
 
     @Override
+    @PreAuthorize("hasRole('APPLICANT') or @signedInUser.get().isCaseStaff()")
     public ResponseEntity<List<SiteVisit>> listVisits(UUID applicationId) {
-        return ResponseEntity.ok(VisitMapper.toApi(desk.findOwn(applicationId, signedInUser.get().username())));
+        return ResponseEntity.ok(VisitMapper.toApi(desk.findVisible(applicationId, signedInUser.get())));
     }
 
     @Override
+    @PreAuthorize("hasRole('APPLICANT')")
     public ResponseEntity<Void> completeRemediation(UUID applicationId) {
         desk.completeRemediation(applicationId, signedInUser.get().username());
         return ResponseEntity.noContent().build();

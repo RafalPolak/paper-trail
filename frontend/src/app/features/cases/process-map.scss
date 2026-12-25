@@ -1,0 +1,86 @@
+.pt-process-map {
+  display: block;
+
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
+
+    p {
+      flex: 1 1 20rem;
+      margin: 0;
+    }
+  }
+
+  .problem {
+    display: block;
+    color: var(--mat-sys-error);
+  }
+
+  .canvas {
+    box-sizing: border-box;
+    height: 28rem;
+    padding: 1rem;
+    margin-top: 0.5rem;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: var(--mat-sys-corner-medium);
+    overflow: hidden;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--pt-muted);
+    font: var(--mat-sys-body-medium);
+
+    li::before {
+      content: '';
+      display: inline-block;
+      width: 1rem;
+      height: 0.75rem;
+      margin-inline-end: 0.5rem;
+      border: 2px solid var(--step-line);
+      border-radius: var(--mat-sys-corner-extra-small);
+      background: var(--step-fill);
+    }
+  }
+
+  .pt-done,
+  .done {
+    --step-fill: var(--mat-sys-primary-container);
+    --step-line: var(--mat-sys-primary);
+  }
+
+  .pt-running,
+  .running {
+    --step-fill: var(--pt-attention);
+    --step-line: var(--pt-on-attention);
+  }
+
+  .pt-stuck,
+  .stuck {
+    --step-fill: var(--mat-sys-error-container);
+    --step-line: var(--mat-sys-error);
+  }
+
+  // bpmn-js writes colors into the style of each shape.
+  .pt-done,
+  .pt-running,
+  .pt-stuck {
+    &.djs-shape .djs-visual > :first-child {
+      fill: var(--step-fill) !important;
+      stroke: var(--step-line) !important;
+    }
+  }
+
+  .pt-running.djs-shape .djs-visual > :first-child,
+  .pt-stuck.djs-shape .djs-visual > :first-child {
+    stroke-width: 3px !important;
+  }
+}

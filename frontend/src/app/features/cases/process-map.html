@@ -1,0 +1,28 @@
+<div class="summary">
+  <p>
+    @if (view().activeSteps.length === 0) {
+      This process is over.
+    } @else if (running()) {
+      <strong>Now:</strong> {{ running() }}
+    }
+    @if (stuck()) {
+      <span class="problem">
+        <strong>Stuck:</strong> {{ stuck() }}. An administrator has to restart this step.
+      </span>
+    }
+  </p>
+  <div class="tools">
+    <button matButton type="button" (click)="zoom(1)">Zoom in</button>
+    <button matButton type="button" (click)="zoom(-1)">Zoom out</button>
+    <button matButton type="button" (click)="fit()">Show all</button>
+  </div>
+</div>
+@if (failed()) {
+  <p role="alert">We can't draw this diagram right now. Reload the page to try again.</p>
+}
+<div #canvas class="canvas" role="group" [attr.aria-label]="'Diagram: ' + view().name"></div>
+<ul class="legend" aria-label="Legend">
+  <li class="done">Done</li>
+  <li class="running">Running</li>
+  <li class="stuck">Stuck</li>
+</ul>

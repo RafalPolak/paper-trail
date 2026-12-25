@@ -1,27 +1,33 @@
 package io.papertrail.workflow.internal.e2e;
 
 import static org.mockito.Answers.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.ManagementService;
+import org.operaton.bpm.engine.OptimisticLockingException;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.runtime.Job;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.resilience.annotation.EnableResilientMethods;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(E2eController.class)
 @ActiveProfiles("e2e")
+@EnableResilientMethods
 class E2eControllerTest {
 
     @Autowired
@@ -33,8 +39,8 @@ class E2eControllerTest {
     @MockitoBean(answers = RETURNS_DEEP_STUBS)
     ManagementService management;
 
-    @Test
-    void firesTheTimerOfThisCaseOnly() throws Exception {
+    @BeforeEach
+    void twoCasesWaitForAVisit() {
         ProcessInstance instance = mock();
         when(instance.getId()).thenReturn("instance-1");
         when(runtime.createProcessInstanceQuery().processInstanceBusinessKey("case-1").list())
@@ -43,7 +49,19 @@ class E2eControllerTest {
         var timer = timer("job-1", "instance-1");
         when(management.createJobQuery().timers().activityId("Event_VisitTime").list())
                 .thenReturn(List.of(otherTimer, timer));
+    }
 
+    @Test
+    void triesAgainWhenAnotherStepWasFaster() throws Exception {
+        doThrow(new OptimisticLockingException("the email was sent")).doNothing().when(management).executeJob("job-1");
+
+        mvc.perform(post("/e2e/cases/case-1/timers/Event_VisitTime")).andExpect(status().isNoContent());
+
+        verify(management, times(2)).executeJob("job-1");
+    }
+
+    @Test
+    void firesTheTimerOfThisCaseOnly() throws Exception {
         mvc.perform(post("/e2e/cases/case-1/timers/Event_VisitTime")).andExpect(status().isNoContent());
 
         verify(management).executeJob("job-1");

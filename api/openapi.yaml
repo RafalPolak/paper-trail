@@ -23,6 +23,12 @@ tags:
     description: The documents of an application, checked by clerks (process P3)
   - name: Inspections
     description: Visits to the site (process P4)
+  - name: Payments
+    description: The fee of an application. The payment provider is simulated, no real money moves.
+  - name: Reviews
+    description: What the departments think of a project
+  - name: Cases
+    description: What staff see of an application, and moratoriums that affect all of them
   - name: Enquiries
     description: Questions from applicants, answered by clerks (process P1)
   - name: Tasks
@@ -305,6 +311,150 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/applications/{applicationId}/payment:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [Payments]
+      operationId: payFee
+      summary: Pay the fee, which starts the work on the application
+      responses:
+        '204':
+          description: The fee is paid
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/applications/{applicationId}/withdrawal:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [Applications]
+      operationId: withdrawApplication
+      summary: Take the application back. A fee that was already paid is returned.
+      responses:
+        '204':
+          description: The application is withdrawn
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/cases:
+    get:
+      tags: [Cases]
+      operationId: listCases
+      summary: Submitted applications, newest first
+      parameters:
+        - name: open
+          in: query
+          description: Whether to list cases that are still running, or those that are over
+          schema:
+            type: boolean
+            default: true
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: One page of cases
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasePage'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/cases/{applicationId}:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      tags: [Cases]
+      operationId: getCase
+      summary: Everything staff may know about an application
+      responses:
+        '200':
+          description: The case
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseDetails'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/cases/{applicationId}/reviews:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      tags: [Reviews]
+      operationId: listReviews
+      summary: What the departments think, oldest first
+      responses:
+        '200':
+          description: The finished reviews
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DepartmentalReview'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/cases/{applicationId}/processes:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      tags: [Cases]
+      operationId: listCaseProcesses
+      summary: The diagrams of the processes behind a case, with their progress
+      responses:
+        '200':
+          description: The main process first, then those it called
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProcessView'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/admin/moratorium:
+    post:
+      tags: [Cases]
+      operationId: declareMoratorium
+      summary: Announce a moratorium. Supervisors then assess every open case.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewMoratorium'
+      responses:
+        '204':
+          description: All open cases know about it
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/enquiries:
     post:
       tags: [Enquiries]
@@ -720,13 +870,18 @@ components:
       enum:
         - DRAFT
         - SUBMITTED
+        - AWAITING_PAYMENT
+        - CANCELLED_UNPAID
         - IN_DOCUMENT_CHECK
         - AWAITING_DOCUMENTS
         - IN_REVIEW
         - AWAITING_INSPECTION
         - AWAITING_REMEDIATION
         - AWAITING_DECISION
+        - APPROVED
+        - REJECTED
         - REJECTED_INCOMPLETE
+        - WITHDRAWN
     Application:
       type: object
       required: [id, reference, permitType, siteAddress, status, createdAt]
@@ -746,14 +901,41 @@ components:
         createdAt:
           type: string
           format: date-time
+    RiskLevel:
+      type: string
+      enum: [LOW, MEDIUM, HIGH]
+    Permit:
+      type: object
+      required: [number, issuedOn, expiresOn]
+      properties:
+        number:
+          type: string
+          examples: [BP-2026-000001]
+        issuedOn:
+          type: string
+          format: date
+        expiresOn:
+          type: string
+          format: date
     ApplicationDetails:
       type: object
-      required: [application, data, timeline]
+      required: [application, data, withdrawable, timeline]
       properties:
         application:
           $ref: '#/components/schemas/Application'
         data:
           $ref: '#/components/schemas/ApplicationData'
+        fee:
+          type: integer
+          format: int64
+          description: In whole euros. Known as soon as the application is submitted.
+        withdrawable:
+          type: boolean
+        decisionReason:
+          type: string
+          description: What the case officer wrote to the applicant
+        permit:
+          $ref: '#/components/schemas/Permit'
         timeline:
           type: array
           description: What happened, oldest first
@@ -981,6 +1163,304 @@ components:
           minLength: 10
           maxLength: 4000
           description: The applicant reads it
+    Department:
+      type: string
+      enum: [FIRE, ENVIRONMENT, HERITAGE]
+    Recommendation:
+      type: string
+      enum: [APPROVE, REJECT]
+    DepartmentalReview:
+      type: object
+      required: [department, recommendation, comments, reviewer, reviewedAt]
+      properties:
+        department:
+          $ref: '#/components/schemas/Department'
+        recommendation:
+          $ref: '#/components/schemas/Recommendation'
+        comments:
+          type: string
+        reviewer:
+          type: string
+        reviewedAt:
+          type: string
+          format: date-time
+    CaseSummary:
+      type: object
+      required: [application, applicantName]
+      properties:
+        application:
+          $ref: '#/components/schemas/Application'
+        applicantName:
+          type: string
+    CasePage:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseSummary'
+        total:
+          type: integer
+          format: int64
+    CaseDecision:
+      type: object
+      required: [approved, decidedBy, decidedAt]
+      properties:
+        approved:
+          type: boolean
+        reason:
+          type: string
+        decidedBy:
+          type: string
+        decidedAt:
+          type: string
+          format: date-time
+        signedBy:
+          type: string
+          description: The supervisor who confirmed or refused the approval, if one was needed
+    CaseNoteKind:
+      type: string
+      enum: [OVERDUE_CASE, MORATORIUM_AFFECTED, MORATORIUM_NOT_AFFECTED]
+    CaseNote:
+      type: object
+      description: Something a supervisor wrote about the case. The applicant can't see it.
+      required: [kind, text, author, writtenAt]
+      properties:
+        kind:
+          $ref: '#/components/schemas/CaseNoteKind'
+        text:
+          type: string
+        author:
+          type: string
+        writtenAt:
+          type: string
+          format: date-time
+    CaseDetails:
+      type: object
+      required: [application, applicantName, data, notes, timeline]
+      properties:
+        application:
+          $ref: '#/components/schemas/Application'
+        applicantName:
+          type: string
+        data:
+          $ref: '#/components/schemas/ApplicationData'
+        riskLevel:
+          $ref: '#/components/schemas/RiskLevel'
+        fee:
+          type: integer
+          format: int64
+          description: In whole euros
+        decision:
+          $ref: '#/components/schemas/CaseDecision'
+        permit:
+          $ref: '#/components/schemas/Permit'
+        notes:
+          type: array
+          description: Oldest first
+          items:
+            $ref: '#/components/schemas/CaseNote'
+        timeline:
+          type: array
+          description: What happened and who did it, oldest first
+          items:
+            $ref: '#/components/schemas/TimelineEntry'
+    ProcessView:
+      type: object
+      required: [name, diagram, activeSteps, completedSteps, failedSteps]
+      properties:
+        name:
+          type: string
+        diagram:
+          type: string
+          description: BPMN 2.0 XML
+        activeSteps:
+          type: array
+          description: IDs of the elements where the process is right now
+          items:
+            type: string
+        completedSteps:
+          type: array
+          items:
+            type: string
+        failedSteps:
+          type: array
+          description: Active steps that failed too often and need an administrator
+          items:
+            type: string
+    NewMoratorium:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          description: What supervisors need to know to assess their cases
+    DepartmentalReviewContext:
+      type: object
+      required: [formKey, applicationId, applicantName, data, department]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:departmental-review']
+        applicationId:
+          type: string
+          format: uuid
+        applicantName:
+          type: string
+        data:
+          $ref: '#/components/schemas/ApplicationData'
+        department:
+          $ref: '#/components/schemas/Department'
+    DepartmentalReviewSubmission:
+      type: object
+      required: [formKey, recommendation, comments]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:departmental-review']
+        recommendation:
+          $ref: '#/components/schemas/Recommendation'
+        comments:
+          type: string
+          minLength: 10
+          maxLength: 4000
+          description: For the case officer. The applicant does not see it.
+    DecideApplicationContext:
+      type: object
+      required: [formKey, applicationId, applicantName, data, approvalNeedsSignature]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:decide-application']
+        applicationId:
+          type: string
+          format: uuid
+        applicantName:
+          type: string
+        data:
+          $ref: '#/components/schemas/ApplicationData'
+        riskLevel:
+          $ref: '#/components/schemas/RiskLevel'
+        approvalNeedsSignature:
+          type: boolean
+          description: Whether a supervisor has to confirm an approval
+    DecideApplicationSubmission:
+      type: object
+      required: [formKey, approved]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:decide-application']
+        approved:
+          type: boolean
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 4000
+          description: Required when the application is rejected. The applicant reads it.
+    SupervisorSignoffContext:
+      type: object
+      required: [formKey, applicationId, applicantName, data, decidedBy]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:supervisor-signoff']
+        applicationId:
+          type: string
+          format: uuid
+        applicantName:
+          type: string
+        data:
+          $ref: '#/components/schemas/ApplicationData'
+        decidedBy:
+          type: string
+          description: Whoever approved the application can't sign as well
+        reason:
+          type: string
+          description: What the case officer wrote
+    SupervisorSignoffSubmission:
+      type: object
+      required: [formKey, approved]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:supervisor-signoff']
+        approved:
+          type: boolean
+          description: If not, the application is rejected
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 4000
+          description: Required when the approval is refused. The applicant reads it.
+    ReviewOverdueCaseContext:
+      type: object
+      required: [formKey, applicationId, applicantName, data, status, createdAt]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:review-overdue-case']
+        applicationId:
+          type: string
+          format: uuid
+        applicantName:
+          type: string
+        data:
+          $ref: '#/components/schemas/ApplicationData'
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        createdAt:
+          type: string
+          format: date-time
+    ReviewOverdueCaseSubmission:
+      type: object
+      required: [formKey, note]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:review-overdue-case']
+        note:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          description: Why the case takes so long, and what happens next. Only staff read it.
+    AssessMoratoriumContext:
+      type: object
+      required: [formKey, applicationId, applicantName, data, reason, declaredAt]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:assess-moratorium']
+        applicationId:
+          type: string
+          format: uuid
+        applicantName:
+          type: string
+        data:
+          $ref: '#/components/schemas/ApplicationData'
+        reason:
+          type: string
+          description: What the administrator announced
+        declaredAt:
+          type: string
+          format: date-time
+    AssessMoratoriumSubmission:
+      type: object
+      required: [formKey, affected, note]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:assess-moratorium']
+        affected:
+          type: boolean
+        note:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          description: For whoever decides the application. Only staff read it.
     NewEnquiry:
       type: object
       required: [subject, question]
@@ -1038,6 +1518,9 @@ components:
         occurredAt:
           type: string
           format: date-time
+        actor:
+          type: string
+          description: Who did it. Only staff can see this.
     TaskScope:
       type: string
       description: MINE lists tasks the caller has claimed, GROUPS lists unclaimed tasks of their groups
@@ -1104,6 +1587,11 @@ components:
         - $ref: '#/components/schemas/ReassignInspectionContext'
         - $ref: '#/components/schemas/RecordInspectionContext'
         - $ref: '#/components/schemas/StructuralReviewContext'
+        - $ref: '#/components/schemas/DepartmentalReviewContext'
+        - $ref: '#/components/schemas/DecideApplicationContext'
+        - $ref: '#/components/schemas/SupervisorSignoffContext'
+        - $ref: '#/components/schemas/ReviewOverdueCaseContext'
+        - $ref: '#/components/schemas/AssessMoratoriumContext'
       discriminator:
         propertyName: formKey
         mapping:
@@ -1111,6 +1599,11 @@ components:
           'pt:reassign-inspection': '#/components/schemas/ReassignInspectionContext'
           'pt:record-inspection': '#/components/schemas/RecordInspectionContext'
           'pt:structural-review': '#/components/schemas/StructuralReviewContext'
+          'pt:departmental-review': '#/components/schemas/DepartmentalReviewContext'
+          'pt:decide-application': '#/components/schemas/DecideApplicationContext'
+          'pt:supervisor-signoff': '#/components/schemas/SupervisorSignoffContext'
+          'pt:review-overdue-case': '#/components/schemas/ReviewOverdueCaseContext'
+          'pt:assess-moratorium': '#/components/schemas/AssessMoratoriumContext'
           'pt:verify-documents': '#/components/schemas/VerifyDocumentsContext'
           'pt:verify-identity': '#/components/schemas/VerifyIdentityContext'
           'pt:answer-enquiry': '#/components/schemas/AnswerEnquiryContext'
@@ -1138,6 +1631,11 @@ components:
         - $ref: '#/components/schemas/ReassignInspectionSubmission'
         - $ref: '#/components/schemas/RecordInspectionSubmission'
         - $ref: '#/components/schemas/StructuralReviewSubmission'
+        - $ref: '#/components/schemas/DepartmentalReviewSubmission'
+        - $ref: '#/components/schemas/DecideApplicationSubmission'
+        - $ref: '#/components/schemas/SupervisorSignoffSubmission'
+        - $ref: '#/components/schemas/ReviewOverdueCaseSubmission'
+        - $ref: '#/components/schemas/AssessMoratoriumSubmission'
       discriminator:
         propertyName: formKey
         mapping:
@@ -1145,6 +1643,11 @@ components:
           'pt:reassign-inspection': '#/components/schemas/ReassignInspectionSubmission'
           'pt:record-inspection': '#/components/schemas/RecordInspectionSubmission'
           'pt:structural-review': '#/components/schemas/StructuralReviewSubmission'
+          'pt:departmental-review': '#/components/schemas/DepartmentalReviewSubmission'
+          'pt:decide-application': '#/components/schemas/DecideApplicationSubmission'
+          'pt:supervisor-signoff': '#/components/schemas/SupervisorSignoffSubmission'
+          'pt:review-overdue-case': '#/components/schemas/ReviewOverdueCaseSubmission'
+          'pt:assess-moratorium': '#/components/schemas/AssessMoratoriumSubmission'
           'pt:verify-documents': '#/components/schemas/VerifyDocumentsSubmission'
           'pt:verify-identity': '#/components/schemas/VerifyIdentitySubmission'
           'pt:answer-enquiry': '#/components/schemas/AnswerEnquirySubmission'

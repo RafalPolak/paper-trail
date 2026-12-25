@@ -5,9 +5,13 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.operaton.bpm.engine.IdentityService;
 import org.operaton.bpm.engine.OptimisticLockingException;
+import org.operaton.bpm.engine.ProcessEngineException;
 import org.operaton.bpm.engine.impl.identity.Authentication;
 import org.springframework.dao.OptimisticLockingFailureException;
 
@@ -30,11 +34,28 @@ class EngineUserTest {
         order.verify(identity).setAuthentication(previous);
     }
 
-    @Test
-    void engineConflictsLookLikeAnyOtherConflict() {
+    static Stream<ProcessEngineException> conflicts() {
+        return Stream.of(
+                new OptimisticLockingException("task was updated"),
+                new ProcessEngineException("ENGINE-03077 Cannot resolve parent with id '1' of execution '2'"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("conflicts")
+    void engineConflictsLookLikeAnyOtherConflict(ProcessEngineException conflict) {
         assertThatThrownBy(() -> engineUser.run("carol", () -> {
-                    throw new OptimisticLockingException("task was updated");
+                    throw conflict;
                 }))
                 .isInstanceOf(OptimisticLockingFailureException.class);
+    }
+
+    @Test
+    void otherProblemsOfTheEngineStayWhatTheyAre() {
+        var problem = new ProcessEngineException("ENGINE-16004 Unknown property used in expression");
+
+        assertThatThrownBy(() -> engineUser.run("carol", () -> {
+                    throw problem;
+                }))
+                .isSameAs(problem);
     }
 }

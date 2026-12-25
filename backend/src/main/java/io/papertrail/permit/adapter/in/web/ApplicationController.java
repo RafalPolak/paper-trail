@@ -4,11 +4,12 @@ import io.papertrail.api.generated.ApplicationsApi;
 import io.papertrail.api.generated.model.Application;
 import io.papertrail.api.generated.model.ApplicationData;
 import io.papertrail.api.generated.model.ApplicationDetails;
-import io.papertrail.api.generated.model.ApplicationStatus;
-import io.papertrail.api.generated.model.PermitType;
 import io.papertrail.api.generated.model.TimelineEntry;
 import io.papertrail.identity.SignedInUser;
+import io.papertrail.permit.Decision;
+import io.papertrail.permit.PermitCaseMapper;
 import io.papertrail.permit.ProjectDataMapper;
+import io.papertrail.permit.Terms;
 import io.papertrail.permit.application.PermitDesk;
 import io.papertrail.permit.domain.Contact;
 import io.papertrail.permit.domain.PermitApplication;
@@ -56,6 +57,12 @@ class ApplicationController implements ApplicationsApi {
     }
 
     @Override
+    public ResponseEntity<Void> withdrawApplication(UUID applicationId) {
+        desk.withdraw(applicationId, signedInUser.get().username());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
     public ResponseEntity<List<Application>> listMyApplications() {
         return ResponseEntity.ok(desk.findOwn(signedInUser.get().username()).stream()
                 .map(ApplicationController::toApi)
@@ -65,21 +72,22 @@ class ApplicationController implements ApplicationsApi {
     @Override
     public ResponseEntity<ApplicationDetails> getApplication(UUID applicationId) {
         var application = desk.getOwn(applicationId, signedInUser.get().username());
-        // Applicants see what happened, but not which clerk did it.
+        // Applicants see what happened, but not which clerk did it, and nothing that isn't final yet.
         var history = timeline.of(applicationId.toString()).stream()
+                .filter(entry -> !entry.internal())
                 .map(entry -> new TimelineEntry(entry.type(), entry.occurredAt().atOffset(ZoneOffset.UTC)))
                 .toList();
-        return ResponseEntity.ok(
-                new ApplicationDetails(toApi(application), ProjectDataMapper.toApi(application.project()), history));
+        return ResponseEntity.ok(new ApplicationDetails(
+                        toApi(application),
+                        ProjectDataMapper.toApi(application.project()),
+                        application.isWithdrawable(),
+                        history)
+                .fee(application.terms().map(Terms::fee).orElse(null))
+                .decisionReason(application.announcedDecision().map(Decision::reason).orElse(null))
+                .permit(application.permit().map(PermitCaseMapper::toApi).orElse(null)));
     }
 
     private static Application toApi(PermitApplication application) {
-        return new Application(
-                application.id(),
-                application.reference(),
-                PermitType.valueOf(application.project().permitType().name()),
-                application.project().siteAddress(),
-                ApplicationStatus.valueOf(application.status().name()),
-                application.createdAt().atOffset(ZoneOffset.UTC));
+        return PermitCaseMapper.toApi(application.toCase());
     }
 }

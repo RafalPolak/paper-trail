@@ -8,6 +8,7 @@ import java.util.Optional;
  *
  * @param businessKey ID of the case in our own data
  * @param assignee username of the person who claimed it
+ * @param topic tells steps apart that exist several times in the same case, such as one review per department
  */
 public record WorkItem(
         String id,
@@ -17,7 +18,8 @@ public record WorkItem(
         Instant createdAt,
         Optional<Instant> dueAt,
         Optional<String> assignee,
-        int priority) {
+        int priority,
+        Optional<String> topic) {
 
     private static final int NORMAL_PRIORITY = 50;
 

@@ -10,3 +10,4 @@
   - `ModelConsistencyIT` compares form keys in the BPMN files, the handlers and the API contract.
   - The Angular registry `TASK_FORMS` doesn't compile when a form from the contract is missing.
 - Some tasks belong to one person, such as recording the findings of one's own visit. They have no candidate group, so giving them back is refused. Otherwise nobody would ever find them again.
+- A step can exist several times in one case, such as one review per department. A local variable called `topic` tells them apart, and handlers find it in the `WorkItem`.

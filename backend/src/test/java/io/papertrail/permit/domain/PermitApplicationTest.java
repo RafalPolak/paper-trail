@@ -1,22 +1,34 @@
 package io.papertrail.permit.domain;
 
+import static io.papertrail.permit.ApplicationStatus.APPROVED;
 import static io.papertrail.permit.ApplicationStatus.AWAITING_DECISION;
 import static io.papertrail.permit.ApplicationStatus.AWAITING_DOCUMENTS;
 import static io.papertrail.permit.ApplicationStatus.AWAITING_INSPECTION;
+import static io.papertrail.permit.ApplicationStatus.AWAITING_PAYMENT;
 import static io.papertrail.permit.ApplicationStatus.AWAITING_REMEDIATION;
+import static io.papertrail.permit.ApplicationStatus.CANCELLED_UNPAID;
 import static io.papertrail.permit.ApplicationStatus.DRAFT;
 import static io.papertrail.permit.ApplicationStatus.IN_DOCUMENT_CHECK;
 import static io.papertrail.permit.ApplicationStatus.IN_REVIEW;
+import static io.papertrail.permit.ApplicationStatus.REJECTED;
 import static io.papertrail.permit.ApplicationStatus.REJECTED_INCOMPLETE;
 import static io.papertrail.permit.ApplicationStatus.SUBMITTED;
+import static io.papertrail.permit.ApplicationStatus.WITHDRAWN;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.papertrail.permit.ApplicationStatus;
+import io.papertrail.permit.Permit;
 import io.papertrail.permit.PermitType;
 import io.papertrail.permit.ProjectData;
 import io.papertrail.permit.Region;
+import io.papertrail.permit.RiskLevel;
+import io.papertrail.permit.Terms;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.Period;
+import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class PermitApplicationTest {
@@ -54,7 +66,8 @@ class PermitApplicationTest {
 
     @Test
     void documentsCanGoBackAndForthBeforeTheReview() {
-        passThrough(SUBMITTED, IN_DOCUMENT_CHECK, AWAITING_DOCUMENTS, IN_DOCUMENT_CHECK, IN_REVIEW);
+        passThrough(
+                SUBMITTED, AWAITING_PAYMENT, IN_DOCUMENT_CHECK, AWAITING_DOCUMENTS, IN_DOCUMENT_CHECK, IN_REVIEW);
 
         assertThat(application.status()).isEqualTo(IN_REVIEW);
     }
@@ -63,11 +76,13 @@ class PermitApplicationTest {
     void aSiteIsInspectedUntilItIsInOrder() {
         passThrough(
                 SUBMITTED,
+                AWAITING_PAYMENT,
                 IN_DOCUMENT_CHECK,
                 IN_REVIEW,
                 AWAITING_INSPECTION,
                 AWAITING_REMEDIATION,
                 AWAITING_INSPECTION,
+                IN_REVIEW,
                 AWAITING_DECISION);
 
         assertThat(application.status()).isEqualTo(AWAITING_DECISION);
@@ -77,10 +92,12 @@ class PermitApplicationTest {
     void repairsThatNeverHappenAreDecidedOn() {
         passThrough(
                 SUBMITTED,
+                AWAITING_PAYMENT,
                 IN_DOCUMENT_CHECK,
                 IN_REVIEW,
                 AWAITING_INSPECTION,
                 AWAITING_REMEDIATION,
+                IN_REVIEW,
                 AWAITING_DECISION);
 
         assertThat(application.status()).isEqualTo(AWAITING_DECISION);
@@ -88,14 +105,76 @@ class PermitApplicationTest {
 
     @Test
     void anApplicationCanFailWithAndWithoutWaitingForDocuments() {
-        passThrough(SUBMITTED, IN_DOCUMENT_CHECK, AWAITING_DOCUMENTS, REJECTED_INCOMPLETE);
+        passThrough(SUBMITTED, AWAITING_PAYMENT, IN_DOCUMENT_CHECK, AWAITING_DOCUMENTS, REJECTED_INCOMPLETE);
         assertThat(application.status()).isEqualTo(REJECTED_INCOMPLETE);
 
         var other = PermitApplication.draft(13, ALICE, SHED, NOW);
         other.submit();
+        other.moveTo(AWAITING_PAYMENT);
         other.moveTo(IN_DOCUMENT_CHECK);
         other.moveTo(REJECTED_INCOMPLETE);
         assertThat(other.status()).isEqualTo(REJECTED_INCOMPLETE);
+    }
+
+    @Test
+    void anApplicationCanBeWithdrawnFromThePaymentUntilTheDecision() {
+        assertThat(application.isWithdrawable()).as("a draft").isFalse();
+        application.submit();
+        for (var step : List.of(
+                AWAITING_PAYMENT,
+                IN_DOCUMENT_CHECK,
+                AWAITING_DOCUMENTS,
+                IN_DOCUMENT_CHECK,
+                IN_REVIEW,
+                AWAITING_INSPECTION,
+                AWAITING_REMEDIATION)) {
+            application.moveTo(step);
+            assertThat(application.isWithdrawable()).as("%s", step).isTrue();
+        }
+        passThrough(IN_REVIEW, AWAITING_DECISION);
+        assertThat(application.isWithdrawable()).as("waiting for a decision").isFalse();
+    }
+
+    @Test
+    void nothingFollowsOnTheEnd() {
+        passThrough(SUBMITTED, AWAITING_PAYMENT, CANCELLED_UNPAID);
+
+        assertThatThrownBy(() -> application.moveTo(IN_DOCUMENT_CHECK)).hasMessageContaining("CANCELLED_UNPAID");
+        assertThat(Arrays.stream(ApplicationStatus.values()).filter(status -> !status.isOpen()))
+                .containsExactlyInAnyOrder(APPROVED, REJECTED, REJECTED_INCOMPLETE, CANCELLED_UNPAID, WITHDRAWN);
+    }
+
+    @Test
+    void theDecisionIsAnnouncedWhenItIsFinal() {
+        passThrough(SUBMITTED, AWAITING_PAYMENT, IN_DOCUMENT_CHECK, IN_REVIEW, AWAITING_DECISION);
+
+        application.decide(true, null, "oscar", NOW);
+        assertThat(application.decision()).isPresent();
+        assertThat(application.announcedDecision()).isEmpty();
+        application.sign(false, "The river is too close.", "sam");
+        application.moveTo(REJECTED);
+
+        assertThat(application.announcedDecision()).get().satisfies(decision -> {
+            assertThat(decision.approved()).isFalse();
+            assertThat(decision.reason()).isEqualTo("The river is too close.");
+        });
+    }
+
+    @Test
+    void theTermsAreKnownAfterTheClassification() {
+        assertThat(application.terms()).isEmpty();
+
+        application.setTerms(new Terms(RiskLevel.MEDIUM, 298));
+
+        assertThat(application.toCase().terms()).contains(new Terms(RiskLevel.MEDIUM, 298));
+    }
+
+    @Test
+    void aPermitIsValidForAWhile() {
+        application.issuePermit(7, LocalDate.of(2026, 6, 15), Period.ofYears(3));
+
+        assertThat(application.toCase().permit())
+                .contains(new Permit("BP-2026-000007", LocalDate.of(2026, 6, 15), LocalDate.of(2029, 6, 15)));
     }
 
     @Test

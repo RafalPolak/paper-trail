@@ -2,7 +2,9 @@ package io.papertrail.support;
 
 import static io.papertrail.support.TestUsers.applicant;
 import static io.papertrail.support.TestUsers.clerk;
+import static io.papertrail.support.TestUsers.user;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -11,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import io.papertrail.identity.Role;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
@@ -33,6 +36,12 @@ public abstract class PermitJourney {
 
     @Autowired
     protected TestMail mail;
+
+    protected static final RequestPostProcessor ETHAN = user("ethan", Role.DEPT_REVIEWER, "dept-environment");
+    protected static final RequestPostProcessor FIONA = user("fiona", Role.DEPT_REVIEWER, "dept-fire");
+    protected static final RequestPostProcessor IVAN = user("ivan", Role.INSPECTOR, "inspectors-north");
+    protected static final RequestPostProcessor OSCAR = user("oscar", Role.CASE_OFFICER, "case-officers");
+    protected static final RequestPostProcessor SAM = user("sam", Role.SUPERVISOR, "supervisors");
 
     /** Every test has its own applicant, so tests don't see each other's data. */
     protected final String alice = "alice-" + UUID.randomUUID();
@@ -65,15 +74,38 @@ public abstract class PermitJourney {
     protected String submitWithoutDocuments() throws Exception {
         verifyIdentity();
         var id = draft();
+        submitAndPay(id);
+        return id;
+    }
+
+    /** The email about the fee is sent and forgotten, so tests only see what comes next. */
+    protected void submitAndPay(String id) throws Exception {
         submit(id).andExpect(status().isNoContent());
+        jobs.runFor(id);
+        mail.forget(email);
+        pay(id).andExpect(status().isNoContent());
+    }
+
+    /** Waiting for a decision. A simple project needs neither reviews nor an inspection. */
+    protected String readyToDecide() throws Exception {
+        verifyIdentity();
+        var id = draft();
+        uploadAll(id);
+        submitAndPay(id);
+        decide(claimTask(id), "\"problems\": []").andExpect(status().isNoContent());
+        application(id).andExpect(jsonPath("$.application.status").value("AWAITING_DECISION"));
         return id;
     }
 
     protected String draft() throws Exception {
+        return draft(data());
+    }
+
+    protected String draft(String data) throws Exception {
         var response = mvc.perform(post("/api/applications")
                         .with(applicant(alice))
                         .contentType(APPLICATION_JSON)
-                        .content(data()))
+                        .content(data))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("DRAFT"))
                 .andReturn().getResponse().getContentAsString();
@@ -114,6 +146,14 @@ public abstract class PermitJourney {
         return mvc.perform(post("/api/applications/{id}/submit", id).with(applicant(alice)));
     }
 
+    protected ResultActions pay(String id) throws Exception {
+        return mvc.perform(post("/api/applications/{id}/payment", id).with(applicant(alice)));
+    }
+
+    protected ResultActions withdraw(String id) throws Exception {
+        return mvc.perform(post("/api/applications/{id}/withdrawal", id).with(applicant(alice)));
+    }
+
     protected ResultActions resubmit(String id) throws Exception {
         return mvc.perform(post("/api/applications/{id}/documents/resubmission", id).with(applicant(alice)));
     }
@@ -143,6 +183,10 @@ public abstract class PermitJourney {
         return taskId;
     }
 
+    protected ResultActions release(String taskId, RequestPostProcessor user) throws Exception {
+        return mvc.perform(delete("/api/tasks/{id}/claim", taskId).with(user));
+    }
+
     /** IDs of the tasks about this application in someone's inbox. */
     protected List<String> findTasks(String id, String scope, RequestPostProcessor user) throws Exception {
         var reference = JsonPath.<String>read(
@@ -158,6 +202,16 @@ public abstract class PermitJourney {
 
     protected ResultActions decide(String taskId, String decision) throws Exception {
         return complete(taskId, clerk("carol"), "verify-documents", decision);
+    }
+
+    protected ResultActions openTask(String taskId, RequestPostProcessor user) throws Exception {
+        return mvc.perform(get("/api/tasks/{id}", taskId).with(user)).andExpect(status().isOk());
+    }
+
+    protected ResultActions review(String id, RequestPostProcessor reviewer, String recommendation) throws Exception {
+        return complete(claimTask(id, reviewer), reviewer, "departmental-review", """
+                "recommendation": "%s", "comments": "We looked at the plans."
+                """.formatted(recommendation));
     }
 
     protected ResultActions complete(String taskId, RequestPostProcessor user, String form, String fields)

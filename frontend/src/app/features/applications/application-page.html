@@ -21,6 +21,22 @@
             </pt-state-notice>
           }
         }
+        @case ('AWAITING_PAYMENT') {
+          <pt-state-notice tone="attention" heading="Please pay the fee.">
+            <p>We start working on your application as soon as the fee is paid.</p>
+          </pt-state-notice>
+          <div class="actions">
+            <button matButton="filled" type="button" [disabled]="busy()" (click)="pay()">
+              Pay {{ formatEuros(page.value().fee ?? 0) }}
+            </button>
+            <p class="hint">This is a demo. No real money moves.</p>
+          </div>
+        }
+        @case ('CANCELLED_UNPAID') {
+          <pt-state-notice heading="We closed this application.">
+            <p>The fee didn't arrive in time. You are welcome to apply again.</p>
+          </pt-state-notice>
+        }
         @case ('IN_DOCUMENT_CHECK') {
           <pt-state-notice heading="A clerk is checking your documents.">
             You don't need to do anything. If something is missing, we tell you by email.
@@ -33,7 +49,7 @@
         }
         @case ('IN_REVIEW') {
           <pt-state-notice tone="good" heading="Your documents are complete.">
-            Our departments review your project next.
+            Our departments and inspectors are looking at your project.
           </pt-state-notice>
         }
         @case ('AWAITING_INSPECTION') {
@@ -52,6 +68,29 @@
         @case ('AWAITING_DECISION') {
           <pt-state-notice tone="good" heading="We have everything we need.">
             A case officer decides on your application next.
+          </pt-state-notice>
+        }
+        @case ('APPROVED') {
+          <pt-state-notice tone="good" heading="Your project is approved.">
+            @if (page.value().permit; as permit) {
+              <p>
+                Your permit has the number <strong class="number">{{ permit.number }}</strong> and
+                is valid until {{ formatDate(permit.expiresOn) }}.
+              </p>
+            }
+            @if (page.value().decisionReason; as reason) {
+              <p>{{ reason }}</p>
+            }
+          </pt-state-notice>
+        }
+        @case ('REJECTED') {
+          <pt-state-notice tone="bad" heading="We can't approve this project.">
+            <p>{{ page.value().decisionReason }}</p>
+          </pt-state-notice>
+        }
+        @case ('WITHDRAWN') {
+          <pt-state-notice heading="You withdrew this application.">
+            <p>If you had already paid the fee, you get it back.</p>
           </pt-state-notice>
         }
         @case ('REJECTED_INCOMPLETE') {
@@ -127,11 +166,40 @@
 
       <section aria-labelledby="project-heading">
         <h2 id="project-heading">Your project</h2>
-        <pt-project-facts [data]="page.value().data" />
+        <pt-project-facts [data]="page.value().data" [fee]="page.value().fee" />
         @if (application.status === 'DRAFT') {
           <p><a [routerLink]="['/applications', application.id, 'edit']">Change the project</a></p>
         }
       </section>
+
+      @if (page.value().withdrawable) {
+        <section aria-labelledby="withdraw-heading">
+          <h2 id="withdraw-heading">Changed your mind?</h2>
+          @if (withdrawing()) {
+            <p>
+              We stop working on this application, and you can't bring it back. If you have paid the
+              fee, you get it back.
+            </p>
+            <div class="actions">
+              <button matButton="filled" type="button" [disabled]="busy()" (click)="withdraw()">
+                Yes, withdraw it
+              </button>
+              <button
+                matButton="outlined"
+                type="button"
+                [disabled]="busy()"
+                (click)="withdrawing.set(false)"
+              >
+                Keep it
+              </button>
+            </div>
+          } @else {
+            <button matButton="outlined" type="button" (click)="withdrawing.set(true)">
+              Withdraw application
+            </button>
+          }
+        </section>
+      }
     </div>
 
     @if (page.value().timeline.length > 0) {

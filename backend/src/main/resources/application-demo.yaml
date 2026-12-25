@@ -3,6 +3,7 @@ papertrail:
   sla:
     enquiryAnswer: 5m
     identityCheck: 5m
+    payment: 5m
     documentCheck: 2m
     documentResubmission: 10m
     scheduleWarning: 2m
@@ -11,3 +12,9 @@ papertrail:
     inspectionReport: 5m
     structuralReview: 5m
     remediation: 10m
+    departmentalReview: 5m
+    decision: 5m
+    signOff: 5m
+    caseSla: 15m
+    overdueReview: 5m
+    moratoriumAssessment: 5m

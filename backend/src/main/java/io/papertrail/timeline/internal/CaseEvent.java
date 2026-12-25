@@ -17,14 +17,16 @@ class CaseEvent {
     private String type;
     private String actor;
     private Instant occurredAt;
+    private boolean internal;
 
     protected CaseEvent() {}
 
-    CaseEvent(String caseId, String type, String actor, Instant occurredAt) {
+    CaseEvent(String caseId, String type, String actor, Instant occurredAt, boolean internal) {
         this.caseId = caseId;
         this.type = type;
         this.actor = actor;
         this.occurredAt = occurredAt;
+        this.internal = internal;
     }
 
     String type() {
@@ -37,5 +39,9 @@ class CaseEvent {
 
     Instant occurredAt() {
         return occurredAt;
+    }
+
+    boolean isInternal() {
+        return internal;
     }
 }

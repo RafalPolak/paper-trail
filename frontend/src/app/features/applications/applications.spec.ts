@@ -5,6 +5,7 @@ import {
   ApplicationData,
   ApplicationStatus,
   DocumentSlot,
+  SiteVisit,
   VerificationStatus,
 } from '../../api/models';
 import { render, SERVER_ERROR } from '../../shared/render.testing';
@@ -159,6 +160,7 @@ describe('ApplicationPage', () => {
     status: ApplicationStatus,
     slots: DocumentSlot[],
     profile: VerificationStatus = 'VERIFIED',
+    visits: SiteVisit[] = [],
   ) {
     const page = render(ApplicationPage, { applicationId: 'a1' });
     async function answer(currentStatus = status, note?: string) {
@@ -169,6 +171,7 @@ describe('ApplicationPage', () => {
           currentStatus === 'DRAFT' ? [] : [{ type: currentStatus, occurredAt: '2026-06-01' }],
       });
       page.http.expectOne('/api/applications/a1/documents').flush({ slots, note });
+      page.http.expectOne('/api/applications/a1/visits').flush(visits);
       if (currentStatus === 'DRAFT') {
         // Asked for only after the other two answers have arrived.
         await vi.waitFor(() =>
@@ -239,6 +242,8 @@ describe('ApplicationPage', () => {
 
   it.each([
     ['IN_REVIEW', 'Your documents are complete.'],
+    ['AWAITING_INSPECTION', 'An inspector visits the site.'],
+    ['AWAITING_DECISION', 'We have everything we need.'],
     ['REJECTED_INCOMPLETE', 'We had to reject this application.'],
   ] as const)('explains the status %s', async (status, expected) => {
     const { element } = await open(status, [{ ...PHOTOS, uploadable: false }]);
@@ -247,10 +252,37 @@ describe('ApplicationPage', () => {
     expect(element.querySelector('input[type=file]')).toBeNull();
   });
 
+  it('shows what to repair and lets the applicant report the repairs', async () => {
+    const { answer, button, element, fixture, http } = await open(
+      'AWAITING_REMEDIATION',
+      [{ ...PHOTOS, uploadable: false }],
+      'VERIFIED',
+      [
+        {
+          number: 1,
+          visitAt: '2026-06-01T10:00:00Z',
+          outcome: 'REMEDIABLE',
+          report: 'The railing is loose.',
+        },
+      ],
+    );
+    expect(element.querySelector('pt-visit-list')?.textContent).toContain('The railing is loose.');
+
+    button('The repairs are done')?.click();
+    http.expectOne('/api/applications/a1/remediation-completed').flush(null);
+    await vi.waitFor(async () => {
+      fixture.detectChanges();
+      await answer('AWAITING_INSPECTION');
+    });
+
+    expect(button('The repairs are done')).toBeUndefined();
+  });
+
   it('explains when the application does not exist', async () => {
     const { element, http, settle } = render(ApplicationPage, { applicationId: 'a1' });
     expect(element.querySelector('.skeleton')).not.toBeNull();
     http.expectOne('/api/applications/a1/documents').flush({ slots: [] });
+    http.expectOne('/api/applications/a1/visits').flush([]);
     http
       .expectOne('/api/applications/a1')
       .flush(

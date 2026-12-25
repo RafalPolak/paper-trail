@@ -37,8 +37,9 @@ class TaskController implements TasksApi {
     @Override
     public ResponseEntity<TaskDetails> getTask(String taskId) {
         var user = signedInUser.get();
-        var task = desk.get(taskId, user);
-        return ResponseEntity.ok(new TaskDetails(summary(task, user), desk.context(task.item())));
+        var opened = desk.open(taskId, user);
+        return ResponseEntity.ok(
+                new TaskDetails(summary(opened.task(), user), opened.context(), opened.releasable()));
     }
 
     @Override
@@ -75,7 +76,8 @@ class TaskController implements TasksApi {
                 task.subject().reference(),
                 task.subject().title(),
                 item.createdAt().atOffset(ZoneOffset.UTC),
-                claim(item, user));
+                claim(item, user),
+                item.isUrgent());
         item.dueAt().ifPresent(dueAt -> summary.setDueAt(dueAt.atOffset(ZoneOffset.UTC)));
         return summary;
     }

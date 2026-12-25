@@ -18,6 +18,7 @@ import io.papertrail.workflow.Processes;
 import java.time.Clock;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -70,7 +71,18 @@ public class PermitDesk implements PermitCases {
         }
         application.submit();
         timeline.record(applicationId.toString(), "APPLICATION_SUBMITTED", username);
-        processes.startByMessage(PERMIT_APPLICATION_SUBMITTED, applicationId.toString(), username);
+        processes.startByMessage(
+                PERMIT_APPLICATION_SUBMITTED, applicationId.toString(), username, routingValues(application.project()));
+    }
+
+    /** What the decision tables need. The project can't change any more, so these copies never get old. */
+    private static Map<String, Object> routingValues(ProjectData project) {
+        return Map.of(
+                "permitType", project.permitType().name(),
+                "estimatedCost", project.estimatedCost(),
+                "heritageZone", project.heritageZone(),
+                "floodZone", project.floodZone(),
+                "region", project.region().name());
     }
 
     /** Called by the process when it passes a milestone. */
@@ -96,6 +108,27 @@ public class PermitDesk implements PermitCases {
                 Paper Trail permit office
                 """.formatted(application.applicant().name(), application.project().siteAddress())));
         timeline.record(applicationId.toString(), "REJECTION_SENT", Timeline.SYSTEM);
+    }
+
+    /** Called by the process, in the background. Does nothing if an inspector was faster than this email. */
+    public void sendDelayNotice(UUID applicationId) {
+        var application = applications.findById(applicationId).orElseThrow();
+        if (application.status() != ApplicationStatus.AWAITING_INSPECTION) {
+            return;
+        }
+        notifications.send(new Email(
+                "inspection-delayed:" + applicationId,
+                application.applicant().email(),
+                "The inspection for %s takes longer".formatted(application.reference()),
+                """
+                Hello %s,
+
+                we haven't found a date for the inspection at %s yet. We are sorry about the delay.
+
+                You don't need to do anything. We write to you as soon as there is a date.
+
+                Paper Trail permit office
+                """.formatted(application.applicant().name(), application.project().siteAddress())));
     }
 
     /** Someone else's application looks the same as one that doesn't exist. */

@@ -43,14 +43,23 @@ class ApplicationIT {
             var port = context.getEnvironment().getRequiredProperty("local.server.port");
             assertThat(get(port, "/actuator/health").statusCode()).isEqualTo(200);
             assertThat(get(port, "/api/me").statusCode()).isEqualTo(401);
+            assertThat(post(port, "/e2e/cases/1/timers/2").statusCode()).as("only for tests").isEqualTo(401);
             assertThat(get(port, "/engine-rest/engine").statusCode()).as("engine REST API").isEqualTo(401);
         }
     }
 
     private static HttpResponse<String> get(String port, String path) throws Exception {
+        return send(port, path, HttpRequest.newBuilder().GET());
+    }
+
+    private static HttpResponse<String> post(String port, String path) throws Exception {
+        return send(port, path, HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.noBody()));
+    }
+
+    private static HttpResponse<String> send(String port, String path, HttpRequest.Builder request) throws Exception {
         try (var client = HttpClient.newHttpClient()) {
-            var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build();
-            return client.send(request, HttpResponse.BodyHandlers.ofString());
+            var uri = URI.create("http://localhost:" + port + path);
+            return client.send(request.uri(uri).build(), HttpResponse.BodyHandlers.ofString());
         }
     }
 }

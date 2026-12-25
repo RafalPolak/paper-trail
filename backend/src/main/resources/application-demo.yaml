@@ -5,3 +5,9 @@ papertrail:
     identityCheck: 5m
     documentCheck: 2m
     documentResubmission: 10m
+    scheduleWarning: 2m
+    scheduleDeadline: 4m
+    reassignment: 5m
+    inspectionReport: 5m
+    structuralReview: 5m
+    remediation: 10m

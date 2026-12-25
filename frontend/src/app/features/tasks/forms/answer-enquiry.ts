@@ -1,4 +1,4 @@
-import { Component, effect, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
@@ -26,13 +26,7 @@ export class AnswerEnquiry {
   protected readonly formatDateTime = formatDateTime;
 
   constructor() {
-    effect(() => {
-      if (this.work.mine() && !this.work.busy()) {
-        this.form.enable();
-      } else {
-        this.form.disable();
-      }
-    });
+    this.work.lockUntilClaimed(this.form);
   }
 
   protected send(): void {

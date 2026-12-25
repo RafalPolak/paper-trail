@@ -1,0 +1,41 @@
+@if (inspection(); as inspection) {
+  <section aria-labelledby="report-heading">
+    <h2 id="report-heading">
+      What the inspector found on {{ formatDateTime(inspection.visitAt) }}
+    </h2>
+    <p class="text">{{ inspection.report }}</p>
+    <h2>The project</h2>
+    <pt-project-facts [data]="inspection.data" [applicantName]="inspection.applicantName" />
+  </section>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <h2>Your assessment</h2>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>What is the state of the structure?</mat-label>
+      <textarea
+        matInput
+        formControlName="assessment"
+        rows="6"
+        required
+        [attr.maxlength]="limit"
+      ></textarea>
+      <mat-hint>The applicant reads this text.</mat-hint>
+      <mat-error>Write at least 10 characters.</mat-error>
+    </mat-form-field>
+    <h3 id="verdict-heading">Is the structure safe?</h3>
+    <mat-radio-group formControlName="verdict" aria-labelledby="verdict-heading" required>
+      <mat-radio-button value="safe">Yes, the result of the inspector stands</mat-radio-button>
+      <mat-radio-button value="unsafe">No, the inspection fails</mat-radio-button>
+    </mat-radio-group>
+    @if (!work.mine()) {
+      <p class="hint">Claim the task to write an assessment.</p>
+    }
+    <button
+      matButton="filled"
+      type="submit"
+      [disabled]="!work.mine() || work.busy() || !form.controls.verdict.value"
+    >
+      Save assessment
+    </button>
+  </form>
+}

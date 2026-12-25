@@ -26,6 +26,9 @@ export const STATUS_LABELS: Record<ApplicationStatus, { label: string; tone: Ton
   SUBMITTED: { label: 'Submitted', tone: 'neutral' },
   IN_DOCUMENT_CHECK: { label: 'Checking documents', tone: 'neutral' },
   AWAITING_DOCUMENTS: { label: 'Waiting for you', tone: 'attention' },
-  IN_REVIEW: { label: 'In review', tone: 'good' },
+  IN_REVIEW: { label: 'In review', tone: 'neutral' },
+  AWAITING_INSPECTION: { label: 'Inspection', tone: 'neutral' },
+  AWAITING_REMEDIATION: { label: 'Waiting for you', tone: 'attention' },
+  AWAITING_DECISION: { label: 'Ready to decide', tone: 'good' },
   REJECTED_INCOMPLETE: { label: 'Rejected', tone: 'bad' },
 };

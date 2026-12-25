@@ -1,6 +1,6 @@
 # Paper Trail: Implementation Plan
 
-> **Status:** v2 (2026-12-24). Engine decided: **Operaton**. **Phases 0 to 3 are done.** Next is Phase 4.
+> **Status:** v2 (2026-12-24). Engine decided: **Operaton**. **Phases 0 to 4 are done.** Next is Phase 5.
 > **Scope:** A Java/Spring Boot + Angular application that runs 7 BPMN processes and 3 DMN models on Operaton, the open-source fork of Camunda 7, embedded in our backend. Models are drawn in Camunda Modeler. All human work happens in our own UI.
 > Items marked **[Check]** were proven with a small prototype in Phase 0. [§13](#13-phase-0-checks) has the results.
 
@@ -148,7 +148,7 @@ flowchart LR
 | Async continuation, retries, incidents | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Business rule task (DMN) | | | | ✔ | ✔ | ✔ | |
 | Exclusive gateway (default flow) | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| Parallel gateway | | | ✔ | | ✔ | | |
+| Parallel gateway | | | ✔ | ✔ | ✔ | | |
 | Inclusive gateway (split + join) | | | | ✔ | | | |
 | Event-based gateway | | | ✔ | | ✔ | | |
 | Intermediate message catch | | | ✔ | | ✔ | | |
@@ -170,7 +170,7 @@ flowchart LR
 | Event subprocess, non-interrupting (timer, signal) | | | | | ✔ | | |
 | Signal broadcast | | | | | ✔ | | |
 | Compensation (boundary + throw) | | | | | ✔ | | |
-| Terminate end event | | | ✔ | | ✔ | | |
+| Terminate end event | | | ✔ | ✔ | ✔ | | |
 | Loops | | | ✔ | ✔ | ✔ | | |
 | Execution listeners (milestones) | | | ✔ | ✔ | ✔ | ✔ | |
 
@@ -209,20 +209,19 @@ Each spec gives the trigger, the flow and the **test scenarios needed to cover e
 
 #### P4: Inspector visit (`pt-site-inspection`), level 4, reusable
 
-- **Output:** `inspectionResult` (`PASSED`/`FAILED`). **Raises:** escalation `INSPECTION_OVERDUE`.
+- **Input:** `region`, `riskLevel`. **Raises:** escalation `INSPECTION_OVERDUE`. The result stays with the case, where the case officer reads it.
 - **Flow:**
-  1. Start → milestone `AWAITING_INSPECTION` → **Business rule** *Assign inspection team* (`inspector-assignment`, UNIQUE: region × risk level → `inspectorGroup`, `priority`).
-  2. **User** *Schedule inspection* (candidate group `${inspectorGroup}`, `pt:schedule-inspection`).
+  1. Start → **Business rule** *Assign inspection team* (`inspector-assignment`, UNIQUE: region × risk level → `inspectorGroup`, `priority`) → milestone `AWAITING_INSPECTION`.
+  2. **User** *Schedule visit* (candidate group `${inspectorGroup}`, `pt:schedule-inspection`). Whoever sets the date makes the visit.
      - **Non-interrupting boundary timer** `scheduleWarning` → **Escalation throw** `INSPECTION_OVERDUE` → end. P5 catches it.
-     - **Interrupting boundary timer** `scheduleDeadline` → **User** *Reassign inspection* (`supervisors`, `pt:reassign-inspection`) → back to *Schedule*.
-  3. **Intermediate timer (date)** *Wait for visit date* (`${scheduledAt}`).
-  4. **User** *Record findings* (assignee `${inspectorId}`, `pt:record-inspection`).
-  5. **Inclusive split:** structural concern → **User** *Structural review* (`engineers`, `pt:structural-review`). Safety hazard → **Service** *Notify fire department* (async). Default: no extra work. Then an **inclusive join**.
-  6. **Exclusive** outcome:
-     - Pass → End "Inspection passed".
-     - Fail → End "Inspection failed".
-     - Remediable → **Service** *Request remediation* (async) → **Receive task** `RemediationCompleted` → back to *Schedule*. **Interrupting boundary timer** `remediation` → End "Inspection failed".
-- **Tests:** pass on first visit; deadline → reassign → pass; overdue escalation while the task stays open; inclusive gateway with both branches, each branch alone, and the default; remediation → second visit → pass; remediation deadline passes; outright fail.
+     - **Interrupting boundary timer** `scheduleDeadline` → **User** *Reassign inspection* (`supervisors`, `pt:reassign-inspection`) → back to *Schedule visit*.
+  3. **Parallel split:** **Service** *Announce visit to applicant* (async) → end. **Intermediate timer (date)** `${visitAt}` → **User** *Record findings* (assignee `${inspector}`, `pt:record-inspection`).
+  4. **Inclusive split:** structural concern → **User** *Review structure* (`engineers`, `pt:structural-review`). An engineer who finds it unsafe overrules the inspector. Safety hazard → **Service** *Notify fire department* (async). The case waits for this one on purpose. Default: nobody. Then an **inclusive join**.
+  5. **Exclusive** result:
+     - Pass → **Terminate end** "Inspection passed".
+     - Fail → **Terminate end** "Inspection failed".
+     - Can be repaired → milestone `AWAITING_REMEDIATION` → **Parallel split:** **Service** *Ask applicant for repairs* (async) → end. **Receive task** `RemediationCompleted` → back to the milestone in step 1. **Interrupting boundary timer** `remediation` → **Terminate end** "Not repaired in time".
+- **Tests:** pass on first visit; deadline → reassign → pass; overdue escalation while the task stays open; inclusive gateway with both branches, each branch alone, and the default; remediation → second visit → pass; remediation deadline passes; outright fail; an engineer overrules the inspector; emails are never sent and the case still finishes.
 
 #### P5: Permit application (`pt-permit-application`), level 5, orchestrator
 
@@ -230,7 +229,7 @@ Each spec gives the trigger, the flow and the **test scenarios needed to cover e
 - **Main flow:**
   1. Message start → milestone `SUBMITTED`.
   2. **Business rule** *Classify application* and **Business rule** *Determine required reviews*, both from `application-classification`:
-     - `risk-level` (FIRST): permit type, estimated cost, heritage and flood zone → `LOW`/`MEDIUM`/`HIGH`
+     - `risk-level` (FIRST, already built in Phase 4, because the inspection needs it): permit type, estimated cost, heritage and flood zone → `LOW`/`MEDIUM`/`HIGH`
      - `application-terms` (UNIQUE, uses `risk-level`) → `riskLevel`, `fee`, `requiresInspection`
      - `required-reviews` (COLLECT, uses `risk-level`) → list such as `fire`, `heritage`
   3. **Service** *Request fee* (async) → **Receive task** `FeePaid`.
@@ -408,7 +407,7 @@ sequenceDiagram
 ### 5.6 Case status, milestones and timeline (ADR-008)
 
 - Milestones are **intermediate none events** in the diagram, such as "Document check started". Each has an execution listener `${milestones.reached(execution, 'IN_DOCUMENT_CHECK')}` that updates the status and adds a timeline entry.
-- The domain enforces valid status changes: `DRAFT → SUBMITTED → AWAITING_PAYMENT → IN_DOCUMENT_CHECK ⇄ AWAITING_DOCUMENTS → IN_REVIEW ⇄ AWAITING_INSPECTION → AWAITING_DECISION → APPROVED | REJECTED → IN_APPEAL → APPROVED | AWAITING_DECISION | REJECTED_FINAL`, plus `WITHDRAWN` and `CANCELLED_UNPAID`.
+- The domain enforces valid status changes: `DRAFT → SUBMITTED → AWAITING_PAYMENT → IN_DOCUMENT_CHECK ⇄ AWAITING_DOCUMENTS → IN_REVIEW → AWAITING_INSPECTION ⇄ AWAITING_REMEDIATION → AWAITING_DECISION → APPROVED | REJECTED → IN_APPEAL → APPROVED | AWAITING_DECISION | REJECTED_FINAL`, plus `WITHDRAWN` and `CANCELLED_UNPAID`.
 
 ### 5.7 Deadlines (ADR-009)
 
@@ -422,7 +421,9 @@ Timers and due dates call the `sla` bean, for example `${sla.duration('payment')
 | `documentResubmission` | 14 days | 10 min |
 | `payment` | 7 days | 5 min |
 | `scheduleWarning` / `scheduleDeadline` | 3 / 5 days | 2 / 4 min |
-| `remediation` | 30 days | 5 min |
+| `reassignment` | 1 day | 5 min |
+| `inspectionReport` / `structuralReview` | 2 / 5 days | 5 min |
+| `remediation` | 30 days | 10 min |
 | `appealWindow` | 30 days | 10 min |
 | `voting` | 10 days | 5 min |
 | `caseSla` | 60 days | 15 min |
@@ -501,7 +502,7 @@ One PostgreSQL database. Flyway manages both our tables and the engine's `ACT_*`
 | `document` | id, application_id, type, round, filename, size, storage_key, uploaded_at |
 | `document_check`, `document_check_problem` | application_id, round, note, checked_by, checked_at; one row per document to send again |
 | `departmental_review` | id, application_id, department, recommendation, comments, reviewer |
-| `inspection` | id, application_id, inspector_group, inspector_id, scheduled_at, findings, outcome |
+| `visit` | id, application_id, number, inspector, visit_at, outcome, report, structural_concern, safety_hazard, engineer, assessment |
 | `payment` | id, application_id, amount, status |
 | `appeal`, `appeal_vote` | grounds, admissible, outcome; member, vote (unique per appeal and member) |
 | `permit` | id, application_id, number, issued_at, expires_at |
@@ -567,6 +568,7 @@ Written up in `processes/README.md` and enforced where possible by **bpmnlint** 
 ```
 paper-trail/
 ├─ compose.yaml          whole stack, profiles: infra | demo | e2e
+├─ compose.e2e.yaml      turns it into a test system with a database of its own
 ├─ processes/            BPMN and DMN files, lint rules, modeling conventions
 │  ├─ bpmn/              p1-enquiry.bpmn … p7-permit-renewal-reminders.bpmn
 │  └─ dmn/               application-classification, inspector-assignment, appeal-outcome
@@ -605,12 +607,12 @@ docker compose --profile demo up -d --build
 End-to-end tests:
 
 ```powershell
-docker compose --profile e2e up --build --abort-on-container-exit --exit-code-from e2e
+docker compose -f compose.yaml -f compose.e2e.yaml --profile e2e up --build --abort-on-container-exit --exit-code-from e2e
 ```
 
 - **Images:** multi-stage builds, non-root users, health checks, and services that wait for their dependencies.
 - **Demo data:** applications in different stages, so every persona has work waiting. Seeding goes through the normal use cases, so the data is always valid.
-- **Moving time in end-to-end tests:** a clock endpoint exists only in the `e2e` Spring profile. A test verifies that no other profile exposes it.
+- **Skipping waiting times in end-to-end tests:** `compose.e2e.yaml` switches on the `e2e` Spring profile, which lets a test fire one timer of one case. A test verifies that the endpoint is refused without that profile, and nginx never forwards it.
 
 ### 11.3 This machine
 
@@ -642,7 +644,7 @@ docker compose --profile e2e up --build --abort-on-container-exit --exit-code-fr
 | **1: P1 end to end** (done) | Sign-in, engine integration, inbox, task actions, first form, async email, timeline, error handling. Every later phase reuses this. | L |
 | **2: P2 Applicant verification** (done) | Profile, pre-check, identity form | S |
 | **3: P3 Document check** (done) | Upload and storage, screening, resubmission, reminders. Uses a temporary mini P5 that only calls P3. | M |
-| **4: P4 Inspector visit** | First decision table, scheduling, escalation, remediation loop | M |
+| **4: P4 Inspector visit** (done) | First decision table, scheduling, escalation, remediation loop | M |
 | **5: P5 Permit application** | Full orchestrator, classification, simulated payment and refund, reviews, decision and sign-off, side tasks. Case view with the live diagram. P6 stubbed. | L |
 | **6: P6 Appeal** | Admissibility, panel, voting, chair, appeal withdrawal. Connected to P5. | M |
 | **7: P7 Renewal reminders** | Timer and manual start, reminders, phone fallback | S |

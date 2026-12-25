@@ -16,7 +16,14 @@ public record WorkItem(
         String businessKey,
         Instant createdAt,
         Optional<Instant> dueAt,
-        Optional<String> assignee) {
+        Optional<String> assignee,
+        int priority) {
+
+    private static final int NORMAL_PRIORITY = 50;
+
+    public boolean isUrgent() {
+        return priority > NORMAL_PRIORITY;
+    }
 
     public boolean isAssignedTo(String username) {
         return assignee.filter(username::equals).isPresent();

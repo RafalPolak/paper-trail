@@ -1,0 +1,51 @@
+@if (inspection(); as inspection) {
+  <section aria-labelledby="project-heading">
+    <h2 id="project-heading">The project</h2>
+    <pt-project-facts [data]="inspection.data" [applicantName]="inspection.applicantName" />
+    @if (inspection.visits.length > 0) {
+      <h2>Earlier visits</h2>
+      <pt-visit-list [visits]="inspection.visits" />
+    }
+  </section>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <h2>Your visit on {{ formatDateTime(inspection.visitAt) }}</h2>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>What did you find?</mat-label>
+      <textarea
+        matInput
+        formControlName="report"
+        rows="6"
+        required
+        [attr.maxlength]="limit"
+      ></textarea>
+      <mat-hint
+        >The applicant reads this text. If something needs repair, say exactly what.</mat-hint
+      >
+      <mat-error>Write at least 10 characters.</mat-error>
+    </mat-form-field>
+    <div class="options">
+      <mat-checkbox formControlName="structuralConcern">
+        An engineer should look at the structure
+      </mat-checkbox>
+      <mat-checkbox formControlName="safetyHazard">
+        There is a safety hazard, warn the fire department
+      </mat-checkbox>
+    </div>
+    <h3 id="outcome-heading">Result</h3>
+    <mat-radio-group formControlName="outcome" aria-labelledby="outcome-heading" required>
+      <mat-radio-button value="PASS">Everything is fine</mat-radio-button>
+      <mat-radio-button value="REMEDIABLE">
+        The applicant has to repair something first
+      </mat-radio-button>
+      <mat-radio-button value="FAIL">The site is not acceptable</mat-radio-button>
+    </mat-radio-group>
+    <button
+      matButton="filled"
+      type="submit"
+      [disabled]="!work.mine() || work.busy() || !form.controls.outcome.value"
+    >
+      Save findings
+    </button>
+  </form>
+}

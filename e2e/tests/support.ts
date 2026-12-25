@@ -1,5 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { Browser, expect, Page } from '@playwright/test';
+import { pdf } from './files';
+import { createApplicant } from './test-users';
 
 /** Every demo user has the same password, see infra/keycloak/realm-paper-trail.json. */
 export async function signIn(page: Page, username: string): Promise<void> {
@@ -58,4 +60,58 @@ export async function openTask(clerk: Page, title: string): Promise<void> {
   await clerk.goto('/inbox?tab=group');
   await clerk.getByRole('link', { name: title }).click();
   await clerk.getByRole('button', { name: 'Claim task' }).click();
+}
+
+/** Uploads a small PDF. */
+export async function upload(page: Page, button: string, name: string, text: string): Promise<void> {
+  const choosing = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: button }).click();
+  await (await choosing).setFiles(pdf(name, text));
+}
+
+export interface SubmittedApplication {
+  applicant: Page;
+  email: string;
+  id: string;
+  address: string;
+}
+
+/** A new applicant proves who they are, applies for a renovation with all documents, and submits. */
+export async function submitApplication(
+  browser: Browser,
+  firstName: string,
+): Promise<SubmittedApplication> {
+  const username = await createApplicant(firstName);
+  const address = `${Date.now()} ${firstName} Road, 10115 Riverton`;
+  const applicant = await openAs(browser, username);
+
+  await applicant.getByRole('link', { name: 'My profile' }).click();
+  await fillProfile(applicant, `${firstName} ${username}`);
+  await applicant.getByRole('button', { name: 'Send for verification' }).click();
+  await expect(applicant.getByText('You are all set to apply for permits.')).toBeVisible();
+
+  await applicant.goto('/applications/new');
+  await applicant.getByLabel('Address of the site').fill(address);
+  await applicant.getByLabel('Describe your project').fill('New balcony facing the garden.');
+  await applicant.getByLabel('Estimated cost in euros').fill('30000');
+  await applicant.getByRole('button', { name: 'Save and add documents' }).click();
+  await upload(applicant, 'Upload proof of ownership', 'deed.pdf', 'Deed');
+  await expect(applicant.getByRole('button', { name: 'deed.pdf' })).toBeVisible();
+  await upload(applicant, 'Upload photos of the site', 'photos.pdf', 'Photos');
+  await expect(applicant.getByRole('button', { name: 'photos.pdf' })).toBeVisible();
+  await applicant.getByRole('button', { name: 'Submit application' }).click();
+  await expect(applicant.getByText('A clerk is checking your documents.')).toBeVisible();
+
+  const id = applicant.url().split('/').pop() ?? '';
+  return { applicant, email: `${username}@paper-trail.example`, id, address };
+}
+
+const BACKEND = process.env['BACKEND_URL'] ?? 'http://localhost:8091';
+
+/** Skips a waiting time: fires a timer of this case now. Needs the e2e profile of the backend. */
+export async function fireTimer(applicationId: string, timerEventId: string): Promise<void> {
+  const response = await fetch(`${BACKEND}/e2e/cases/${applicationId}/timers/${timerEventId}`, {
+    method: 'POST',
+  });
+  expect(response.status, `timer ${timerEventId}`).toBe(204);
 }

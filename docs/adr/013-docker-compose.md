@@ -2,7 +2,7 @@
 
 **Status:** accepted, 2026-12-24
 
-**Decision.** `compose.yaml` holds everything. `infra` starts what developers need, `demo` the full system, `e2e` the full system plus Playwright.
+**Decision.** `compose.yaml` holds everything. `infra` starts what developers need, `demo` the full system, `e2e` the full system plus Playwright. `compose.e2e.yaml` adds what only tests may have, and gives them containers and a database of their own.
 
 **Consequences.**
 - All ports are bound to this machine only and can be changed in `.env`. The defaults avoid common ports, such as 5432 and 8080.

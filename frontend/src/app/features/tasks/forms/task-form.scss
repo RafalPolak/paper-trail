@@ -34,3 +34,20 @@ mat-form-field {
   margin: 0;
   color: var(--pt-muted);
 }
+
+h3 {
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+}
+
+.options {
+  display: grid;
+}
+
+.text {
+  margin: 0;
+  max-width: 65ch;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

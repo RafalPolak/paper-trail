@@ -10,7 +10,7 @@ import io.papertrail.documents.domain.DocumentCheck;
 import io.papertrail.documents.domain.DocumentCheck.Outcome;
 import io.papertrail.identity.CurrentUser;
 import io.papertrail.permit.PermitCase;
-import io.papertrail.permit.PermitCases;
+import io.papertrail.permit.PermitTaskSubjects;
 import io.papertrail.permit.ProjectDataMapper;
 import io.papertrail.tasks.TaskActionHandler;
 import io.papertrail.tasks.TaskSubject;
@@ -24,11 +24,11 @@ import org.springframework.stereotype.Component;
 class VerifyDocumentsHandler implements TaskActionHandler<VerifyDocumentsSubmission> {
 
     private final DocumentDesk desk;
-    private final PermitCases permitCases;
+    private final PermitTaskSubjects subjects;
 
-    VerifyDocumentsHandler(DocumentDesk desk, PermitCases permitCases) {
+    VerifyDocumentsHandler(DocumentDesk desk, PermitTaskSubjects subjects) {
         this.desk = desk;
-        this.permitCases = permitCases;
+        this.subjects = subjects;
     }
 
     @Override
@@ -43,10 +43,7 @@ class VerifyDocumentsHandler implements TaskActionHandler<VerifyDocumentsSubmiss
 
     @Override
     public Map<String, TaskSubject> describe(Set<String> businessKeys) {
-        return permitCases.findCases(businessKeys.stream().map(UUID::fromString).toList()).stream()
-                .collect(Collectors.toMap(
-                        found -> found.id().toString(),
-                        found -> new TaskSubject(found.reference(), found.project().siteAddress())));
+        return subjects.of(businessKeys);
     }
 
     @Override

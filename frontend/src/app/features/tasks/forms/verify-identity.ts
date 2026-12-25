@@ -1,4 +1,4 @@
-import { Component, effect, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
@@ -25,7 +25,7 @@ const LIMIT = 1000;
     ReactiveFormsModule,
   ],
   templateUrl: './verify-identity.html',
-  styleUrl: './verify-identity.scss',
+  styleUrl: './task-form.scss',
 })
 export class VerifyIdentity {
   protected readonly work = inject(TaskWork);
@@ -41,13 +41,7 @@ export class VerifyIdentity {
   protected readonly findingLabels = FINDING_LABELS;
 
   constructor() {
-    effect(() => {
-      if (this.work.mine() && !this.work.busy()) {
-        this.form.enable();
-      } else {
-        this.form.disable();
-      }
-    });
+    this.work.lockUntilClaimed(this.form);
   }
 
   protected save(): void {

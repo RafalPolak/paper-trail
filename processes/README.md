@@ -19,6 +19,8 @@ The first group is checked by `npm run lint`. The backend refuses to start if a 
 - IDs: processes `pt-<name>`, then `Task_`, `Gateway_`, `Event_` and `Flow_` plus a name in PascalCase.
 - Labels: tasks are verb + object, gateways are questions, end events are outcomes.
 - A default flow on every exclusive and inclusive split.
+- Inclusive gateways only where any mix of branches can be needed, and always as a pair of split and join. For "one of these", use an exclusive gateway.
+- End events that conclude a case are terminate end events, so that emails and side tasks don't keep it open.
 - Form keys look like `pt:verify-documents`.
 - Expressions only call named beans. No scripts.
 - Steps with an external side effect, such as sending an email, are marked *Asynchronous before*.

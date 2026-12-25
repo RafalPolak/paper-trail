@@ -1,0 +1,435 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_SiteInspection" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.40.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
+  <bpmn:process id="pt-site-inspection" name="Site inspection" isExecutable="true" camunda:historyTimeToLive="P180D">
+    <bpmn:documentation>Reusable. Expects region and riskLevel. Ends when the inspection has a result, which is kept with the case. Raises the escalation INSPECTION_OVERDUE while nobody schedules a visit.</bpmn:documentation>
+    <bpmn:startEvent id="Event_InspectionRequested" name="Inspection requested">
+      <bpmn:outgoing>Flow_Requested_Assign</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:businessRuleTask id="Task_AssignTeam" name="Assign inspection team" camunda:decisionRef="inspector-assignment">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:outputParameter name="inspectorGroup">${decisionResult.getSingleResult().inspectorGroup}</camunda:outputParameter>
+          <camunda:outputParameter name="priority">${decisionResult.getSingleResult().priority}</camunda:outputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Requested_Assign</bpmn:incoming>
+      <bpmn:outgoing>Flow_Assign_NextVisit</bpmn:outgoing>
+    </bpmn:businessRuleTask>
+    <bpmn:exclusiveGateway id="Gateway_NextVisit">
+      <bpmn:incoming>Flow_Assign_NextVisit</bpmn:incoming>
+      <bpmn:incoming>Flow_Repaired_NextVisit</bpmn:incoming>
+      <bpmn:outgoing>Flow_NextVisit_Awaiting</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:intermediateThrowEvent id="Event_AwaitingInspection" name="Visit needed">
+      <bpmn:extensionElements>
+        <camunda:executionListener expression="${milestones.reached(execution, &#39;AWAITING_INSPECTION&#39;)}" event="start" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_NextVisit_Awaiting</bpmn:incoming>
+      <bpmn:outgoing>Flow_Awaiting_ToSchedule</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:exclusiveGateway id="Gateway_ToSchedule">
+      <bpmn:incoming>Flow_Awaiting_ToSchedule</bpmn:incoming>
+      <bpmn:incoming>Flow_Reassign_ToSchedule</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToSchedule_Schedule</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_ScheduleVisit" name="Schedule visit" camunda:formKey="pt:schedule-inspection" camunda:candidateGroups="${inspectorGroup}" camunda:dueDate="${sla.dueDate(&#39;scheduleWarning&#39;)}" camunda:priority="${priority}">
+      <bpmn:incoming>Flow_ToSchedule_Schedule</bpmn:incoming>
+      <bpmn:outgoing>Flow_Schedule_Announce</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="Event_ScheduleLate" name="Scheduling takes long" cancelActivity="false" attachedToRef="Task_ScheduleVisit">
+      <bpmn:outgoing>Flow_Late_Report</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="EventDefinition_ScheduleLate">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${sla.duration('scheduleWarning')}</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:intermediateThrowEvent id="Event_ReportDelay" name="Delay reported">
+      <bpmn:incoming>Flow_Late_Report</bpmn:incoming>
+      <bpmn:outgoing>Flow_Report_Reported</bpmn:outgoing>
+      <bpmn:escalationEventDefinition id="EventDefinition_ReportDelay" escalationRef="Escalation_InspectionOverdue" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:endEvent id="Event_DelayReported" name="Delay handled">
+      <bpmn:incoming>Flow_Report_Reported</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:boundaryEvent id="Event_ScheduleDeadline" name="Nobody scheduled" attachedToRef="Task_ScheduleVisit">
+      <bpmn:outgoing>Flow_Deadline_Reassign</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="EventDefinition_ScheduleDeadline">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${sla.duration('scheduleDeadline')}</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="Task_ReassignInspection" name="Reassign inspection" camunda:formKey="pt:reassign-inspection" camunda:candidateGroups="supervisors" camunda:dueDate="${sla.dueDate(&#39;reassignment&#39;)}">
+      <bpmn:incoming>Flow_Deadline_Reassign</bpmn:incoming>
+      <bpmn:outgoing>Flow_Reassign_ToSchedule</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:parallelGateway id="Gateway_AnnounceAndWait">
+      <bpmn:incoming>Flow_Schedule_Announce</bpmn:incoming>
+      <bpmn:outgoing>Flow_Announce_Wait</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Announce_Email</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:serviceTask id="Task_AnnounceVisit" name="Announce visit to applicant" camunda:asyncBefore="true" camunda:delegateExpression="${announceVisit}">
+      <bpmn:extensionElements>
+        <camunda:failedJobRetryTimeCycle>R3/PT1M</camunda:failedJobRetryTimeCycle>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Announce_Email</bpmn:incoming>
+      <bpmn:outgoing>Flow_Email_Announced</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Event_VisitAnnounced" name="Visit announced">
+      <bpmn:incoming>Flow_Email_Announced</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:intermediateCatchEvent id="Event_VisitTime" name="Time of the visit">
+      <bpmn:incoming>Flow_Announce_Wait</bpmn:incoming>
+      <bpmn:outgoing>Flow_VisitTime_Record</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="EventDefinition_VisitTime">
+        <bpmn:timeDate xsi:type="bpmn:tFormalExpression">${visitAt}</bpmn:timeDate>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:userTask id="Task_RecordFindings" name="Record findings" camunda:formKey="pt:record-inspection" camunda:assignee="${inspector}" camunda:dueDate="${sla.dueDate(&#39;inspectionReport&#39;)}" camunda:priority="${priority}">
+      <bpmn:incoming>Flow_VisitTime_Record</bpmn:incoming>
+      <bpmn:outgoing>Flow_Record_FollowUp</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:inclusiveGateway id="Gateway_FollowUp" name="Who else has to know?" default="Flow_FollowUp_None">
+      <bpmn:incoming>Flow_Record_FollowUp</bpmn:incoming>
+      <bpmn:outgoing>Flow_FollowUp_None</bpmn:outgoing>
+      <bpmn:outgoing>Flow_FollowUp_Engineer</bpmn:outgoing>
+      <bpmn:outgoing>Flow_FollowUp_Fire</bpmn:outgoing>
+    </bpmn:inclusiveGateway>
+    <bpmn:userTask id="Task_StructuralReview" name="Review structure" camunda:formKey="pt:structural-review" camunda:candidateGroups="engineers" camunda:dueDate="${sla.dueDate(&#39;structuralReview&#39;)}">
+      <bpmn:incoming>Flow_FollowUp_Engineer</bpmn:incoming>
+      <bpmn:outgoing>Flow_Engineer_Done</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_NotifyFireDepartment" name="Notify fire department" camunda:asyncBefore="true" camunda:delegateExpression="${notifyFireDepartment}">
+      <bpmn:extensionElements>
+        <camunda:failedJobRetryTimeCycle>R3/PT1M</camunda:failedJobRetryTimeCycle>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_FollowUp_Fire</bpmn:incoming>
+      <bpmn:outgoing>Flow_Fire_Done</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:inclusiveGateway id="Gateway_FollowUpDone">
+      <bpmn:incoming>Flow_FollowUp_None</bpmn:incoming>
+      <bpmn:incoming>Flow_Engineer_Done</bpmn:incoming>
+      <bpmn:incoming>Flow_Fire_Done</bpmn:incoming>
+      <bpmn:outgoing>Flow_Done_Outcome</bpmn:outgoing>
+    </bpmn:inclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_Outcome" name="What did the visit show?" default="Flow_Outcome_Fail">
+      <bpmn:incoming>Flow_Done_Outcome</bpmn:incoming>
+      <bpmn:outgoing>Flow_Outcome_Pass</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Outcome_Repair</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Outcome_Fail</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Event_InspectionPassed" name="Inspection passed">
+      <bpmn:incoming>Flow_Outcome_Pass</bpmn:incoming>
+      <bpmn:terminateEventDefinition id="EventDefinition_InspectionPassed" />
+    </bpmn:endEvent>
+    <bpmn:endEvent id="Event_InspectionFailed" name="Inspection failed">
+      <bpmn:incoming>Flow_Outcome_Fail</bpmn:incoming>
+      <bpmn:terminateEventDefinition id="EventDefinition_InspectionFailed" />
+    </bpmn:endEvent>
+    <bpmn:intermediateThrowEvent id="Event_AwaitingRemediation" name="Repairs needed">
+      <bpmn:extensionElements>
+        <camunda:executionListener expression="${milestones.reached(execution, &#39;AWAITING_REMEDIATION&#39;)}" event="start" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Outcome_Repair</bpmn:incoming>
+      <bpmn:outgoing>Flow_Repair_Request</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:parallelGateway id="Gateway_RequestAndWait">
+      <bpmn:incoming>Flow_Repair_Request</bpmn:incoming>
+      <bpmn:outgoing>Flow_Request_Wait</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Request_Email</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:serviceTask id="Task_RequestRepairs" name="Ask applicant for repairs" camunda:asyncBefore="true" camunda:delegateExpression="${requestRepairs}">
+      <bpmn:extensionElements>
+        <camunda:failedJobRetryTimeCycle>R3/PT1M</camunda:failedJobRetryTimeCycle>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Request_Email</bpmn:incoming>
+      <bpmn:outgoing>Flow_Email_Requested</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Event_RepairsRequested" name="Repairs requested">
+      <bpmn:incoming>Flow_Email_Requested</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:receiveTask id="Task_WaitForRepairs" name="Wait for repairs" messageRef="Message_RemediationCompleted">
+      <bpmn:incoming>Flow_Request_Wait</bpmn:incoming>
+      <bpmn:outgoing>Flow_Repaired_NextVisit</bpmn:outgoing>
+    </bpmn:receiveTask>
+    <bpmn:boundaryEvent id="Event_RepairsOverdue" name="Repairs overdue" attachedToRef="Task_WaitForRepairs">
+      <bpmn:outgoing>Flow_Overdue_NotRepaired</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="EventDefinition_RepairsOverdue">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${sla.duration('remediation')}</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="Event_NotRepaired" name="Not repaired in time">
+      <bpmn:incoming>Flow_Overdue_NotRepaired</bpmn:incoming>
+      <bpmn:terminateEventDefinition id="EventDefinition_NotRepaired" />
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_Requested_Assign" sourceRef="Event_InspectionRequested" targetRef="Task_AssignTeam" />
+    <bpmn:sequenceFlow id="Flow_Assign_NextVisit" sourceRef="Task_AssignTeam" targetRef="Gateway_NextVisit" />
+    <bpmn:sequenceFlow id="Flow_NextVisit_Awaiting" sourceRef="Gateway_NextVisit" targetRef="Event_AwaitingInspection" />
+    <bpmn:sequenceFlow id="Flow_Awaiting_ToSchedule" sourceRef="Event_AwaitingInspection" targetRef="Gateway_ToSchedule" />
+    <bpmn:sequenceFlow id="Flow_ToSchedule_Schedule" sourceRef="Gateway_ToSchedule" targetRef="Task_ScheduleVisit" />
+    <bpmn:sequenceFlow id="Flow_Late_Report" sourceRef="Event_ScheduleLate" targetRef="Event_ReportDelay" />
+    <bpmn:sequenceFlow id="Flow_Report_Reported" sourceRef="Event_ReportDelay" targetRef="Event_DelayReported" />
+    <bpmn:sequenceFlow id="Flow_Deadline_Reassign" sourceRef="Event_ScheduleDeadline" targetRef="Task_ReassignInspection" />
+    <bpmn:sequenceFlow id="Flow_Reassign_ToSchedule" sourceRef="Task_ReassignInspection" targetRef="Gateway_ToSchedule" />
+    <bpmn:sequenceFlow id="Flow_Schedule_Announce" sourceRef="Task_ScheduleVisit" targetRef="Gateway_AnnounceAndWait" />
+    <bpmn:sequenceFlow id="Flow_Announce_Wait" sourceRef="Gateway_AnnounceAndWait" targetRef="Event_VisitTime" />
+    <bpmn:sequenceFlow id="Flow_Announce_Email" sourceRef="Gateway_AnnounceAndWait" targetRef="Task_AnnounceVisit" />
+    <bpmn:sequenceFlow id="Flow_Email_Announced" sourceRef="Task_AnnounceVisit" targetRef="Event_VisitAnnounced" />
+    <bpmn:sequenceFlow id="Flow_VisitTime_Record" sourceRef="Event_VisitTime" targetRef="Task_RecordFindings" />
+    <bpmn:sequenceFlow id="Flow_Record_FollowUp" sourceRef="Task_RecordFindings" targetRef="Gateway_FollowUp" />
+    <bpmn:sequenceFlow id="Flow_FollowUp_None" name="nobody" sourceRef="Gateway_FollowUp" targetRef="Gateway_FollowUpDone" />
+    <bpmn:sequenceFlow id="Flow_FollowUp_Engineer" name="an engineer" sourceRef="Gateway_FollowUp" targetRef="Task_StructuralReview">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${structuralConcern}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_FollowUp_Fire" name="the fire department" sourceRef="Gateway_FollowUp" targetRef="Task_NotifyFireDepartment">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${safetyHazard}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Engineer_Done" sourceRef="Task_StructuralReview" targetRef="Gateway_FollowUpDone" />
+    <bpmn:sequenceFlow id="Flow_Fire_Done" sourceRef="Task_NotifyFireDepartment" targetRef="Gateway_FollowUpDone" />
+    <bpmn:sequenceFlow id="Flow_Done_Outcome" sourceRef="Gateway_FollowUpDone" targetRef="Gateway_Outcome" />
+    <bpmn:sequenceFlow id="Flow_Outcome_Pass" name="all fine" sourceRef="Gateway_Outcome" targetRef="Event_InspectionPassed">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'PASS'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Outcome_Repair" name="can be repaired" sourceRef="Gateway_Outcome" targetRef="Event_AwaitingRemediation">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'REMEDIABLE'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Outcome_Fail" name="not acceptable" sourceRef="Gateway_Outcome" targetRef="Event_InspectionFailed" />
+    <bpmn:sequenceFlow id="Flow_Repair_Request" sourceRef="Event_AwaitingRemediation" targetRef="Gateway_RequestAndWait" />
+    <bpmn:sequenceFlow id="Flow_Request_Wait" sourceRef="Gateway_RequestAndWait" targetRef="Task_WaitForRepairs" />
+    <bpmn:sequenceFlow id="Flow_Request_Email" sourceRef="Gateway_RequestAndWait" targetRef="Task_RequestRepairs" />
+    <bpmn:sequenceFlow id="Flow_Email_Requested" sourceRef="Task_RequestRepairs" targetRef="Event_RepairsRequested" />
+    <bpmn:sequenceFlow id="Flow_Repaired_NextVisit" sourceRef="Task_WaitForRepairs" targetRef="Gateway_NextVisit" />
+    <bpmn:sequenceFlow id="Flow_Overdue_NotRepaired" sourceRef="Event_RepairsOverdue" targetRef="Event_NotRepaired" />
+  </bpmn:process>
+  <bpmn:message id="Message_RemediationCompleted" name="RemediationCompleted" />
+  <bpmn:escalation id="Escalation_InspectionOverdue" name="Inspection overdue" escalationCode="INSPECTION_OVERDUE" />
+  <bpmndi:BPMNDiagram id="BPMNDiagram_pt-site-inspection">
+    <bpmndi:BPMNPlane id="BPMNPlane_pt-site-inspection" bpmnElement="pt-site-inspection">
+      <bpmndi:BPMNShape id="Event_InspectionRequested_di" bpmnElement="Event_InspectionRequested">
+        <dc:Bounds x="57" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_AssignTeam_di" bpmnElement="Task_AssignTeam">
+        <dc:Bounds x="175" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_NextVisit_di" bpmnElement="Gateway_NextVisit" isMarkerVisible="true">
+        <dc:Bounds x="350" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_AwaitingInspection_di" bpmnElement="Event_AwaitingInspection">
+        <dc:Bounds x="507" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_ToSchedule_di" bpmnElement="Gateway_ToSchedule" isMarkerVisible="true">
+        <dc:Bounds x="650" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ScheduleVisit_di" bpmnElement="Task_ScheduleVisit">
+        <dc:Bounds x="775" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_ScheduleLate_di" bpmnElement="Event_ScheduleLate">
+        <dc:Bounds x="757" y="92" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_ScheduleDeadline_di" bpmnElement="Event_ScheduleDeadline">
+        <dc:Bounds x="857" y="92" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_AnnounceAndWait_di" bpmnElement="Gateway_AnnounceAndWait">
+        <dc:Bounds x="950" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_VisitTime_di" bpmnElement="Event_VisitTime">
+        <dc:Bounds x="1107" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RecordFindings_di" bpmnElement="Task_RecordFindings">
+        <dc:Bounds x="1225" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_FollowUp_di" bpmnElement="Gateway_FollowUp">
+        <dc:Bounds x="1400" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_FollowUpDone_di" bpmnElement="Gateway_FollowUpDone">
+        <dc:Bounds x="1700" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Outcome_di" bpmnElement="Gateway_Outcome" isMarkerVisible="true">
+        <dc:Bounds x="1850" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_InspectionPassed_di" bpmnElement="Event_InspectionPassed">
+        <dc:Bounds x="2007" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ReassignInspection_di" bpmnElement="Task_ReassignInspection">
+        <dc:Bounds x="925" y="170" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_AnnounceVisit_di" bpmnElement="Task_AnnounceVisit">
+        <dc:Bounds x="1075" y="170" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_VisitAnnounced_di" bpmnElement="Event_VisitAnnounced">
+        <dc:Bounds x="1257" y="192" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_StructuralReview_di" bpmnElement="Task_StructuralReview">
+        <dc:Bounds x="1675" y="170" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_AwaitingRemediation_di" bpmnElement="Event_AwaitingRemediation">
+        <dc:Bounds x="2157" y="192" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_RequestAndWait_di" bpmnElement="Gateway_RequestAndWait">
+        <dc:Bounds x="2300" y="185" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_WaitForRepairs_di" bpmnElement="Task_WaitForRepairs">
+        <dc:Bounds x="2425" y="170" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_RepairsOverdue_di" bpmnElement="Event_RepairsOverdue">
+        <dc:Bounds x="2457" y="232" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_NotRepaired_di" bpmnElement="Event_NotRepaired">
+        <dc:Bounds x="2457" y="332" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_ReportDelay_di" bpmnElement="Event_ReportDelay">
+        <dc:Bounds x="957" y="472" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_DelayReported_di" bpmnElement="Event_DelayReported">
+        <dc:Bounds x="1107" y="472" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_NotifyFireDepartment_di" bpmnElement="Task_NotifyFireDepartment">
+        <dc:Bounds x="1525" y="450" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_InspectionFailed_di" bpmnElement="Event_InspectionFailed">
+        <dc:Bounds x="2007" y="472" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RequestRepairs_di" bpmnElement="Task_RequestRepairs">
+        <dc:Bounds x="2275" y="450" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_RepairsRequested_di" bpmnElement="Event_RepairsRequested">
+        <dc:Bounds x="2457" y="472" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Requested_Assign_di" bpmnElement="Flow_Requested_Assign">
+        <di:waypoint x="93" y="70" />
+        <di:waypoint x="175" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Assign_NextVisit_di" bpmnElement="Flow_Assign_NextVisit">
+        <di:waypoint x="275" y="70" />
+        <di:waypoint x="350" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NextVisit_Awaiting_di" bpmnElement="Flow_NextVisit_Awaiting">
+        <di:waypoint x="400" y="70" />
+        <di:waypoint x="507" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Awaiting_ToSchedule_di" bpmnElement="Flow_Awaiting_ToSchedule">
+        <di:waypoint x="543" y="70" />
+        <di:waypoint x="650" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToSchedule_Schedule_di" bpmnElement="Flow_ToSchedule_Schedule">
+        <di:waypoint x="700" y="70" />
+        <di:waypoint x="775" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Schedule_Announce_di" bpmnElement="Flow_Schedule_Announce">
+        <di:waypoint x="875" y="70" />
+        <di:waypoint x="950" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Late_Report_di" bpmnElement="Flow_Late_Report">
+        <di:waypoint x="775" y="128" />
+        <di:waypoint x="775" y="490" />
+        <di:waypoint x="957" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Deadline_Reassign_di" bpmnElement="Flow_Deadline_Reassign">
+        <di:waypoint x="875" y="128" />
+        <di:waypoint x="875" y="210" />
+        <di:waypoint x="925" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Announce_Wait_di" bpmnElement="Flow_Announce_Wait">
+        <di:waypoint x="1000" y="70" />
+        <di:waypoint x="1107" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Announce_Email_di" bpmnElement="Flow_Announce_Email">
+        <di:waypoint x="1000" y="70" />
+        <di:waypoint x="1050" y="70" />
+        <di:waypoint x="1050" y="140" />
+        <di:waypoint x="1050" y="140" />
+        <di:waypoint x="1050" y="210" />
+        <di:waypoint x="1075" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_VisitTime_Record_di" bpmnElement="Flow_VisitTime_Record">
+        <di:waypoint x="1143" y="70" />
+        <di:waypoint x="1225" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Record_FollowUp_di" bpmnElement="Flow_Record_FollowUp">
+        <di:waypoint x="1325" y="70" />
+        <di:waypoint x="1400" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FollowUp_None_di" bpmnElement="Flow_FollowUp_None">
+        <di:waypoint x="1450" y="70" />
+        <di:waypoint x="1700" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FollowUp_Engineer_di" bpmnElement="Flow_FollowUp_Engineer">
+        <di:waypoint x="1425" y="95" />
+        <di:waypoint x="1425" y="210" />
+        <di:waypoint x="1675" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FollowUp_Fire_di" bpmnElement="Flow_FollowUp_Fire">
+        <di:waypoint x="1425" y="95" />
+        <di:waypoint x="1425" y="490" />
+        <di:waypoint x="1525" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Done_Outcome_di" bpmnElement="Flow_Done_Outcome">
+        <di:waypoint x="1750" y="70" />
+        <di:waypoint x="1850" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Outcome_Pass_di" bpmnElement="Flow_Outcome_Pass">
+        <di:waypoint x="1900" y="70" />
+        <di:waypoint x="2007" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Outcome_Repair_di" bpmnElement="Flow_Outcome_Repair">
+        <di:waypoint x="1875" y="95" />
+        <di:waypoint x="1875" y="210" />
+        <di:waypoint x="2157" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Outcome_Fail_di" bpmnElement="Flow_Outcome_Fail">
+        <di:waypoint x="1875" y="95" />
+        <di:waypoint x="1875" y="490" />
+        <di:waypoint x="2007" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Reassign_ToSchedule_di" bpmnElement="Flow_Reassign_ToSchedule">
+        <di:waypoint x="975" y="250" />
+        <di:waypoint x="975" y="280" />
+        <di:waypoint x="675" y="280" />
+        <di:waypoint x="675" y="95" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Email_Announced_di" bpmnElement="Flow_Email_Announced">
+        <di:waypoint x="1175" y="210" />
+        <di:waypoint x="1257" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Engineer_Done_di" bpmnElement="Flow_Engineer_Done">
+        <di:waypoint x="1725" y="170" />
+        <di:waypoint x="1725" y="95" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Repair_Request_di" bpmnElement="Flow_Repair_Request">
+        <di:waypoint x="2193" y="210" />
+        <di:waypoint x="2300" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Request_Wait_di" bpmnElement="Flow_Request_Wait">
+        <di:waypoint x="2350" y="210" />
+        <di:waypoint x="2425" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Request_Email_di" bpmnElement="Flow_Request_Email">
+        <di:waypoint x="2325" y="235" />
+        <di:waypoint x="2325" y="450" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Repaired_NextVisit_di" bpmnElement="Flow_Repaired_NextVisit">
+        <di:waypoint x="2475" y="250" />
+        <di:waypoint x="2475" y="280" />
+        <di:waypoint x="375" y="280" />
+        <di:waypoint x="375" y="95" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Overdue_NotRepaired_di" bpmnElement="Flow_Overdue_NotRepaired">
+        <di:waypoint x="2475" y="268" />
+        <di:waypoint x="2475" y="332" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Report_Reported_di" bpmnElement="Flow_Report_Reported">
+        <di:waypoint x="993" y="490" />
+        <di:waypoint x="1107" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Fire_Done_di" bpmnElement="Flow_Fire_Done">
+        <di:waypoint x="1625" y="490" />
+        <di:waypoint x="1650" y="490" />
+        <di:waypoint x="1650" y="140" />
+        <di:waypoint x="1650" y="140" />
+        <di:waypoint x="1650" y="70" />
+        <di:waypoint x="1700" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Email_Requested_di" bpmnElement="Flow_Email_Requested">
+        <di:waypoint x="2375" y="490" />
+        <di:waypoint x="2457" y="490" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

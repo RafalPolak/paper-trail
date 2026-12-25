@@ -45,7 +45,7 @@ class EngineTaskInbox implements TaskInbox {
     }
 
     private Page find(TaskQuery query, int page, int size) {
-        var sorted = query.initializeFormKeys().orderByDueDate().asc().orderByTaskCreateTime().asc();
+        var sorted = query.initializeFormKeys().orderByDueDate().asc().orderByTaskPriority().desc();
         return new Page(toWorkItems(sorted.listPage(page * size, size)), query.count());
     }
 
@@ -64,7 +64,8 @@ class EngineTaskInbox implements TaskInbox {
                         keys.get(task.getProcessInstanceId()),
                         task.getCreateTime().toInstant(),
                         Optional.ofNullable(task.getDueDate()).map(Date::toInstant),
-                        Optional.ofNullable(task.getAssignee())))
+                        Optional.ofNullable(task.getAssignee()),
+                        task.getPriority()))
                 .toList();
     }
 

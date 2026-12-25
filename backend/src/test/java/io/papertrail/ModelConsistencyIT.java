@@ -27,15 +27,20 @@ import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.operaton.bpm.model.bpmn.Bpmn;
 import org.operaton.bpm.model.bpmn.BpmnModelInstance;
 import org.operaton.bpm.model.bpmn.instance.BoundaryEvent;
+import org.operaton.bpm.model.bpmn.instance.BusinessRuleTask;
 import org.operaton.bpm.model.bpmn.instance.CallActivity;
 import org.operaton.bpm.model.bpmn.instance.EndEvent;
 import org.operaton.bpm.model.bpmn.instance.ErrorEventDefinition;
+import org.operaton.bpm.model.bpmn.instance.EscalationEventDefinition;
 import org.operaton.bpm.model.bpmn.instance.Event;
 import org.operaton.bpm.model.bpmn.instance.Message;
 import org.operaton.bpm.model.bpmn.instance.Process;
 import org.operaton.bpm.model.bpmn.instance.ServiceTask;
+import org.operaton.bpm.model.bpmn.instance.ThrowEvent;
 import org.operaton.bpm.model.bpmn.instance.UserTask;
 import org.operaton.bpm.model.bpmn.instance.operaton.OperatonIn;
+import org.operaton.bpm.model.dmn.Dmn;
+import org.operaton.bpm.model.dmn.instance.Decision;
 import org.operaton.bpm.model.xml.instance.ModelElementInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
@@ -102,7 +107,7 @@ class ModelConsistencyIT {
     void expressionsOnlyCallExistingBeans() {
         var names = find(BEAN_IN_EXPRESSION);
 
-        names.remove("execution"); // Provided by the engine itself
+        names.removeAll(Set.of("execution", "decisionResult")); // Provided by the engine itself
         assertThat(names).isNotEmpty().allSatisfy(name -> assertThat(context.containsBean(name)).as(name).isTrue());
     }
 
@@ -144,6 +149,31 @@ class ModelConsistencyIT {
     @Test
     void everyErrorIsCaughtSomewhere() {
         assertThat(errorCodes(EndEvent.class)).isNotEmpty().isSubsetOf(errorCodes(BoundaryEvent.class));
+    }
+
+    @Test
+    void everyEscalationIsCaughtSomewhere() {
+        assertThat(escalationCodes(ThrowEvent.class)).isNotEmpty().isSubsetOf(escalationCodes(BoundaryEvent.class));
+    }
+
+    @Test
+    void everyDecisionExistsAndIsUsed() throws IOException {
+        var decisions = new TreeSet<String>();
+        for (var file : resources.getResources("classpath:dmn/*.dmn")) {
+            Dmn.readModelFromStream(file.getInputStream())
+                    .getModelElementsByType(Decision.class)
+                    .forEach(decision -> decisions.add(decision.getId()));
+        }
+
+        assertThat(all(BusinessRuleTask.class).stream().map(BusinessRuleTask::getOperatonDecisionRef))
+                .containsExactlyInAnyOrderElementsOf(decisions);
+    }
+
+    private Set<String> escalationCodes(Class<? extends Event> type) {
+        return all(type).stream()
+                .flatMap(event -> event.getChildElementsByType(EscalationEventDefinition.class).stream())
+                .map(definition -> definition.getEscalation().getEscalationCode())
+                .collect(Collectors.toSet());
     }
 
     private Set<String> errorCodes(Class<? extends Event> type) {

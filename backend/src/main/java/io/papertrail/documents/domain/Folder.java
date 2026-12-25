@@ -48,7 +48,7 @@ public record Folder(PermitCase permitCase, List<Document> documents, Optional<D
         return switch (permitCase.status()) {
             case DRAFT -> true;
             case AWAITING_DOCUMENTS -> isRequested(type);
-            case SUBMITTED, IN_DOCUMENT_CHECK, IN_REVIEW, REJECTED_INCOMPLETE -> false;
+            default -> false;
         };
     }
 

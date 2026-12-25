@@ -12,3 +12,4 @@
 **Consequences.** We carry two workarounds, both in `ProcessTestEngine`:
 - Version 1.0.0 of the library crashes on any compensation event, because it rejects null arguments the engine passes.
 - Operaton's assertions keep using the first engine they see on a thread. The wrapper points them at the right one before each test.
+- End-to-end tests don't wait for deadlines. The `e2e` profile of the backend lets them fire one timer of one case, so tests can still run side by side. `ApplicationIT` checks that this is refused in every other setup.

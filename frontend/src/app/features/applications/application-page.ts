@@ -3,9 +3,11 @@ import { MatButton } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { Api } from '../../api/api';
 import {
+  completeRemediation,
   getApplication,
   getDocuments,
   getMyProfile,
+  listVisits,
   resubmitDocuments,
   submitApplication,
 } from '../../api/functions';
@@ -15,6 +17,7 @@ import { ProjectFacts } from '../../shared/project-facts';
 import { StateNotice } from '../../shared/state-notice';
 import { StatusChip } from '../../shared/status-chip';
 import { Trail } from '../../shared/trail';
+import { VisitList } from '../../shared/visit-list';
 import { DocumentUpload } from './document-upload';
 
 @Component({
@@ -28,6 +31,7 @@ import { DocumentUpload } from './document-upload';
     StateNotice,
     StatusChip,
     Trail,
+    VisitList,
   ],
   templateUrl: './application-page.html',
   styleUrl: './application-page.scss',
@@ -41,15 +45,16 @@ export class ApplicationPage {
   protected readonly page = resource({
     params: () => this.applicationId(),
     loader: async ({ params: applicationId }) => {
-      const [details, folder] = await Promise.all([
+      const [details, folder, visits] = await Promise.all([
         this.api.invoke(getApplication, { applicationId }),
         this.api.invoke(getDocuments, { applicationId }),
+        this.api.invoke(listVisits, { applicationId }),
       ]);
       // Only drafts need to know whether the applicant may submit them.
       const verified =
         details.application.status !== 'DRAFT' ||
         (await this.api.invoke(getMyProfile)).status === 'VERIFIED';
-      return { ...details, folder, verified };
+      return { ...details, folder, visits, verified };
     },
   });
 
@@ -70,6 +75,12 @@ export class ApplicationPage {
   protected resubmit(): Promise<void> {
     return this.run(() =>
       this.api.invoke(resubmitDocuments, { applicationId: this.applicationId() }),
+    );
+  }
+
+  protected reportRepairs(): Promise<void> {
+    return this.run(() =>
+      this.api.invoke(completeRemediation, { applicationId: this.applicationId() }),
     );
   }
 

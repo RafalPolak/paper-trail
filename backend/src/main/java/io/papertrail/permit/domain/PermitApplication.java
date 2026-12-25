@@ -1,6 +1,9 @@
 package io.papertrail.permit.domain;
 
+import static io.papertrail.permit.ApplicationStatus.AWAITING_DECISION;
 import static io.papertrail.permit.ApplicationStatus.AWAITING_DOCUMENTS;
+import static io.papertrail.permit.ApplicationStatus.AWAITING_INSPECTION;
+import static io.papertrail.permit.ApplicationStatus.AWAITING_REMEDIATION;
 import static io.papertrail.permit.ApplicationStatus.DRAFT;
 import static io.papertrail.permit.ApplicationStatus.IN_DOCUMENT_CHECK;
 import static io.papertrail.permit.ApplicationStatus.IN_REVIEW;
@@ -31,7 +34,10 @@ public class PermitApplication {
             SUBMITTED, Set.of(IN_DOCUMENT_CHECK),
             IN_DOCUMENT_CHECK, Set.of(AWAITING_DOCUMENTS, IN_REVIEW, REJECTED_INCOMPLETE),
             AWAITING_DOCUMENTS, Set.of(IN_DOCUMENT_CHECK, REJECTED_INCOMPLETE),
-            IN_REVIEW, Set.of(),
+            IN_REVIEW, Set.of(AWAITING_INSPECTION),
+            AWAITING_INSPECTION, Set.of(AWAITING_REMEDIATION, AWAITING_DECISION),
+            AWAITING_REMEDIATION, Set.of(AWAITING_INSPECTION, AWAITING_DECISION),
+            AWAITING_DECISION, Set.of(),
             REJECTED_INCOMPLETE, Set.of());
 
     @Id

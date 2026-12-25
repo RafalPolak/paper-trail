@@ -67,6 +67,8 @@ operaton:
       enabled: false
 
 papertrail:
+  # For dates in emails. Everything else is in UTC.
+  time-zone: Europe/Berlin
   email:
     sender: Paper Trail <permits@paper-trail.example>
     group-mailbox: '%s@paper-trail.example'
@@ -80,3 +82,9 @@ papertrail:
     identityCheck: 2d
     documentCheck: 2d
     documentResubmission: 14d
+    scheduleWarning: 3d
+    scheduleDeadline: 5d
+    reassignment: 1d
+    inspectionReport: 2d
+    structuralReview: 5d
+    remediation: 30d

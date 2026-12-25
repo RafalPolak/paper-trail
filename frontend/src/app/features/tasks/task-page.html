@@ -25,14 +25,16 @@
         </button>
       }
       @case ('MINE') {
-        <button
-          matButton="outlined"
-          type="button"
-          [disabled]="work.busy()"
-          (click)="work.release(task.id)"
-        >
-          Give back to group
-        </button>
+        @if (work.details.value().releasable) {
+          <button
+            matButton="outlined"
+            type="button"
+            [disabled]="work.busy()"
+            (click)="work.release(task.id)"
+          >
+            Give back to group
+          </button>
+        }
       }
       @default {
         <p class="colleague" role="status">A colleague is working on this.</p>

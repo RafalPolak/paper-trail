@@ -7,13 +7,14 @@ import { TaskScope } from '../../api/models';
 import { formatDateTime } from '../../shared/dates';
 import { Deadline } from '../../shared/deadline';
 import { ErrorNotice } from '../../shared/error-notice';
+import { StatusChip } from '../../shared/status-chip';
 
 const REFRESH = 15_000;
 const PAGE_SIZE = 100;
 
 @Component({
   selector: 'pt-inbox',
-  imports: [Deadline, ErrorNotice, MatTabLink, MatTabNav, MatTabNavPanel, RouterLink],
+  imports: [Deadline, ErrorNotice, MatTabLink, MatTabNav, MatTabNavPanel, RouterLink, StatusChip],
   templateUrl: './inbox.html',
   styleUrl: './inbox.scss',
 })

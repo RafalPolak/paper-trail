@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, linkedSignal } from '@angular/core';
+import { Component, computed, inject, linkedSignal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
@@ -52,13 +52,7 @@ export class VerifyDocuments {
   protected readonly labels = PERMIT_DOCUMENT_LABELS;
 
   constructor() {
-    effect(() => {
-      if (this.locked()) {
-        this.form.disable();
-      } else {
-        this.form.enable();
-      }
-    });
+    this.work.lockUntilClaimed(this.form);
   }
 
   protected mark(type: PermitDocumentType, isProblem: boolean): void {

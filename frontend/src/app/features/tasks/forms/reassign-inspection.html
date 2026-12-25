@@ -1,0 +1,25 @@
+@if (inspection(); as inspection) {
+  <section aria-labelledby="project-heading">
+    <h2 id="project-heading">The project</h2>
+    <pt-project-facts [data]="inspection.data" [applicantName]="inspection.applicantName" />
+  </section>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <h2 id="team-heading">Who should inspect the site?</h2>
+    <p class="hint">Nobody has scheduled a visit in time. The applicant knows about the delay.</p>
+    <mat-radio-group formControlName="team" aria-labelledby="team-heading" required>
+      <mat-radio-button value="NORTH">Team North</mat-radio-button>
+      <mat-radio-button value="SOUTH">Team South</mat-radio-button>
+    </mat-radio-group>
+    @if (!work.mine()) {
+      <p class="hint">Claim the task to decide.</p>
+    }
+    <button
+      matButton="filled"
+      type="submit"
+      [disabled]="!work.mine() || work.busy() || !form.controls.team.value"
+    >
+      Reassign inspection
+    </button>
+  </form>
+}

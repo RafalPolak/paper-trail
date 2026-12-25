@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { expect, Page, test } from '@playwright/test';
-import { pdf } from './files';
-import { expectAccessible, expectEmail, fillProfile, openAs, openTask } from './support';
+import { expect, test } from '@playwright/test';
+import { expectAccessible, expectEmail, fillProfile, openAs, openTask, upload } from './support';
 import { createApplicant } from './test-users';
 
 // P5 calls P3: apply, forget a document, send it later, get into review.
@@ -77,13 +76,7 @@ test('an application gets into review after a missing document was sent', async 
     await expect(carol.getByText('Documents accepted.')).toBeVisible();
 
     await dora.reload();
-    await expect(dora.getByText('Our departments review your project next.')).toBeVisible();
+    await expect(dora.getByText('An inspector visits the site.')).toBeVisible();
     await expectAccessible(dora);
   });
 });
-
-async function upload(page: Page, button: string, name: string, text: string): Promise<void> {
-  const choosing = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: button }).click();
-  await (await choosing).setFiles(pdf(name, text));
-}

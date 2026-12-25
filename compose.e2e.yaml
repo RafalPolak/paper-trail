@@ -1,0 +1,14 @@
+# Turns the demo into a test system. Use it together with compose.yaml:
+#   docker compose -f compose.yaml -f compose.e2e.yaml --profile e2e up --build --abort-on-container-exit --exit-code-from e2e
+# It has containers and a database of its own, but the same ports, so stop the demo first.
+name: paper-trail-e2e
+
+services:
+  backend:
+    environment:
+      # The e2e profile lets tests fire timers. Never use it anywhere else.
+      SPRING_PROFILES_ACTIVE: demo,e2e
+
+  e2e:
+    environment:
+      BACKEND_URL: http://backend:8080

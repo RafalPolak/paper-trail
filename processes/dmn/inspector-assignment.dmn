@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/" xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_InspectorAssignment" name="Inspector assignment" namespace="http://camunda.org/schema/1.0/dmn" exporter="Camunda Modeler" exporterVersion="5.40.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
+<decision id="inspector-assignment" name="Inspector assignment" camunda:historyTimeToLive="P180D">
+<decisionTable id="DecisionTable_InspectorAssignment" hitPolicy="UNIQUE">
+<input id="Input_region" label="Region"><inputExpression id="InputExpression_region" typeRef="string"><text>region</text></inputExpression></input>
+<input id="Input_riskLevel" label="Risk level"><inputExpression id="InputExpression_riskLevel" typeRef="string"><text>riskLevel</text></inputExpression></input>
+<output id="Output_inspectorGroup" label="Inspection team" name="inspectorGroup" typeRef="string" />
+<output id="Output_priority" label="Priority of the tasks" name="priority" typeRef="integer" />
+<rule id="Rule_NorthLow"><inputEntry id="Rule_NorthLow_region"><text>"NORTH"</text></inputEntry><inputEntry id="Rule_NorthLow_riskLevel"><text>"LOW"</text></inputEntry><outputEntry id="Rule_NorthLow_inspectorGroup"><text>"inspectors-north"</text></outputEntry><outputEntry id="Rule_NorthLow_priority"><text>25</text></outputEntry></rule>
+<rule id="Rule_NorthMedium"><inputEntry id="Rule_NorthMedium_region"><text>"NORTH"</text></inputEntry><inputEntry id="Rule_NorthMedium_riskLevel"><text>"MEDIUM"</text></inputEntry><outputEntry id="Rule_NorthMedium_inspectorGroup"><text>"inspectors-north"</text></outputEntry><outputEntry id="Rule_NorthMedium_priority"><text>50</text></outputEntry></rule>
+<rule id="Rule_NorthHigh"><inputEntry id="Rule_NorthHigh_region"><text>"NORTH"</text></inputEntry><inputEntry id="Rule_NorthHigh_riskLevel"><text>"HIGH"</text></inputEntry><outputEntry id="Rule_NorthHigh_inspectorGroup"><text>"inspectors-north"</text></outputEntry><outputEntry id="Rule_NorthHigh_priority"><text>75</text></outputEntry></rule>
+<rule id="Rule_SouthLow"><inputEntry id="Rule_SouthLow_region"><text>"SOUTH"</text></inputEntry><inputEntry id="Rule_SouthLow_riskLevel"><text>"LOW"</text></inputEntry><outputEntry id="Rule_SouthLow_inspectorGroup"><text>"inspectors-south"</text></outputEntry><outputEntry id="Rule_SouthLow_priority"><text>25</text></outputEntry></rule>
+<rule id="Rule_SouthMedium"><inputEntry id="Rule_SouthMedium_region"><text>"SOUTH"</text></inputEntry><inputEntry id="Rule_SouthMedium_riskLevel"><text>"MEDIUM"</text></inputEntry><outputEntry id="Rule_SouthMedium_inspectorGroup"><text>"inspectors-south"</text></outputEntry><outputEntry id="Rule_SouthMedium_priority"><text>50</text></outputEntry></rule>
+<rule id="Rule_SouthHigh"><inputEntry id="Rule_SouthHigh_region"><text>"SOUTH"</text></inputEntry><inputEntry id="Rule_SouthHigh_riskLevel"><text>"HIGH"</text></inputEntry><outputEntry id="Rule_SouthHigh_inspectorGroup"><text>"inspectors-south"</text></outputEntry><outputEntry id="Rule_SouthHigh_priority"><text>75</text></outputEntry></rule>
+</decisionTable>
+</decision>
+<dmndi:DMNDI><dmndi:DMNDiagram><dmndi:DMNShape dmnElementRef="inspector-assignment"><dc:Bounds height="80" width="180" x="160" y="100" /></dmndi:DMNShape></dmndi:DMNDiagram></dmndi:DMNDI>
+</definitions>

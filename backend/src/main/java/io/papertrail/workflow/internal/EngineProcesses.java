@@ -3,6 +3,7 @@ package io.papertrail.workflow.internal;
 import io.papertrail.shared.ProblemException;
 import io.papertrail.workflow.ProcessMessage;
 import io.papertrail.workflow.Processes;
+import java.util.Map;
 import org.operaton.bpm.engine.MismatchingMessageCorrelationException;
 import org.operaton.bpm.engine.RuntimeService;
 import org.springframework.stereotype.Component;
@@ -24,9 +25,11 @@ class EngineProcesses implements Processes {
     }
 
     @Override
-    public void startByMessage(ProcessMessage message, String businessKey, String username) {
+    public void startByMessage(
+            ProcessMessage message, String businessKey, String username, Map<String, Object> variables) {
         engineUser.run(username, () -> runtime.createMessageCorrelation(message.nameInModel())
                 .processInstanceBusinessKey(businessKey)
+                .setVariables(variables)
                 .correlateStartMessage());
     }
 

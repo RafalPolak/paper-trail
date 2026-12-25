@@ -1,5 +1,7 @@
 package io.papertrail.workflow;
 
+import java.util.Map;
+
 /** Starts processes and tells them what happened outside. Takes part in the caller's transaction. */
 public interface Processes {
 
@@ -10,8 +12,12 @@ public interface Processes {
      */
     void start(String processKey, String businessKey, String username);
 
-    /** Starts the process that begins with this message. */
-    void startByMessage(ProcessMessage message, String businessKey, String username);
+    /**
+     * Starts the process that begins with this message.
+     *
+     * @param variables only what decides the way through the process. Everything else stays with the case.
+     */
+    void startByMessage(ProcessMessage message, String businessKey, String username, Map<String, Object> variables);
 
     /** Delivers a message to the process of this case. Fails with a conflict if nothing waits for it any more. */
     void deliver(ProcessMessage message, String businessKey, String username);

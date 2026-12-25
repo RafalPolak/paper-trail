@@ -1,32 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_PermitApplication" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.40.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
   <bpmn:process id="pt-permit-application" name="Permit application" isExecutable="true" camunda:historyTimeToLive="P180D">
-    <bpmn:documentation>First version. It only runs the document check. Fees, reviews, inspection, decision and appeal follow.</bpmn:documentation>
+    <bpmn:documentation>Second version. It classifies the risk, checks the documents and inspects the site. Fees, departmental reviews, the decision and the appeal follow.</bpmn:documentation>
     <bpmn:startEvent id="Event_ApplicationSubmitted" name="Application submitted">
-      <bpmn:outgoing>Flow_Submitted_Check</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Submitted_Classify</bpmn:outgoing>
       <bpmn:messageEventDefinition id="EventDefinition_ApplicationSubmitted" messageRef="Message_ApplicationSubmitted" />
     </bpmn:startEvent>
+    <bpmn:businessRuleTask id="Task_ClassifyRisk" name="Classify risk" camunda:resultVariable="riskLevel" camunda:decisionRef="risk-level" camunda:mapDecisionResult="singleEntry">
+      <bpmn:incoming>Flow_Submitted_Classify</bpmn:incoming>
+      <bpmn:outgoing>Flow_Classify_Check</bpmn:outgoing>
+    </bpmn:businessRuleTask>
     <bpmn:callActivity id="Task_DocumentCheck" name="Document check" calledElement="pt-document-check">
       <bpmn:extensionElements>
         <camunda:in businessKey="#{execution.processBusinessKey}" />
       </bpmn:extensionElements>
-      <bpmn:incoming>Flow_Submitted_Check</bpmn:incoming>
+      <bpmn:incoming>Flow_Classify_Check</bpmn:incoming>
       <bpmn:outgoing>Flow_Check_Review</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:boundaryEvent id="Event_DocumentsIncomplete" name="Documents incomplete" attachedToRef="Task_DocumentCheck">
       <bpmn:outgoing>Flow_Incomplete_Rejected</bpmn:outgoing>
       <bpmn:errorEventDefinition id="EventDefinition_DocumentsIncomplete" errorRef="Error_DocsIncomplete" />
     </bpmn:boundaryEvent>
-    <bpmn:intermediateThrowEvent id="Event_InReview" name="Review started">
-      <bpmn:extensionElements>
-        <camunda:executionListener expression="${milestones.reached(execution, &#39;IN_REVIEW&#39;)}" event="start" />
-      </bpmn:extensionElements>
-      <bpmn:incoming>Flow_Check_Review</bpmn:incoming>
-      <bpmn:outgoing>Flow_Review_Ready</bpmn:outgoing>
-    </bpmn:intermediateThrowEvent>
-    <bpmn:endEvent id="Event_ReadyForReview" name="Ready for review">
-      <bpmn:incoming>Flow_Review_Ready</bpmn:incoming>
-    </bpmn:endEvent>
     <bpmn:intermediateThrowEvent id="Event_RejectedIncomplete" name="Application rejected">
       <bpmn:extensionElements>
         <camunda:executionListener expression="${milestones.reached(execution, &#39;REJECTED_INCOMPLETE&#39;)}" event="start" />
@@ -44,65 +38,151 @@
     <bpmn:endEvent id="Event_ApplicationRejected" name="Rejected as incomplete">
       <bpmn:incoming>Flow_Notify_End</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:sequenceFlow id="Flow_Submitted_Check" sourceRef="Event_ApplicationSubmitted" targetRef="Task_DocumentCheck" />
+    <bpmn:intermediateThrowEvent id="Event_InReview" name="Review started">
+      <bpmn:extensionElements>
+        <camunda:executionListener expression="${milestones.reached(execution, &#39;IN_REVIEW&#39;)}" event="start" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Check_Review</bpmn:incoming>
+      <bpmn:outgoing>Flow_Review_Inspection</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:callActivity id="Task_SiteInspection" name="Site inspection" calledElement="pt-site-inspection">
+      <bpmn:extensionElements>
+        <camunda:in businessKey="#{execution.processBusinessKey}" />
+        <camunda:in source="region" target="region" />
+        <camunda:in source="riskLevel" target="riskLevel" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Review_Inspection</bpmn:incoming>
+      <bpmn:outgoing>Flow_Inspection_Awaiting</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:boundaryEvent id="Event_InspectionOverdue" name="Inspection overdue" cancelActivity="false" attachedToRef="Task_SiteInspection">
+      <bpmn:outgoing>Flow_Overdue_Notify</bpmn:outgoing>
+      <bpmn:escalationEventDefinition id="EventDefinition_InspectionOverdue" escalationRef="Escalation_InspectionOverdue" />
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="Task_NotifyDelay" name="Notify applicant of delay" camunda:asyncBefore="true" camunda:delegateExpression="${sendDelayNotice}">
+      <bpmn:extensionElements>
+        <camunda:failedJobRetryTimeCycle>R3/PT1M</camunda:failedJobRetryTimeCycle>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Overdue_Notify</bpmn:incoming>
+      <bpmn:outgoing>Flow_Notify_Informed</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Event_DelayNotified" name="Applicant informed">
+      <bpmn:incoming>Flow_Notify_Informed</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:intermediateThrowEvent id="Event_AwaitingDecision" name="Ready to decide">
+      <bpmn:extensionElements>
+        <camunda:executionListener expression="${milestones.reached(execution, &#39;AWAITING_DECISION&#39;)}" event="start" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Inspection_Awaiting</bpmn:incoming>
+      <bpmn:outgoing>Flow_Awaiting_Ready</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:endEvent id="Event_ReadyForDecision" name="Ready for decision">
+      <bpmn:incoming>Flow_Awaiting_Ready</bpmn:incoming>
+      <bpmn:terminateEventDefinition id="EventDefinition_ReadyForDecision" />
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_Submitted_Classify" sourceRef="Event_ApplicationSubmitted" targetRef="Task_ClassifyRisk" />
+    <bpmn:sequenceFlow id="Flow_Classify_Check" sourceRef="Task_ClassifyRisk" targetRef="Task_DocumentCheck" />
     <bpmn:sequenceFlow id="Flow_Check_Review" sourceRef="Task_DocumentCheck" targetRef="Event_InReview" />
-    <bpmn:sequenceFlow id="Flow_Review_Ready" sourceRef="Event_InReview" targetRef="Event_ReadyForReview" />
+    <bpmn:sequenceFlow id="Flow_Review_Inspection" sourceRef="Event_InReview" targetRef="Task_SiteInspection" />
+    <bpmn:sequenceFlow id="Flow_Inspection_Awaiting" sourceRef="Task_SiteInspection" targetRef="Event_AwaitingDecision" />
+    <bpmn:sequenceFlow id="Flow_Awaiting_Ready" sourceRef="Event_AwaitingDecision" targetRef="Event_ReadyForDecision" />
     <bpmn:sequenceFlow id="Flow_Incomplete_Rejected" sourceRef="Event_DocumentsIncomplete" targetRef="Event_RejectedIncomplete" />
     <bpmn:sequenceFlow id="Flow_Rejected_Notify" sourceRef="Event_RejectedIncomplete" targetRef="Task_NotifyIncomplete" />
     <bpmn:sequenceFlow id="Flow_Notify_End" sourceRef="Task_NotifyIncomplete" targetRef="Event_ApplicationRejected" />
+    <bpmn:sequenceFlow id="Flow_Overdue_Notify" sourceRef="Event_InspectionOverdue" targetRef="Task_NotifyDelay" />
+    <bpmn:sequenceFlow id="Flow_Notify_Informed" sourceRef="Task_NotifyDelay" targetRef="Event_DelayNotified" />
   </bpmn:process>
   <bpmn:message id="Message_ApplicationSubmitted" name="PermitApplicationSubmitted" />
   <bpmn:error id="Error_DocsIncomplete" name="Documents incomplete" errorCode="DOCS_INCOMPLETE" />
+  <bpmn:escalation id="Escalation_InspectionOverdue" name="Inspection overdue" escalationCode="INSPECTION_OVERDUE" />
   <bpmndi:BPMNDiagram id="BPMNDiagram_pt-permit-application">
     <bpmndi:BPMNPlane id="BPMNPlane_pt-permit-application" bpmnElement="pt-permit-application">
       <bpmndi:BPMNShape id="Event_ApplicationSubmitted_di" bpmnElement="Event_ApplicationSubmitted">
         <dc:Bounds x="57" y="52" width="36" height="36" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_DocumentCheck_di" bpmnElement="Task_DocumentCheck">
+      <bpmndi:BPMNShape id="Task_ClassifyRisk_di" bpmnElement="Task_ClassifyRisk">
         <dc:Bounds x="175" y="30" width="100" height="80" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DocumentCheck_di" bpmnElement="Task_DocumentCheck">
+        <dc:Bounds x="325" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_DocumentsIncomplete_di" bpmnElement="Event_DocumentsIncomplete">
-        <dc:Bounds x="207" y="92" width="36" height="36" />
+        <dc:Bounds x="357" y="92" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_InReview_di" bpmnElement="Event_InReview">
-        <dc:Bounds x="357" y="52" width="36" height="36" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Event_ReadyForReview_di" bpmnElement="Event_ReadyForReview">
         <dc:Bounds x="507" y="52" width="36" height="36" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_SiteInspection_di" bpmnElement="Task_SiteInspection">
+        <dc:Bounds x="625" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_InspectionOverdue_di" bpmnElement="Event_InspectionOverdue">
+        <dc:Bounds x="657" y="92" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_AwaitingDecision_di" bpmnElement="Event_AwaitingDecision">
+        <dc:Bounds x="807" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_ReadyForDecision_di" bpmnElement="Event_ReadyForDecision">
+        <dc:Bounds x="957" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_NotifyDelay_di" bpmnElement="Task_NotifyDelay">
+        <dc:Bounds x="775" y="170" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_DelayNotified_di" bpmnElement="Event_DelayNotified">
+        <dc:Bounds x="957" y="192" width="36" height="36" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_RejectedIncomplete_di" bpmnElement="Event_RejectedIncomplete">
-        <dc:Bounds x="357" y="192" width="36" height="36" />
+        <dc:Bounds x="507" y="332" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_NotifyIncomplete_di" bpmnElement="Task_NotifyIncomplete">
-        <dc:Bounds x="475" y="170" width="100" height="80" />
+        <dc:Bounds x="625" y="310" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_ApplicationRejected_di" bpmnElement="Event_ApplicationRejected">
-        <dc:Bounds x="657" y="192" width="36" height="36" />
+        <dc:Bounds x="807" y="332" width="36" height="36" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNEdge id="Flow_Submitted_Check_di" bpmnElement="Flow_Submitted_Check">
+      <bpmndi:BPMNEdge id="Flow_Submitted_Classify_di" bpmnElement="Flow_Submitted_Classify">
         <di:waypoint x="93" y="70" />
         <di:waypoint x="175" y="70" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_Check_Review_di" bpmnElement="Flow_Check_Review">
+      <bpmndi:BPMNEdge id="Flow_Classify_Check_di" bpmnElement="Flow_Classify_Check">
         <di:waypoint x="275" y="70" />
-        <di:waypoint x="357" y="70" />
+        <di:waypoint x="325" y="70" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_Incomplete_Rejected_di" bpmnElement="Flow_Incomplete_Rejected">
-        <di:waypoint x="225" y="128" />
-        <di:waypoint x="225" y="210" />
-        <di:waypoint x="357" y="210" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_Review_Ready_di" bpmnElement="Flow_Review_Ready">
-        <di:waypoint x="393" y="70" />
+      <bpmndi:BPMNEdge id="Flow_Check_Review_di" bpmnElement="Flow_Check_Review">
+        <di:waypoint x="425" y="70" />
         <di:waypoint x="507" y="70" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Incomplete_Rejected_di" bpmnElement="Flow_Incomplete_Rejected">
+        <di:waypoint x="375" y="128" />
+        <di:waypoint x="375" y="350" />
+        <di:waypoint x="507" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Review_Inspection_di" bpmnElement="Flow_Review_Inspection">
+        <di:waypoint x="543" y="70" />
+        <di:waypoint x="625" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Inspection_Awaiting_di" bpmnElement="Flow_Inspection_Awaiting">
+        <di:waypoint x="725" y="70" />
+        <di:waypoint x="807" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Overdue_Notify_di" bpmnElement="Flow_Overdue_Notify">
+        <di:waypoint x="675" y="128" />
+        <di:waypoint x="675" y="210" />
+        <di:waypoint x="775" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Awaiting_Ready_di" bpmnElement="Flow_Awaiting_Ready">
+        <di:waypoint x="843" y="70" />
+        <di:waypoint x="957" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Notify_Informed_di" bpmnElement="Flow_Notify_Informed">
+        <di:waypoint x="875" y="210" />
+        <di:waypoint x="957" y="210" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Rejected_Notify_di" bpmnElement="Flow_Rejected_Notify">
-        <di:waypoint x="393" y="210" />
-        <di:waypoint x="475" y="210" />
+        <di:waypoint x="543" y="350" />
+        <di:waypoint x="625" y="350" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Notify_End_di" bpmnElement="Flow_Notify_End">
-        <di:waypoint x="575" y="210" />
-        <di:waypoint x="657" y="210" />
+        <di:waypoint x="725" y="350" />
+        <di:waypoint x="807" y="350" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

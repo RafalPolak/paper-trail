@@ -21,6 +21,8 @@ tags:
     description: Permit applications (process P5)
   - name: Documents
     description: The documents of an application, checked by clerks (process P3)
+  - name: Inspections
+    description: Visits to the site (process P4)
   - name: Enquiries
     description: Questions from applicants, answered by clerks (process P1)
   - name: Tasks
@@ -261,6 +263,42 @@ paths:
       responses:
         '204':
           description: A clerk checks them again
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/applications/{applicationId}/visits:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      tags: [Inspections]
+      operationId: listVisits
+      summary: Planned and past visits to the site, oldest first
+      responses:
+        '200':
+          description: The visits
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SiteVisit'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/applications/{applicationId}/remediation-completed:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [Inspections]
+      operationId: completeRemediation
+      summary: Tell us that the repairs are done
+      responses:
+        '204':
+          description: An inspector comes again
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -679,7 +717,16 @@ components:
           type: boolean
     ApplicationStatus:
       type: string
-      enum: [DRAFT, SUBMITTED, IN_DOCUMENT_CHECK, AWAITING_DOCUMENTS, IN_REVIEW, REJECTED_INCOMPLETE]
+      enum:
+        - DRAFT
+        - SUBMITTED
+        - IN_DOCUMENT_CHECK
+        - AWAITING_DOCUMENTS
+        - IN_REVIEW
+        - AWAITING_INSPECTION
+        - AWAITING_REMEDIATION
+        - AWAITING_DECISION
+        - REJECTED_INCOMPLETE
     Application:
       type: object
       required: [id, reference, permitType, siteAddress, status, createdAt]
@@ -796,6 +843,144 @@ components:
           minLength: 10
           maxLength: 1000
           description: Required when there are problems. The applicant reads it.
+    InspectionOutcome:
+      type: string
+      enum: [PASS, REMEDIABLE, FAIL]
+    SiteVisit:
+      type: object
+      required: [number, visitAt]
+      properties:
+        number:
+          type: integer
+          description: Starts with 1
+        visitAt:
+          type: string
+          format: date-time
+        outcome:
+          $ref: '#/components/schemas/InspectionOutcome'
+        report:
+          type: string
+          description: What the inspector found
+        assessment:
+          type: string
+          description: What an engineer found, if one had to look at it
+    ScheduleInspectionContext:
+      type: object
+      required: [formKey, applicantName, data, visits]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:schedule-inspection']
+        applicantName:
+          type: string
+        data:
+          $ref: '#/components/schemas/ApplicationData'
+        visits:
+          type: array
+          description: Earlier visits
+          items:
+            $ref: '#/components/schemas/SiteVisit'
+    ScheduleInspectionSubmission:
+      type: object
+      required: [formKey, visitAt]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:schedule-inspection']
+        visitAt:
+          type: string
+          format: date-time
+    ReassignInspectionContext:
+      type: object
+      required: [formKey, applicantName, data]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:reassign-inspection']
+        applicantName:
+          type: string
+        data:
+          $ref: '#/components/schemas/ApplicationData'
+    ReassignInspectionSubmission:
+      type: object
+      required: [formKey, team]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:reassign-inspection']
+        team:
+          $ref: '#/components/schemas/Region'
+    RecordInspectionContext:
+      type: object
+      required: [formKey, applicantName, data, visitAt, visits]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:record-inspection']
+        applicantName:
+          type: string
+        data:
+          $ref: '#/components/schemas/ApplicationData'
+        visitAt:
+          type: string
+          format: date-time
+        visits:
+          type: array
+          description: Earlier visits
+          items:
+            $ref: '#/components/schemas/SiteVisit'
+    RecordInspectionSubmission:
+      type: object
+      required: [formKey, outcome, report, structuralConcern, safetyHazard]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:record-inspection']
+        outcome:
+          $ref: '#/components/schemas/InspectionOutcome'
+        report:
+          type: string
+          minLength: 10
+          maxLength: 4000
+          description: The applicant reads it
+        structuralConcern:
+          type: boolean
+          description: An engineer has to look at the structure
+        safetyHazard:
+          type: boolean
+          description: The fire department has to know
+    StructuralReviewContext:
+      type: object
+      required: [formKey, applicantName, data, visitAt, report]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:structural-review']
+        applicantName:
+          type: string
+        data:
+          $ref: '#/components/schemas/ApplicationData'
+        visitAt:
+          type: string
+          format: date-time
+        report:
+          type: string
+          description: What the inspector found
+    StructuralReviewSubmission:
+      type: object
+      required: [formKey, safe, assessment]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:structural-review']
+        safe:
+          type: boolean
+          description: If not, the inspection fails, whatever the inspector decided
+        assessment:
+          type: string
+          minLength: 10
+          maxLength: 4000
+          description: The applicant reads it
     NewEnquiry:
       type: object
       required: [subject, question]
@@ -859,7 +1044,7 @@ components:
       enum: [MINE, GROUPS]
     TaskSummary:
       type: object
-      required: [id, name, formKey, reference, title, createdAt, claim]
+      required: [id, name, formKey, reference, title, createdAt, claim, highPriority]
       properties:
         id:
           type: string
@@ -881,6 +1066,8 @@ components:
           format: date-time
         claim:
           $ref: '#/components/schemas/TaskClaim'
+        highPriority:
+          type: boolean
     TaskClaim:
       type: string
       description: Who works on the task. OPEN means nobody yet.
@@ -898,21 +1085,32 @@ components:
           format: int64
     TaskDetails:
       type: object
-      required: [task, context]
+      required: [task, context, releasable]
       properties:
         task:
           $ref: '#/components/schemas/TaskSummary'
         context:
           $ref: '#/components/schemas/TaskContext'
+        releasable:
+          type: boolean
+          description: Whether the task has a group it can be given back to. Some tasks belong to one person.
     TaskContext:
       description: What the user needs to see to do the task. One type per form.
       oneOf:
         - $ref: '#/components/schemas/AnswerEnquiryContext'
         - $ref: '#/components/schemas/VerifyIdentityContext'
         - $ref: '#/components/schemas/VerifyDocumentsContext'
+        - $ref: '#/components/schemas/ScheduleInspectionContext'
+        - $ref: '#/components/schemas/ReassignInspectionContext'
+        - $ref: '#/components/schemas/RecordInspectionContext'
+        - $ref: '#/components/schemas/StructuralReviewContext'
       discriminator:
         propertyName: formKey
         mapping:
+          'pt:schedule-inspection': '#/components/schemas/ScheduleInspectionContext'
+          'pt:reassign-inspection': '#/components/schemas/ReassignInspectionContext'
+          'pt:record-inspection': '#/components/schemas/RecordInspectionContext'
+          'pt:structural-review': '#/components/schemas/StructuralReviewContext'
           'pt:verify-documents': '#/components/schemas/VerifyDocumentsContext'
           'pt:verify-identity': '#/components/schemas/VerifyIdentityContext'
           'pt:answer-enquiry': '#/components/schemas/AnswerEnquiryContext'
@@ -936,9 +1134,17 @@ components:
         - $ref: '#/components/schemas/AnswerEnquirySubmission'
         - $ref: '#/components/schemas/VerifyIdentitySubmission'
         - $ref: '#/components/schemas/VerifyDocumentsSubmission'
+        - $ref: '#/components/schemas/ScheduleInspectionSubmission'
+        - $ref: '#/components/schemas/ReassignInspectionSubmission'
+        - $ref: '#/components/schemas/RecordInspectionSubmission'
+        - $ref: '#/components/schemas/StructuralReviewSubmission'
       discriminator:
         propertyName: formKey
         mapping:
+          'pt:schedule-inspection': '#/components/schemas/ScheduleInspectionSubmission'
+          'pt:reassign-inspection': '#/components/schemas/ReassignInspectionSubmission'
+          'pt:record-inspection': '#/components/schemas/RecordInspectionSubmission'
+          'pt:structural-review': '#/components/schemas/StructuralReviewSubmission'
           'pt:verify-documents': '#/components/schemas/VerifyDocumentsSubmission'
           'pt:verify-identity': '#/components/schemas/VerifyIdentitySubmission'
           'pt:answer-enquiry': '#/components/schemas/AnswerEnquirySubmission'

@@ -5,7 +5,8 @@
     "plugin:paper-trail/recommended"
   ],
   "rules": {
-    "camunda-compat/history-time-to-live": "error"
+    "camunda-compat/history-time-to-live": "error",
+    "no-inclusive-gateway": "off"
   },
   "moddleExtensions": {
     "camunda": "camunda-bpmn-moddle/resources/camunda.json"

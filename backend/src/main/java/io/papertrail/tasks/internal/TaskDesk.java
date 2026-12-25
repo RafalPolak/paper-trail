@@ -29,6 +29,8 @@ class TaskDesk {
 
     record DescribedTask(WorkItem item, TaskSubject subject) {}
 
+    record OpenedTask(DescribedTask task, TaskContext context, boolean releasable) {}
+
     record Page(List<DescribedTask> tasks, long total) {}
 
     private final TaskInbox inbox;
@@ -50,13 +52,9 @@ class TaskDesk {
     }
 
     @Transactional(readOnly = true)
-    public DescribedTask get(String taskId, CurrentUser user) {
-        return describe(List.of(findVisible(taskId, user))).getFirst();
-    }
-
-    @Transactional(readOnly = true)
-    public TaskContext context(WorkItem item) {
-        return actions.context(item);
+    public OpenedTask open(String taskId, CurrentUser user) {
+        var item = findVisible(taskId, user);
+        return new OpenedTask(describe(List.of(item)).getFirst(), actions.context(item), hasGroup(item));
     }
 
     public void claim(String taskId, CurrentUser user) {
@@ -64,7 +62,16 @@ class TaskDesk {
     }
 
     public void release(String taskId, CurrentUser user) {
-        inbox.release(findOwn(taskId, user).id(), user.username());
+        var item = findOwn(taskId, user);
+        if (!hasGroup(item)) {
+            // Without a group, nobody would ever find it again.
+            throw ProblemException.conflict("TASK_IS_PERSONAL", "This task is yours alone. You can't give it back.");
+        }
+        inbox.release(item.id(), user.username());
+    }
+
+    private boolean hasGroup(WorkItem item) {
+        return !inbox.candidateGroups(item.id()).isEmpty();
     }
 
     /** The case and the process change together, or not at all (ADR-005). */

@@ -61,6 +61,6 @@ class TaskActionsTest {
 
     private static WorkItem task(String formKey) {
         return new WorkItem(
-                "task-1", "Answer enquiry", formKey, "case-1", Instant.EPOCH, Optional.empty(), Optional.of("carol"));
+                "task-1", "Answer enquiry", formKey, "case-1", Instant.EPOCH, Optional.empty(), Optional.of("carol"), 50);
     }
 }

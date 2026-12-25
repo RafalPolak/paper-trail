@@ -14,6 +14,7 @@ const TASK: TaskSummary = {
   createdAt: '2026-06-01T10:00:00Z',
   dueAt: '2026-06-04T10:00:00Z',
   claim: 'OPEN',
+  highPriority: false,
 };
 const NOTHING: TaskPage = { items: [], total: 0 };
 
@@ -59,6 +60,15 @@ describe('Inbox', () => {
     expect(row?.querySelector('pt-deadline')).not.toBeNull();
     expect([...element.querySelectorAll('.count')].map((c) => c.textContent)).toEqual(['0', '1']);
     expect(element.querySelector('.more')).toBeNull();
+    expect(element.querySelector('pt-status-chip')).toBeNull();
+  });
+
+  it('points out tasks with a high priority', async () => {
+    const { element, respond } = render('group');
+
+    await respond(NOTHING, { items: [{ ...TASK, highPriority: true }], total: 1 });
+
+    expect(element.querySelector('pt-status-chip')?.textContent).toBe('High priority');
   });
 
   it('manages without a deadline and says when there is more', async () => {

@@ -45,6 +45,9 @@
               <td class="about">
                 <a [routerLink]="['/tasks', task.id]">{{ task.title }}</a>
                 <span class="reference">{{ task.reference }}</span>
+                @if (task.highPriority) {
+                  <pt-status-chip tone="attention">High priority</pt-status-chip>
+                }
               </td>
               <td>{{ task.name }}</td>
               <td>

@@ -1,0 +1,26 @@
+@if (inspection(); as inspection) {
+  <section aria-labelledby="project-heading">
+    <h2 id="project-heading">The project</h2>
+    <pt-project-facts [data]="inspection.data" [applicantName]="inspection.applicantName" />
+    @if (inspection.visits.length > 0) {
+      <h2>Earlier visits</h2>
+      <pt-visit-list [visits]="inspection.visits" />
+    }
+  </section>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <h2>When do you visit the site?</h2>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Date and time</mat-label>
+      <input matInput type="datetime-local" formControlName="visitAt" required />
+      <mat-hint>The visit appears in your tasks when it is time.</mat-hint>
+      <mat-error>Choose a date in the future.</mat-error>
+    </mat-form-field>
+    @if (!work.mine()) {
+      <p class="hint">Claim the task to set a date. Whoever sets it also makes the visit.</p>
+    }
+    <button matButton="filled" type="submit" [disabled]="!work.mine() || work.busy()">
+      Schedule visit
+    </button>
+  </form>
+}

@@ -2,7 +2,14 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router } from '@angular/router';
-import { ApplicantDetails, DocumentSlot, TaskClaim, TaskDetails } from '../../api/models';
+import {
+  ApplicantDetails,
+  DocumentSlot,
+  SiteVisit,
+  TaskClaim,
+  TaskContext,
+  TaskDetails,
+} from '../../api/models';
 import { fakeSignIn } from '../../core/auth/session.testing';
 import { TASK_FORMS } from './task-forms';
 import { TaskPage } from './task-page';
@@ -28,7 +35,9 @@ function details(claim: TaskClaim): TaskDetails {
       createdAt: '2026-06-01T10:00:00Z',
       dueAt: '2026-06-04T10:00:00Z',
       claim,
+      highPriority: false,
     },
+    releasable: true,
     context: {
       formKey: 'pt:answer-enquiry',
       applicantName: 'Alice Applicant',
@@ -193,6 +202,7 @@ describe('TaskPage', () => {
     beforeEach(async () => {
       http.expectOne('/api/tasks/task-1').flush({
         task: { ...details('MINE').task, formKey: 'pt:verify-identity', title: 'Robert Applicant' },
+        releasable: true,
         context: {
           formKey: 'pt:verify-identity',
           accountName: 'Bob Applicant',
@@ -252,6 +262,7 @@ describe('TaskPage', () => {
   it('only allows deciding after claiming', async () => {
     http.expectOne('/api/tasks/task-1').flush({
       task: { ...details('OPEN').task, formKey: 'pt:verify-identity' },
+      releasable: true,
       context: {
         formKey: 'pt:verify-identity',
         accountName: 'Bob Applicant',
@@ -285,6 +296,7 @@ describe('TaskPage', () => {
     ) {
       http.expectOne('/api/tasks/task-1').flush({
         task: { ...details(claim).task, formKey: 'pt:verify-documents' },
+        releasable: true,
         context: {
           formKey: 'pt:verify-documents',
           applicationId: 'a1',
@@ -381,6 +393,171 @@ describe('TaskPage', () => {
       expect(checkboxes()[0].disabled).toBe(true);
       expect(button('Accept documents')?.disabled).toBe(true);
       expect(element.textContent).toContain('Claim the task to decide.');
+    });
+  });
+
+  describe('with the inspection forms', () => {
+    const CASE = {
+      applicantName: 'Alice Applicant',
+      data: {
+        permitType: 'RENOVATION',
+        siteAddress: '12 Mill Lane',
+        region: 'NORTH',
+        description: 'New windows.',
+        estimatedCost: 48000,
+        heritageZone: false,
+        floodZone: false,
+      },
+    } as const;
+    const EARLIER: SiteVisit = {
+      number: 1,
+      visitAt: '2026-06-01T10:00:00Z',
+      outcome: 'REMEDIABLE',
+      report: 'The railing is loose.',
+    };
+
+    async function openForm(
+      context: TaskContext,
+      { claim = 'MINE' as TaskClaim, releasable = true } = {},
+    ) {
+      http.expectOne('/api/tasks/task-1').flush({
+        task: { ...details(claim).task, formKey: context.formKey },
+        context,
+        releasable,
+      } satisfies TaskDetails);
+      await settle();
+    }
+
+    function choose(value: string) {
+      element.querySelector<HTMLInputElement>(`input[value=${value}]`)?.click();
+      fixture.detectChanges();
+    }
+
+    function setDate(value: string) {
+      const field = element.querySelector('input') as HTMLInputElement;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    const submitted = () => http.expectOne('/api/tasks/task-1/completion').request.body as unknown;
+
+    it('schedules a visit in the time zone of the inspector', async () => {
+      await openForm({ formKey: 'pt:schedule-inspection', ...CASE, visits: [EARLIER] });
+      expect(element.querySelector('pt-visit-list')?.textContent).toContain('loose');
+
+      setDate('2020-01-01T10:00');
+      button('Schedule visit')?.click();
+      fixture.detectChanges();
+      http.expectNone('/api/tasks/task-1/completion');
+      expect(element.querySelector('mat-error')?.textContent).toContain('in the future');
+
+      setDate('2099-01-01T10:00');
+      button('Schedule visit')?.click();
+
+      expect(submitted()).toEqual({
+        formKey: 'pt:schedule-inspection',
+        visitAt: new Date('2099-01-01T10:00').toISOString(),
+      });
+    });
+
+    it('says that whoever schedules also visits', async () => {
+      await openForm({ formKey: 'pt:schedule-inspection', ...CASE, visits: [] }, { claim: 'OPEN' });
+
+      expect(element.textContent).toContain('Whoever sets it also makes the visit.');
+      expect(element.querySelector('pt-visit-list')).toBeNull();
+      expect(button('Schedule visit')?.disabled).toBe(true);
+    });
+
+    it('reassigns an inspection to a team', async () => {
+      await openForm({ formKey: 'pt:reassign-inspection', ...CASE });
+      expect(button('Reassign inspection')?.disabled).toBe(true);
+      element.querySelector('form')?.dispatchEvent(new Event('submit'));
+      http.expectNone('/api/tasks/task-1/completion');
+
+      choose('SOUTH');
+      button('Reassign inspection')?.click();
+
+      expect(submitted()).toEqual({ formKey: 'pt:reassign-inspection', team: 'SOUTH' });
+    });
+
+    it('waits for a supervisor to claim the reassignment', async () => {
+      await openForm({ formKey: 'pt:reassign-inspection', ...CASE }, { claim: 'OPEN' });
+
+      expect(element.textContent).toContain('Claim the task to decide.');
+    });
+
+    it('records findings, and a visit cannot be given back', async () => {
+      await openForm(
+        { formKey: 'pt:record-inspection', ...CASE, visitAt: EARLIER.visitAt, visits: [EARLIER] },
+        { releasable: false },
+      );
+      expect(button('Give back to group')).toBeUndefined();
+
+      choose('REMEDIABLE');
+      button('Save findings')?.click();
+      http.expectNone('/api/tasks/task-1/completion');
+      write(' The second railing is loose too. ');
+      element.querySelectorAll<HTMLInputElement>('input[type=checkbox]')[0].click();
+      button('Save findings')?.click();
+
+      expect(submitted()).toEqual({
+        formKey: 'pt:record-inspection',
+        outcome: 'REMEDIABLE',
+        report: 'The second railing is loose too.',
+        structuralConcern: true,
+        safetyHazard: false,
+      });
+    });
+
+    it('leaves earlier visits out when there are none', async () => {
+      await openForm({
+        formKey: 'pt:record-inspection',
+        ...CASE,
+        visitAt: EARLIER.visitAt,
+        visits: [],
+      });
+
+      expect(element.querySelector('pt-visit-list')).toBeNull();
+    });
+
+    it.each([
+      ['safe', true],
+      ['unsafe', false],
+    ])('lets an engineer call the structure %s', async (verdict, safe) => {
+      await openForm({
+        formKey: 'pt:structural-review',
+        ...CASE,
+        visitAt: EARLIER.visitAt,
+        report: 'Cracks in the wall.',
+      });
+      expect(element.textContent).toContain('Cracks in the wall.');
+
+      choose(verdict);
+      button('Save assessment')?.click();
+      http.expectNone('/api/tasks/task-1/completion');
+      write('I measured the cracks.');
+      button('Save assessment')?.click();
+
+      expect(submitted()).toEqual({
+        formKey: 'pt:structural-review',
+        safe,
+        assessment: 'I measured the cracks.',
+      });
+    });
+
+    it('waits for an engineer to claim the assessment', async () => {
+      await openForm(
+        {
+          formKey: 'pt:structural-review',
+          ...CASE,
+          visitAt: EARLIER.visitAt,
+          report: 'Cracks in the wall.',
+        },
+        { claim: 'OPEN' },
+      );
+
+      expect(element.textContent).toContain('Claim the task to write an assessment.');
     });
   });
 });

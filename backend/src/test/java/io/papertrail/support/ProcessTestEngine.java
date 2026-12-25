@@ -106,6 +106,11 @@ public final class ProcessTestEngine
         coverage.getProcessEngine().getTaskService().handleBpmnError(stubTask(processKey), errorCode);
     }
 
+    /** Lets the running stub of this process raise an escalation and carry on. */
+    public void escalateStub(String processKey, String escalationCode) {
+        coverage.getProcessEngine().getTaskService().handleEscalation(stubTask(processKey), escalationCode);
+    }
+
     private String stubTask(String processKey) {
         var task = coverage.getProcessEngine().getTaskService()
                 .createTaskQuery()

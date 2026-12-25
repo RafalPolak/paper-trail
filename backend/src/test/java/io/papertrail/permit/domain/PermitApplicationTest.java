@@ -1,6 +1,9 @@
 package io.papertrail.permit.domain;
 
+import static io.papertrail.permit.ApplicationStatus.AWAITING_DECISION;
 import static io.papertrail.permit.ApplicationStatus.AWAITING_DOCUMENTS;
+import static io.papertrail.permit.ApplicationStatus.AWAITING_INSPECTION;
+import static io.papertrail.permit.ApplicationStatus.AWAITING_REMEDIATION;
 import static io.papertrail.permit.ApplicationStatus.DRAFT;
 import static io.papertrail.permit.ApplicationStatus.IN_DOCUMENT_CHECK;
 import static io.papertrail.permit.ApplicationStatus.IN_REVIEW;
@@ -54,6 +57,33 @@ class PermitApplicationTest {
         passThrough(SUBMITTED, IN_DOCUMENT_CHECK, AWAITING_DOCUMENTS, IN_DOCUMENT_CHECK, IN_REVIEW);
 
         assertThat(application.status()).isEqualTo(IN_REVIEW);
+    }
+
+    @Test
+    void aSiteIsInspectedUntilItIsInOrder() {
+        passThrough(
+                SUBMITTED,
+                IN_DOCUMENT_CHECK,
+                IN_REVIEW,
+                AWAITING_INSPECTION,
+                AWAITING_REMEDIATION,
+                AWAITING_INSPECTION,
+                AWAITING_DECISION);
+
+        assertThat(application.status()).isEqualTo(AWAITING_DECISION);
+    }
+
+    @Test
+    void repairsThatNeverHappenAreDecidedOn() {
+        passThrough(
+                SUBMITTED,
+                IN_DOCUMENT_CHECK,
+                IN_REVIEW,
+                AWAITING_INSPECTION,
+                AWAITING_REMEDIATION,
+                AWAITING_DECISION);
+
+        assertThat(application.status()).isEqualTo(AWAITING_DECISION);
     }
 
     @Test

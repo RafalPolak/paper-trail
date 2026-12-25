@@ -1,4 +1,5 @@
-import { computed, inject, Injectable, resource, Signal, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, resource, Signal, signal } from '@angular/core';
+import { AbstractControl } from '@angular/forms';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { Api } from '../../api/api';
@@ -33,6 +34,17 @@ export class TaskWork {
     return computed(() => {
       const context = this.details.value()?.context;
       return context?.formKey === formKey ? (context as ContextOf<K>) : undefined;
+    });
+  }
+
+  /** Lets people change a form only while the task is theirs. Call it in the form's constructor. */
+  lockUntilClaimed(form: AbstractControl): void {
+    effect(() => {
+      if (this.mine() && !this.busy()) {
+        form.enable();
+      } else {
+        form.disable();
+      }
     });
   }
 

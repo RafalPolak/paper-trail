@@ -36,11 +36,43 @@
             Our departments review your project next.
           </pt-state-notice>
         }
+        @case ('AWAITING_INSPECTION') {
+          <pt-state-notice heading="An inspector visits the site.">
+            Make sure that someone can let them in. We also tell you the date by email.
+          </pt-state-notice>
+        }
+        @case ('AWAITING_REMEDIATION') {
+          <pt-state-notice tone="attention" heading="Something has to be repaired first.">
+            <p>
+              You find the details under "Visits to the site". Tell us when the repairs are done,
+              and an inspector comes again.
+            </p>
+          </pt-state-notice>
+        }
+        @case ('AWAITING_DECISION') {
+          <pt-state-notice tone="good" heading="We have everything we need.">
+            A case officer decides on your application next.
+          </pt-state-notice>
+        }
         @case ('REJECTED_INCOMPLETE') {
           <pt-state-notice tone="bad" heading="We had to reject this application.">
             <p>We didn't receive all the documents we need. You are welcome to apply again.</p>
           </pt-state-notice>
         }
+      }
+
+      @if (page.value().visits.length > 0) {
+        <section aria-labelledby="visits-heading">
+          <h2 id="visits-heading">Visits to the site</h2>
+          <pt-visit-list [visits]="page.value().visits" />
+        </section>
+      }
+      @if (application.status === 'AWAITING_REMEDIATION') {
+        <div class="actions">
+          <button matButton="filled" type="button" [disabled]="busy()" (click)="reportRepairs()">
+            The repairs are done
+          </button>
+        </div>
       }
 
       <section aria-labelledby="documents-heading">

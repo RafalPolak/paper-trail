@@ -1,0 +1,46 @@
+@if (appeal(); as appeal) {
+  <section aria-labelledby="grounds-heading">
+    <h2 id="grounds-heading">Why the applicant objects</h2>
+    <p class="text">{{ appeal.grounds }}</p>
+    <h2>Why the application was rejected</h2>
+    <p class="text">{{ appeal.rejectionReason }}</p>
+    @if (appeal.votes.length > 0) {
+      <h2>Votes that arrived in time</h2>
+      <pt-vote-list [votes]="appeal.votes" />
+    }
+    <h2>The project</h2>
+    <pt-project-facts [data]="appeal.data" [applicantName]="appeal.applicantName" />
+    <pt-attached-case-file [applicationId]="appeal.applicationId" />
+  </section>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <h2 id="vote-heading">The panel took too long. What do you decide?</h2>
+    <mat-radio-group formControlName="vote" aria-labelledby="vote-heading" required>
+      @for (choice of choices; track choice[0]) {
+        <mat-radio-button [value]="choice[0]">{{ choice[1] }}</mat-radio-button>
+      }
+    </mat-radio-group>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Why?</mat-label>
+      <textarea
+        matInput
+        formControlName="reason"
+        rows="5"
+        required
+        [attr.maxlength]="limit"
+      ></textarea>
+      <mat-hint>The applicant reads this text.</mat-hint>
+      <mat-error>Write at least 10 characters.</mat-error>
+    </mat-form-field>
+    @if (!work.mine()) {
+      <p class="hint">Claim the task to decide.</p>
+    }
+    <button
+      matButton="filled"
+      type="submit"
+      [disabled]="!work.mine() || work.busy() || !form.controls.vote.value"
+    >
+      Save decision
+    </button>
+  </form>
+}

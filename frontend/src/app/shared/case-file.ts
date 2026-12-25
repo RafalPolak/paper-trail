@@ -1,14 +1,16 @@
 import { Component, inject, input, resource } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../api/api';
-import { getCase, getDocuments, listReviews, listVisits } from '../api/functions';
+import { getCase, getDocuments, listAppeals, listReviews, listVisits } from '../api/functions';
 import {
+  Appeal,
   CaseDetails,
   CaseNoteKind,
   DepartmentalReview,
   DocumentFolder,
   SiteVisit,
 } from '../api/models';
+import { AppealView } from './appeal-view';
 import { formatDateTime } from './dates';
 import { ErrorNotice } from './error-notice';
 import { DEPARTMENT_LABELS, PERMIT_DOCUMENT_LABELS } from './permit-labels';
@@ -22,16 +24,18 @@ export interface CaseFileData {
   folder: DocumentFolder;
   reviews: DepartmentalReview[];
   visits: SiteVisit[];
+  appeals: Appeal[];
 }
 
 export async function loadCaseFile(api: Api, applicationId: string): Promise<CaseFileData> {
-  const [details, folder, reviews, visits] = await Promise.all([
+  const [details, folder, reviews, visits, appeals] = await Promise.all([
     api.invoke(getCase, { applicationId }),
     api.invoke(getDocuments, { applicationId }),
     api.invoke(listReviews, { applicationId }),
     api.invoke(listVisits, { applicationId }),
+    api.invoke(listAppeals, { applicationId }),
   ]);
-  return { details, folder, reviews, visits };
+  return { details, folder, reviews, visits, appeals };
 }
 
 const NOTE_LABELS: Record<CaseNoteKind, string> = {
@@ -43,7 +47,7 @@ const NOTE_LABELS: Record<CaseNoteKind, string> = {
 /** Documents, reviews, visits and notes, for reading. */
 @Component({
   selector: 'pt-case-file',
-  imports: [StatusChip, StoredFile, VisitList],
+  imports: [AppealView, StatusChip, StoredFile, VisitList],
   templateUrl: './case-file.html',
   styleUrl: './case-file.scss',
 })
@@ -78,6 +82,10 @@ export class AttachedCaseFile {
 
   protected readonly file = resource({
     params: () => this.applicationId(),
-    loader: ({ params }) => loadCaseFile(this.api, params),
+    loader: async ({ params }) => {
+      const file = await loadCaseFile(this.api, params);
+      // The form itself shows an appeal that is still open.
+      return { ...file, appeals: file.appeals.filter((appeal) => appeal.outcome) };
+    },
   });
 }

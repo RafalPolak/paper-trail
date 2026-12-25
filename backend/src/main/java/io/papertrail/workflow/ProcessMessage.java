@@ -5,6 +5,8 @@ public enum ProcessMessage {
     PERMIT_APPLICATION_SUBMITTED("PermitApplicationSubmitted"),
     FEE_PAID("FeePaid"),
     APPLICATION_WITHDRAWN("ApplicationWithdrawn"),
+    APPEAL_FILED("AppealFiled"),
+    APPEAL_WITHDRAWN("AppealWithdrawn"),
     DOCUMENTS_RESUBMITTED("DocumentsResubmitted"),
     REMEDIATION_COMPLETED("RemediationCompleted");
 

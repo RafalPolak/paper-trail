@@ -12,7 +12,14 @@ const ENQUIRIES: Destination = { path: '/enquiries', label: 'My questions' };
 const PROFILE: Destination = { path: '/profile', label: 'My profile' };
 
 /** Who needs whole case files for their work. The backend checks the same roles. */
-const CASE_STAFF: Role[] = ['CLERK', 'DEPT_REVIEWER', 'CASE_OFFICER', 'SUPERVISOR'];
+const CASE_STAFF: Role[] = [
+  'CLERK',
+  'DEPT_REVIEWER',
+  'CASE_OFFICER',
+  'SUPERVISOR',
+  'APPEALS_BOARD',
+  'APPEALS_CHAIR',
+];
 
 /** Where this user can go. The first entry is where they start. */
 export function destinationsFor({ roles, groups }: Me): Destination[] {

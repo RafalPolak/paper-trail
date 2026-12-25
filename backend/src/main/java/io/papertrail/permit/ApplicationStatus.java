@@ -13,14 +13,17 @@ public enum ApplicationStatus {
     AWAITING_REMEDIATION,
     AWAITING_DECISION,
     APPROVED,
+    /** The applicant can still appeal. */
     REJECTED,
+    IN_APPEAL,
+    REJECTED_FINAL,
     REJECTED_INCOMPLETE,
     WITHDRAWN;
 
     /** Whether anything can still happen. */
     public boolean isOpen() {
         return switch (this) {
-            case CANCELLED_UNPAID, APPROVED, REJECTED, REJECTED_INCOMPLETE, WITHDRAWN -> false;
+            case CANCELLED_UNPAID, APPROVED, REJECTED_FINAL, REJECTED_INCOMPLETE, WITHDRAWN -> false;
             default -> true;
         };
     }

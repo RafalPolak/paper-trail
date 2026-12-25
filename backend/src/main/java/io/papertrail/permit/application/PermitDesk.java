@@ -14,6 +14,7 @@ import io.papertrail.shared.OfficeTime;
 import io.papertrail.shared.ProblemException;
 import io.papertrail.shared.RetryOnConflict;
 import io.papertrail.timeline.Timeline;
+import io.papertrail.workflow.Deadlines;
 import io.papertrail.workflow.Processes;
 import java.time.Clock;
 import java.util.List;
@@ -33,6 +34,7 @@ public class PermitDesk {
     private final Applicants applicants;
     private final Processes processes;
     private final Timeline timeline;
+    private final Deadlines deadlines;
     private final OfficeTime officeTime;
     private final PermitProperties properties;
     private final Clock clock;
@@ -42,6 +44,7 @@ public class PermitDesk {
             Applicants applicants,
             Processes processes,
             Timeline timeline,
+            Deadlines deadlines,
             OfficeTime officeTime,
             PermitProperties properties,
             Clock clock) {
@@ -49,6 +52,7 @@ public class PermitDesk {
         this.applicants = applicants;
         this.processes = processes;
         this.timeline = timeline;
+        this.deadlines = deadlines;
         this.officeTime = officeTime;
         this.properties = properties;
         this.clock = clock;
@@ -140,6 +144,9 @@ public class PermitDesk {
         var application = get(applicationId);
         var backInReview = application.status() != ApplicationStatus.IN_DOCUMENT_CHECK;
         application.moveTo(status);
+        if (status == ApplicationStatus.REJECTED) {
+            application.allowAppeal(deadlines.endOf("appealWindow"));
+        }
         // The review starts once. The second time only says that the inspectors are done.
         var type = status == ApplicationStatus.IN_REVIEW && backInReview ? "INSPECTION_FINISHED" : status.name();
         timeline.record(applicationId.toString(), type, Timeline.SYSTEM);

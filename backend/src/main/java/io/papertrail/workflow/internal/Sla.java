@@ -1,6 +1,8 @@
 package io.papertrail.workflow.internal;
 
+import io.papertrail.workflow.Deadlines;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Date;
 import java.util.Map;
 import java.util.Optional;
@@ -14,7 +16,7 @@ import org.springframework.stereotype.Component;
  */
 @Component("sla")
 @EnableConfigurationProperties(SlaProperties.class)
-public class Sla {
+public class Sla implements Deadlines {
 
     private final Map<String, Duration> durations;
 
@@ -29,7 +31,12 @@ public class Sla {
 
     /** For due dates of user tasks. */
     public Date dueDate(String name) {
-        return Date.from(ClockUtil.getCurrentTime().toInstant().plus(find(name)));
+        return Date.from(endOf(name));
+    }
+
+    @Override
+    public Instant endOf(String name) {
+        return ClockUtil.getCurrentTime().toInstant().plus(find(name));
     }
 
     private Duration find(String name) {

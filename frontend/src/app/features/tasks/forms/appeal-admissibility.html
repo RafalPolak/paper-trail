@@ -1,0 +1,51 @@
+@if (appeal(); as appeal) {
+  <section aria-labelledby="grounds-heading">
+    <h2 id="grounds-heading">Why the applicant objects</h2>
+    <p class="text">{{ appeal.grounds }}</p>
+    <h2>Why the application was rejected</h2>
+    <p class="text">{{ appeal.rejectionReason }}</p>
+    <p class="hint">
+      Rejected on {{ formatDateTime(appeal.rejectedAt) }}, appealed on
+      {{ formatDateTime(appeal.filedAt) }}
+    </p>
+    <h2>The project</h2>
+    <pt-project-facts [data]="appeal.data" [applicantName]="appeal.applicantName" />
+    <pt-attached-case-file [applicationId]="appeal.applicationId" />
+  </section>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <h2 id="verdict-heading">Is this appeal admissible?</h2>
+    <p class="hint">
+      It is if it objects to this rejection and gives a reason. Whether the reason is good is up to
+      the panel.
+    </p>
+    <mat-radio-group formControlName="verdict" aria-labelledby="verdict-heading" required>
+      <mat-radio-button value="admit">Yes, let a panel vote on it</mat-radio-button>
+      <mat-radio-button value="refuse">No, refuse it</mat-radio-button>
+    </mat-radio-group>
+    @if (form.controls.verdict.value === 'refuse') {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Why not?</mat-label>
+        <textarea
+          matInput
+          formControlName="reason"
+          rows="5"
+          required
+          [attr.maxlength]="limit"
+        ></textarea>
+        <mat-hint>The applicant reads this text. The rejection becomes final.</mat-hint>
+        <mat-error>Write at least 10 characters.</mat-error>
+      </mat-form-field>
+    }
+    @if (!work.mine()) {
+      <p class="hint">Claim the task to check the appeal.</p>
+    }
+    <button
+      matButton="filled"
+      type="submit"
+      [disabled]="!work.mine() || work.busy() || !form.controls.verdict.value"
+    >
+      Save
+    </button>
+  </form>
+}

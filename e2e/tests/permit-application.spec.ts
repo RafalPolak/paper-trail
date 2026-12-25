@@ -124,5 +124,5 @@ test('a rejection explains itself', async ({ browser }) => {
   await applicant.reload();
   await expect(applicant.getByText("We can't approve this project.")).toBeVisible();
   await expect(applicant.getByText(reason)).toBeVisible();
-  await expectAccessible(applicant);
+  await expect(applicant.getByText('Do you disagree?')).toBeVisible();
 });

@@ -41,6 +41,15 @@ describe('AttachedCaseFile', () => {
         },
       ],
       visits: [{ number: 1, visitAt: '2026-06-05T10:00:00Z', outcome: 'PASS', report: 'Fine.' }],
+      appeals: [
+        {
+          grounds: 'The first inspector was wrong.',
+          filedAt: '2026-06-08T10:00:00Z',
+          outcome: 'REMANDED',
+          reasons: [],
+          votes: [],
+        },
+      ],
     });
     await settle();
 
@@ -49,10 +58,11 @@ describe('AttachedCaseFile', () => {
     expect(warning.textContent).toContain('Wait for the dam.');
     expect(warning.classList).not.toContain('quiet');
     expect(reassurance.classList).toContain('quiet');
-    expect(element.querySelector('.good')?.textContent).toBe('Approve');
-    expect(element.querySelector('.bad')?.textContent).toBe('Reject');
+    expect(element.querySelector('ul .good')?.textContent).toBe('Approve');
+    expect(element.querySelector('ul .bad')?.textContent).toBe('Reject');
     expect(element.textContent).toContain('hannah');
     expect(element.querySelector('pt-visit-list')?.textContent).toContain('Fine.');
+    expect(element.querySelector('pt-appeal-view')?.textContent).toContain('inspector was wrong');
     expect(element.querySelector('pt-stored-file')?.textContent).toContain('plan.pdf');
     expect(element.textContent).toContain('Not sent yet');
     expect(element.querySelector('a')?.getAttribute('href')).toBe('/cases/a1');
@@ -60,7 +70,12 @@ describe('AttachedCaseFile', () => {
 
   it('leaves out what is not there yet', async () => {
     const { element, http, settle } = render(AttachedCaseFile, { applicationId: 'a1' });
-    answerCaseFile(http);
+    // An open appeal is shown by the form next to it.
+    answerCaseFile(http, {
+      appeals: [
+        { grounds: 'Look again.', filedAt: '2026-06-08T10:00:00Z', reasons: [], votes: [] },
+      ],
+    });
     await settle();
 
     expect([...element.querySelectorAll('h2')].map((h) => h.textContent)).toEqual(['Documents']);

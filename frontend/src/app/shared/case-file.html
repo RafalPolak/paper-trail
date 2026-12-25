@@ -6,6 +6,11 @@
   </div>
 }
 
+@for (appeal of file().appeals; track appeal.filedAt) {
+  <h2>Appeal</h2>
+  <pt-appeal-view [appeal]="appeal" />
+}
+
 @if (file().reviews.length > 0) {
   <h2>What the departments think</h2>
   <ul>

@@ -1,5 +1,6 @@
 import {
   ApplicationStatus,
+  AppealVote,
   Department,
   PermitDocumentType,
   PermitType,
@@ -32,6 +33,13 @@ export const RISK_LABELS: Record<RiskLevel, string> = {
   HIGH: 'High',
 };
 
+/** What a vote on an appeal means for the project. */
+export const VOTE_LABELS: Record<AppealVote, string> = {
+  UPHOLD: 'Approve the project after all',
+  DISMISS: 'Keep the rejection',
+  REMAND: 'Let a case officer decide again',
+};
+
 export const PERMIT_DOCUMENT_LABELS: Record<PermitDocumentType, string> = {
   SITE_PLAN: 'Site plan',
   FLOOR_PLAN: 'Floor plan',
@@ -53,6 +61,8 @@ export const STATUS_LABELS: Record<ApplicationStatus, { label: string; tone: Ton
   AWAITING_DECISION: { label: 'Ready to decide', tone: 'good' },
   APPROVED: { label: 'Approved', tone: 'good' },
   REJECTED: { label: 'Rejected', tone: 'bad' },
+  IN_APPEAL: { label: 'In appeal', tone: 'neutral' },
+  REJECTED_FINAL: { label: 'Rejected', tone: 'bad' },
   WITHDRAWN: { label: 'Withdrawn', tone: 'neutral' },
   REJECTED_INCOMPLETE: { label: 'Rejected', tone: 'bad' },
 };

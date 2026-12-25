@@ -1,5 +1,6 @@
 package io.papertrail.permit;
 
+import io.papertrail.identity.CurrentUser;
 import io.papertrail.shared.ProblemException;
 import java.util.Collection;
 import java.util.List;
@@ -34,6 +35,11 @@ public interface PermitCases {
         return findCase(applicationId)
                 .filter(found -> found.status() != ApplicationStatus.DRAFT)
                 .orElseThrow(PermitCases::notFound);
+    }
+
+    /** For pages that applicants and staff share. */
+    default PermitCase getVisible(UUID applicationId, CurrentUser user) {
+        return user.isCaseStaff() ? getSubmitted(applicationId) : getOwn(applicationId, user.username());
     }
 
     private static ProblemException notFound() {

@@ -25,6 +25,8 @@ tags:
     description: Visits to the site (process P4)
   - name: Payments
     description: The fee of an application. The payment provider is simulated, no real money moves.
+  - name: Appeals
+    description: Objections to a rejection, decided by a panel (process P6)
   - name: Reviews
     description: What the departments think of a project
   - name: Cases
@@ -337,6 +339,64 @@ paths:
       responses:
         '204':
           description: The application is withdrawn
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/applications/{applicationId}/appeals:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      tags: [Appeals]
+      operationId: listAppeals
+      summary: The appeal against the rejection. Empty if there is none, because there is at most one.
+      responses:
+        '200':
+          description: The appeal, for the applicant and for staff
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 1
+                items:
+                  $ref: '#/components/schemas/Appeal'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Appeals]
+      operationId: fileAppeal
+      summary: Object to a rejection. That is possible once for each application.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAppeal'
+      responses:
+        '204':
+          description: A clerk checks whether the appeal is admissible
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/applications/{applicationId}/appeals/withdrawal:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [Appeals]
+      operationId: withdrawAppeal
+      summary: Take the appeal back, which makes the rejection final
+      responses:
+        '204':
+          description: The appeal is withdrawn
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -880,6 +940,8 @@ components:
         - AWAITING_DECISION
         - APPROVED
         - REJECTED
+        - IN_APPEAL
+        - REJECTED_FINAL
         - REJECTED_INCOMPLETE
         - WITHDRAWN
     Application:
@@ -934,6 +996,10 @@ components:
         decisionReason:
           type: string
           description: What the case officer wrote to the applicant
+        appealUntil:
+          type: string
+          format: date-time
+          description: The applicant can appeal until then. Missing if that isn't possible, or not any more.
         permit:
           $ref: '#/components/schemas/Permit'
         timeline:
@@ -1461,6 +1527,174 @@ components:
           minLength: 10
           maxLength: 1000
           description: For whoever decides the application. Only staff read it.
+    NewAppeal:
+      type: object
+      required: [grounds]
+      properties:
+        grounds:
+          type: string
+          minLength: 20
+          maxLength: 4000
+          description: Why the decision is wrong
+    AppealOutcome:
+      type: string
+      enum: [UPHELD, DISMISSED, REMANDED, INADMISSIBLE, WITHDRAWN]
+      description: >-
+        UPHELD means the project is approved after all, REMANDED that a case
+        officer decides again. In all other cases the rejection is final.
+    AppealVote:
+      type: string
+      enum: [UPHOLD, DISMISS, REMAND]
+    CastVote:
+      type: object
+      required: [member, vote, reason, castAt]
+      properties:
+        member:
+          type: string
+        vote:
+          $ref: '#/components/schemas/AppealVote'
+        reason:
+          type: string
+        castAt:
+          type: string
+          format: date-time
+    Appeal:
+      type: object
+      required: [grounds, filedAt, reasons, votes]
+      properties:
+        grounds:
+          type: string
+        filedAt:
+          type: string
+          format: date-time
+        outcome:
+          $ref: '#/components/schemas/AppealOutcome'
+        decidedAt:
+          type: string
+          format: date-time
+        reasons:
+          type: array
+          description: Why it was decided like this. Empty until then.
+          items:
+            type: string
+        votes:
+          type: array
+          description: Who voted how. Only staff see it, and only after the decision.
+          items:
+            $ref: '#/components/schemas/CastVote'
+    AppealAdmissibilityContext:
+      type: object
+      required: [formKey, applicationId, applicantName, data, grounds, rejectionReason, filedAt, rejectedAt]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:appeal-admissibility']
+        applicationId:
+          type: string
+          format: uuid
+        applicantName:
+          type: string
+        data:
+          $ref: '#/components/schemas/ApplicationData'
+        grounds:
+          type: string
+          description: Why the applicant objects
+        rejectionReason:
+          type: string
+          description: What the applicant objects to
+        filedAt:
+          type: string
+          format: date-time
+        rejectedAt:
+          type: string
+          format: date-time
+    AppealAdmissibilitySubmission:
+      type: object
+      required: [formKey, admissible]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:appeal-admissibility']
+        admissible:
+          type: boolean
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 4000
+          description: Required when the appeal is not admissible. The applicant reads it.
+    PanelVoteContext:
+      type: object
+      required: [formKey, applicationId, applicantName, data, grounds, rejectionReason]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:panel-vote']
+        applicationId:
+          type: string
+          format: uuid
+        applicantName:
+          type: string
+        data:
+          $ref: '#/components/schemas/ApplicationData'
+        grounds:
+          type: string
+          description: Why the applicant objects
+        rejectionReason:
+          type: string
+          description: What the applicant objects to
+    PanelVoteSubmission:
+      type: object
+      required: [formKey, vote, reason]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:panel-vote']
+        vote:
+          $ref: '#/components/schemas/AppealVote'
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 4000
+          description: The applicant reads it, but not who wrote it.
+    ChairDecisionContext:
+      type: object
+      required: [formKey, applicationId, applicantName, data, grounds, rejectionReason, votes]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:chair-decision']
+        applicationId:
+          type: string
+          format: uuid
+        applicantName:
+          type: string
+        data:
+          $ref: '#/components/schemas/ApplicationData'
+        grounds:
+          type: string
+          description: Why the applicant objects
+        rejectionReason:
+          type: string
+          description: What the applicant objects to
+        votes:
+          type: array
+          description: Votes that arrived in time
+          items:
+            $ref: '#/components/schemas/CastVote'
+    ChairDecisionSubmission:
+      type: object
+      required: [formKey, vote, reason]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:chair-decision']
+        vote:
+          $ref: '#/components/schemas/AppealVote'
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 4000
+          description: The applicant reads it.
     NewEnquiry:
       type: object
       required: [subject, question]
@@ -1592,6 +1826,9 @@ components:
         - $ref: '#/components/schemas/SupervisorSignoffContext'
         - $ref: '#/components/schemas/ReviewOverdueCaseContext'
         - $ref: '#/components/schemas/AssessMoratoriumContext'
+        - $ref: '#/components/schemas/AppealAdmissibilityContext'
+        - $ref: '#/components/schemas/PanelVoteContext'
+        - $ref: '#/components/schemas/ChairDecisionContext'
       discriminator:
         propertyName: formKey
         mapping:
@@ -1604,6 +1841,9 @@ components:
           'pt:supervisor-signoff': '#/components/schemas/SupervisorSignoffContext'
           'pt:review-overdue-case': '#/components/schemas/ReviewOverdueCaseContext'
           'pt:assess-moratorium': '#/components/schemas/AssessMoratoriumContext'
+          'pt:appeal-admissibility': '#/components/schemas/AppealAdmissibilityContext'
+          'pt:panel-vote': '#/components/schemas/PanelVoteContext'
+          'pt:chair-decision': '#/components/schemas/ChairDecisionContext'
           'pt:verify-documents': '#/components/schemas/VerifyDocumentsContext'
           'pt:verify-identity': '#/components/schemas/VerifyIdentityContext'
           'pt:answer-enquiry': '#/components/schemas/AnswerEnquiryContext'
@@ -1636,6 +1876,9 @@ components:
         - $ref: '#/components/schemas/SupervisorSignoffSubmission'
         - $ref: '#/components/schemas/ReviewOverdueCaseSubmission'
         - $ref: '#/components/schemas/AssessMoratoriumSubmission'
+        - $ref: '#/components/schemas/AppealAdmissibilitySubmission'
+        - $ref: '#/components/schemas/PanelVoteSubmission'
+        - $ref: '#/components/schemas/ChairDecisionSubmission'
       discriminator:
         propertyName: formKey
         mapping:
@@ -1648,6 +1891,9 @@ components:
           'pt:supervisor-signoff': '#/components/schemas/SupervisorSignoffSubmission'
           'pt:review-overdue-case': '#/components/schemas/ReviewOverdueCaseSubmission'
           'pt:assess-moratorium': '#/components/schemas/AssessMoratoriumSubmission'
+          'pt:appeal-admissibility': '#/components/schemas/AppealAdmissibilitySubmission'
+          'pt:panel-vote': '#/components/schemas/PanelVoteSubmission'
+          'pt:chair-decision': '#/components/schemas/ChairDecisionSubmission'
           'pt:verify-documents': '#/components/schemas/VerifyDocumentsSubmission'
           'pt:verify-identity': '#/components/schemas/VerifyIdentitySubmission'
           'pt:answer-enquiry': '#/components/schemas/AnswerEnquirySubmission'

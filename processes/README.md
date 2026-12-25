@@ -24,6 +24,7 @@ The first group is checked by `npm run lint`. The backend refuses to start if a 
 - Form keys look like `pt:verify-documents`.
 - Expressions only call named beans. No scripts.
 - Steps with an external side effect, such as sending an email, are marked *Asynchronous before*. On a compensation handler the engine ignores that, so mark the event that triggers it.
+- A vote or review by several people starts with all its counters set. Two people who finish at the same moment then collide, and one of them repeats, instead of both missing the result of the other.
 - A step that exists several times in one case has a local variable `topic`. For a multi-instance step, that is the name of its element variable. Input parameters can't read the element variable.
 - A status change is an intermediate event with a milestone listener ([ADR-008](../docs/adr/008-milestones.md)).
 - Never put an email in front of the event that waits for its answer. Run both in parallel.

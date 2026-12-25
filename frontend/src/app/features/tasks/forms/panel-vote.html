@@ -1,0 +1,42 @@
+@if (appeal(); as appeal) {
+  <section aria-labelledby="grounds-heading">
+    <h2 id="grounds-heading">Why the applicant objects</h2>
+    <p class="text">{{ appeal.grounds }}</p>
+    <h2>Why the application was rejected</h2>
+    <p class="text">{{ appeal.rejectionReason }}</p>
+    <h2>The project</h2>
+    <pt-project-facts [data]="appeal.data" [applicantName]="appeal.applicantName" />
+    <pt-attached-case-file [applicationId]="appeal.applicationId" />
+  </section>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <h2 id="vote-heading">What should happen?</h2>
+    <p class="hint">
+      Three people vote, and two equal votes decide. Nobody sees your vote before that.
+    </p>
+    <mat-radio-group formControlName="vote" aria-labelledby="vote-heading" required>
+      @for (choice of choices; track choice[0]) {
+        <mat-radio-button [value]="choice[0]">{{ choice[1] }}</mat-radio-button>
+      }
+    </mat-radio-group>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Why?</mat-label>
+      <textarea
+        matInput
+        formControlName="reason"
+        rows="5"
+        required
+        [attr.maxlength]="limit"
+      ></textarea>
+      <mat-hint>The applicant may read this text, but not who wrote it.</mat-hint>
+      <mat-error>Write at least 10 characters.</mat-error>
+    </mat-form-field>
+    <button
+      matButton="filled"
+      type="submit"
+      [disabled]="!work.mine() || work.busy() || !form.controls.vote.value"
+    >
+      Save vote
+    </button>
+  </form>
+}

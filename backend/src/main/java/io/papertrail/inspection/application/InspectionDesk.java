@@ -96,10 +96,7 @@ public class InspectionDesk {
 
     @Transactional(readOnly = true)
     public List<Visit> findVisible(UUID applicationId, CurrentUser user) {
-        var visible = user.isCaseStaff()
-                ? permitCases.getSubmitted(applicationId)
-                : permitCases.getOwn(applicationId, user.username());
-        return findAll(visible.id());
+        return findAll(permitCases.getVisible(applicationId, user).id());
     }
 
     // ---- The process, in the background

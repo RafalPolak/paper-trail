@@ -84,6 +84,7 @@ class ApplicationController implements ApplicationsApi {
                         history)
                 .fee(application.terms().map(Terms::fee).orElse(null))
                 .decisionReason(application.announcedDecision().map(Decision::reason).orElse(null))
+                .appealUntil(application.appealUntil().map(until -> until.atOffset(ZoneOffset.UTC)).orElse(null))
                 .permit(application.permit().map(PermitCaseMapper::toApi).orElse(null)));
     }
 

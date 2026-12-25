@@ -7,9 +7,11 @@ import static io.papertrail.permit.ApplicationStatus.AWAITING_INSPECTION;
 import static io.papertrail.permit.ApplicationStatus.AWAITING_PAYMENT;
 import static io.papertrail.permit.ApplicationStatus.AWAITING_REMEDIATION;
 import static io.papertrail.permit.ApplicationStatus.CANCELLED_UNPAID;
+import static io.papertrail.permit.ApplicationStatus.IN_APPEAL;
 import static io.papertrail.permit.ApplicationStatus.IN_DOCUMENT_CHECK;
 import static io.papertrail.permit.ApplicationStatus.IN_REVIEW;
 import static io.papertrail.permit.ApplicationStatus.REJECTED;
+import static io.papertrail.permit.ApplicationStatus.REJECTED_FINAL;
 import static io.papertrail.permit.ApplicationStatus.REJECTED_INCOMPLETE;
 import static io.papertrail.permit.ApplicationStatus.SUBMITTED;
 import static io.papertrail.permit.ApplicationStatus.WITHDRAWN;
@@ -61,6 +63,8 @@ public class PermitApplication {
     /** Null until someone decides. While a second signature is missing, applicants may not see it. */
     @Embedded
     private Decision decision;
+
+    private Instant appealUntil;
 
     @Embedded
     private Permit permit;
@@ -121,7 +125,9 @@ public class PermitApplication {
             case AWAITING_INSPECTION -> Set.of(AWAITING_REMEDIATION, IN_REVIEW, WITHDRAWN);
             case AWAITING_REMEDIATION -> Set.of(AWAITING_INSPECTION, IN_REVIEW, WITHDRAWN);
             case AWAITING_DECISION -> Set.of(APPROVED, REJECTED);
-            case APPROVED, REJECTED, REJECTED_INCOMPLETE, CANCELLED_UNPAID, WITHDRAWN -> Set.of();
+            case REJECTED -> Set.of(IN_APPEAL, REJECTED_FINAL);
+            case IN_APPEAL -> Set.of(APPROVED, AWAITING_DECISION, REJECTED_FINAL);
+            case APPROVED, REJECTED_FINAL, REJECTED_INCOMPLETE, CANCELLED_UNPAID, WITHDRAWN -> Set.of();
         };
     }
 
@@ -136,6 +142,15 @@ public class PermitApplication {
     /** A supervisor confirms the approval, or refuses it. */
     public void sign(boolean confirmed, String refusal, String supervisor) {
         decision = decision.sign(confirmed, refusal, supervisor);
+    }
+
+    public void allowAppeal(Instant until) {
+        appealUntil = until;
+    }
+
+    /** Empty if an appeal isn't possible, or not any more. */
+    public Optional<Instant> appealUntil() {
+        return Optional.ofNullable(appealUntil).filter(until -> status == REJECTED);
     }
 
     /** @param number running number, becomes part of the number on the permit */
@@ -188,7 +203,10 @@ public class PermitApplication {
 
     /** The decision as soon as the applicant may know it. */
     public Optional<Decision> announcedDecision() {
-        return decision().filter(made -> !status.isOpen());
+        // After an appeal, a rejected project may be approved, or wait for another decision.
+        return decision().filter(made -> made.approved()
+                ? status == APPROVED
+                : Set.of(REJECTED, IN_APPEAL, REJECTED_FINAL).contains(status));
     }
 
     public Optional<Permit> permit() {

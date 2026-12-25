@@ -67,7 +67,8 @@
         }
         @case ('AWAITING_DECISION') {
           <pt-state-notice tone="good" heading="We have everything we need.">
-            A case officer decides on your application next.
+            A case officer decides on your application
+            {{ page.value().appeals.length > 0 ? 'again' : 'next' }}.
           </pt-state-notice>
         }
         @case ('APPROVED') {
@@ -88,6 +89,20 @@
             <p>{{ page.value().decisionReason }}</p>
           </pt-state-notice>
         }
+        @case ('IN_APPEAL') {
+          <pt-state-notice heading="We are looking at your appeal.">
+            <p>
+              A clerk first checks whether it is admissible. Then three people who had nothing to do
+              with the decision vote on it. We tell you the result by email.
+            </p>
+          </pt-state-notice>
+        }
+        @case ('REJECTED_FINAL') {
+          <pt-state-notice tone="bad" heading="This project is not approved.">
+            <p>{{ page.value().decisionReason }}</p>
+            <p>The decision is final.</p>
+          </pt-state-notice>
+        }
         @case ('WITHDRAWN') {
           <pt-state-notice heading="You withdrew this application.">
             <p>If you had already paid the fee, you get it back.</p>
@@ -98,6 +113,29 @@
             <p>We didn't receive all the documents we need. You are welcome to apply again.</p>
           </pt-state-notice>
         }
+      }
+
+      @if (page.value().appealUntil; as until) {
+        <section aria-labelledby="appeal-heading">
+          <h2 id="appeal-heading">Do you disagree?</h2>
+          <pt-appeal-form [applicationId]="application.id" [until]="until" (sent)="page.reload()" />
+        </section>
+      }
+      @for (appeal of page.value().appeals; track appeal.filedAt) {
+        <section aria-labelledby="appeal-heading">
+          <h2 id="appeal-heading">Your appeal</h2>
+          <pt-appeal-view [appeal]="appeal" />
+          @if (application.status === 'IN_APPEAL') {
+            <pt-confirm-action
+              label="Withdraw appeal"
+              confirmLabel="Yes, withdraw the appeal"
+              [busy]="busy()"
+              (confirmed)="withdrawAppeal()"
+            >
+              <p>The rejection then becomes final. You can't appeal a second time.</p>
+            </pt-confirm-action>
+          }
+        </section>
       }
 
       @if (page.value().visits.length > 0) {
@@ -175,29 +213,17 @@
       @if (page.value().withdrawable) {
         <section aria-labelledby="withdraw-heading">
           <h2 id="withdraw-heading">Changed your mind?</h2>
-          @if (withdrawing()) {
+          <pt-confirm-action
+            label="Withdraw application"
+            confirmLabel="Yes, withdraw it"
+            [busy]="busy()"
+            (confirmed)="withdraw()"
+          >
             <p>
               We stop working on this application, and you can't bring it back. If you have paid the
               fee, you get it back.
             </p>
-            <div class="actions">
-              <button matButton="filled" type="button" [disabled]="busy()" (click)="withdraw()">
-                Yes, withdraw it
-              </button>
-              <button
-                matButton="outlined"
-                type="button"
-                [disabled]="busy()"
-                (click)="withdrawing.set(false)"
-              >
-                Keep it
-              </button>
-            </div>
-          } @else {
-            <button matButton="outlined" type="button" (click)="withdrawing.set(true)">
-              Withdraw application
-            </button>
-          }
+          </pt-confirm-action>
         </section>
       }
     </div>

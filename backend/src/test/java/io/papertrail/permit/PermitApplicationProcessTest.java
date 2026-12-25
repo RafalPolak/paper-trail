@@ -22,6 +22,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.task.IdentityLink;
@@ -35,11 +37,12 @@ class PermitApplicationProcessTest {
     private static final String CASE = "application-1";
     private static final String DOCUMENT_CHECK = "pt-document-check";
     private static final String INSPECTION = "pt-site-inspection";
+    private static final String APPEAL = "pt-appeal";
     private static final Duration LATER = Duration.ofDays(2);
 
     @RegisterExtension
     static final ProcessTestEngine engine =
-            ProcessTestEngine.withCoverageGateAndStubs(DOCUMENT_CHECK, INSPECTION);
+            ProcessTestEngine.withCoverageGateAndStubs(DOCUMENT_CHECK, INSPECTION, APPEAL);
 
     private final JavaDelegate recordTerms = engine.mockDelegate("recordTerms");
     private final JavaDelegate sendFeeRequest = engine.mockDelegate("sendFeeRequest");
@@ -52,6 +55,8 @@ class PermitApplicationProcessTest {
     private final JavaDelegate issuePermit = engine.mockDelegate("issuePermit");
     private final JavaDelegate sendApproval = engine.mockDelegate("sendApproval");
     private final JavaDelegate sendRejection = engine.mockDelegate("sendRejection");
+    private final JavaDelegate sendRemand = engine.mockDelegate("sendRemand");
+    private final JavaDelegate sendFinalRejection = engine.mockDelegate("sendFinalRejection");
     private final RecordedMilestones milestones = new RecordedMilestones();
 
     @BeforeEach
@@ -154,15 +159,80 @@ class PermitApplicationProcessTest {
         assertThat(milestones.all()).endsWith("REJECTED").doesNotContain("APPROVED");
     }
 
+    // ---- After a rejection
+
     @Test
-    void theApplicantHearsAboutARejection() throws Exception {
+    void aRejectionIsFinalWhenNobodyAppealsInTime() throws Exception {
         var application = readyToDecide();
 
         decide(application, false, false);
         execute(job("Task_NotifyRejection", application));
 
         verify(sendRejection).execute(any());
-        assertThat(application).isEnded().hasPassed("Event_ApplicationRejected").hasNotPassed("Task_SignOff");
+        assertThat(application).hasPassed("Event_RejectionExplained").isWaitingAt("Gateway_AppealOrDeadline");
+        engine.passTime(LATER, "Event_AppealWindowClosed");
+        execute(job("Task_NotifyFinalRejection", application));
+        verify(sendFinalRejection).execute(any());
+        assertThat(application).isEnded().hasPassed("Event_FinallyRejected").hasNotPassed("Task_SignOff");
+        assertThat(milestones.all()).endsWith("AWAITING_DECISION", "REJECTED", "REJECTED_FINAL");
+    }
+
+    @Test
+    void anUnsentRejectionDoesNotHoldUpTheAppeal() {
+        var application = appealing();
+
+        assertThat(application).calledProcessInstance(APPEAL).hasBusinessKey(CASE);
+        assertThat(application).isWaitingAt("Task_NotifyRejection", "Task_Appeal");
+    }
+
+    @Test
+    void aSuccessfulAppealLeadsToAPermit() throws Exception {
+        var application = appealing();
+
+        engine.finishStub(APPEAL, Map.of("appealOutcome", "UPHELD"));
+
+        verify(issuePermit).execute(any());
+        assertThat(application).isWaitingAt("Task_NotifyApproval");
+        assertThat(milestones.all()).endsWith("REJECTED", "APPROVED");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"DISMISSED", "INADMISSIBLE", "WITHDRAWN"})
+    void anAppealWithoutSuccessMakesTheRejectionFinal(String outcome) {
+        var application = appealing();
+
+        engine.finishStub(APPEAL, Map.of("appealOutcome", outcome));
+        execute(job("Task_NotifyFinalRejection", application));
+
+        assertThat(application).isEnded();
+        assertThat(milestones.all()).endsWith("REJECTED", "REJECTED_FINAL");
+    }
+
+    @Test
+    void theSecondDecisionIsFinal() throws Exception {
+        var application = appealing();
+
+        engine.finishStub(APPEAL, Map.of("appealOutcome", "REMANDED"));
+        execute(job("Task_NotifyRemand", application));
+        verify(sendRemand).execute(any());
+        assertThat(application).hasPassed("Event_RemandExplained").isWaitingAt("Task_DecideApplication");
+        decide(application, false, false);
+
+        assertThat(application).hasPassedInOrder("Event_Rejected", "Event_RejectedForGood");
+        assertThat(application).isWaitingAt("Task_NotifyFinalRejection").isNotWaitingAt("Gateway_AppealOrDeadline");
+        assertThat(milestones.all())
+                .endsWith("REJECTED", "AWAITING_DECISION", "REJECTED", "REJECTED_FINAL");
+    }
+
+    @Test
+    void theSecondDecisionCanBeAnApproval() {
+        var application = appealing();
+        engine.finishStub(APPEAL, Map.of("appealOutcome", "REMANDED"));
+
+        decide(application, true, false);
+        execute(job("Task_NotifyApproval", application));
+
+        assertThat(application).isEnded().hasPassed("Event_PermitIssued");
     }
 
     // ---- The fee
@@ -281,8 +351,8 @@ class PermitApplicationProcessTest {
         var application = readyToDecide();
         engine.passTime(LATER, "Event_CaseOverdue");
 
-        decide(application, false, false);
-        execute(job("Task_NotifyRejection", application));
+        decide(application, true, false);
+        execute(job("Task_NotifyApproval", application));
 
         assertThat(application).isEnded();
     }
@@ -342,6 +412,13 @@ class PermitApplicationProcessTest {
         var application = submit(renovation());
         pay();
         engine.finishStub(DOCUMENT_CHECK);
+        return application;
+    }
+
+    private static ProcessInstance appealing() {
+        var application = readyToDecide();
+        decide(application, false, false);
+        correlate("AppealFiled");
         return application;
     }
 

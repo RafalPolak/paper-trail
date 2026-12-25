@@ -98,7 +98,12 @@ public final class ProcessTestEngine
 
     /** Lets the running stub of this process end normally. */
     public void finishStub(String processKey) {
-        coverage.getProcessEngine().getTaskService().complete(stubTask(processKey));
+        finishStub(processKey, Map.of());
+    }
+
+    /** Lets the running stub of this process end normally and return these variables. */
+    public void finishStub(String processKey, Map<String, Object> variables) {
+        coverage.getProcessEngine().getTaskService().complete(stubTask(processKey), variables);
     }
 
     /** Lets the running stub of this process end with a BPMN error. */

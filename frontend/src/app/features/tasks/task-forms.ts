@@ -24,4 +24,8 @@ export const TASK_FORMS: Record<TaskSubmission['formKey'], () => Promise<Type<un
   'pt:review-overdue-case': () =>
     import('./forms/review-overdue-case').then((m) => m.ReviewOverdueCase),
   'pt:assess-moratorium': () => import('./forms/assess-moratorium').then((m) => m.AssessMoratorium),
+  'pt:appeal-admissibility': () =>
+    import('./forms/appeal-admissibility').then((m) => m.AppealAdmissibility),
+  'pt:panel-vote': () => import('./forms/panel-vote').then((m) => m.PanelVote),
+  'pt:chair-decision': () => import('./forms/chair-decision').then((m) => m.ChairDecision),
 };

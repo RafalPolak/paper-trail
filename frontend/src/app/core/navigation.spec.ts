@@ -8,6 +8,10 @@ describe('destinationsFor', () => {
   it('sends staff to the inbox and applicants to their questions', () => {
     expect(paths({ groups: ['engineers'], roles: ['ENGINEER'] })).toEqual(['/inbox']);
     expect(paths({ groups: ['clerks'], roles: ['CLERK'] })).toEqual(['/inbox', '/cases']);
+    expect(paths({ groups: ['appeals-board'], roles: ['APPEALS_BOARD'] })).toEqual([
+      '/inbox',
+      '/cases',
+    ]);
     expect(paths({ groups: [], roles: ['APPLICANT'] })).toEqual([
       '/applications',
       '/enquiries',

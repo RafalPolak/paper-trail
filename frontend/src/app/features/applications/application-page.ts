@@ -7,12 +7,16 @@ import {
   getApplication,
   getDocuments,
   getMyProfile,
+  listAppeals,
   listVisits,
   payFee,
   resubmitDocuments,
   submitApplication,
+  withdrawAppeal,
   withdrawApplication,
 } from '../../api/functions';
+import { AppealView } from '../../shared/appeal-view';
+import { ConfirmAction } from '../../shared/confirm-action';
 import { formatDate } from '../../shared/dates';
 import { ErrorNotice } from '../../shared/error-notice';
 import { formatEuros } from '../../shared/money';
@@ -22,11 +26,15 @@ import { StateNotice } from '../../shared/state-notice';
 import { StatusChip } from '../../shared/status-chip';
 import { Trail } from '../../shared/trail';
 import { VisitList } from '../../shared/visit-list';
+import { AppealForm } from './appeal-form';
 import { DocumentUpload } from './document-upload';
 
 @Component({
   selector: 'pt-application-page',
   imports: [
+    AppealForm,
+    AppealView,
+    ConfirmAction,
     DocumentUpload,
     ErrorNotice,
     MatButton,
@@ -49,16 +57,17 @@ export class ApplicationPage {
   protected readonly page = resource({
     params: () => this.applicationId(),
     loader: async ({ params: applicationId }) => {
-      const [details, folder, visits] = await Promise.all([
+      const [details, folder, visits, appeals] = await Promise.all([
         this.api.invoke(getApplication, { applicationId }),
         this.api.invoke(getDocuments, { applicationId }),
         this.api.invoke(listVisits, { applicationId }),
+        this.api.invoke(listAppeals, { applicationId }),
       ]);
       // Only drafts need to know whether the applicant may submit them.
       const verified =
         details.application.status !== 'DRAFT' ||
         (await this.api.invoke(getMyProfile)).status === 'VERIFIED';
-      return { ...details, folder, visits, verified };
+      return { ...details, folder, visits, appeals, verified };
     },
   });
 
@@ -66,8 +75,6 @@ export class ApplicationPage {
     () => this.page.value()?.folder.slots.filter((slot) => slot.needed).length ?? 0,
   );
   protected readonly busy = signal(false);
-  /** Withdrawing can't be undone, so it takes a second click. */
-  protected readonly withdrawing = signal(false);
   protected readonly error = signal<unknown>(undefined);
   protected readonly formatDate = formatDate;
   protected readonly formatEuros = formatEuros;
@@ -94,6 +101,10 @@ export class ApplicationPage {
     return this.run(() =>
       this.api.invoke(withdrawApplication, { applicationId: this.applicationId() }),
     );
+  }
+
+  protected withdrawAppeal(): Promise<void> {
+    return this.run(() => this.api.invoke(withdrawAppeal, { applicationId: this.applicationId() }));
   }
 
   protected reportRepairs(): Promise<void> {

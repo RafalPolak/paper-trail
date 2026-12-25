@@ -15,6 +15,10 @@ papertrail:
     departmentalReview: 5m
     decision: 5m
     signOff: 5m
+    appealWindow: 10m
+    appealAdmissibility: 5m
+    voting: 5m
+    chairDecision: 5m
     caseSla: 15m
     overdueReview: 5m
     moratoriumAssessment: 5m

@@ -8,9 +8,11 @@ import static io.papertrail.permit.ApplicationStatus.AWAITING_PAYMENT;
 import static io.papertrail.permit.ApplicationStatus.AWAITING_REMEDIATION;
 import static io.papertrail.permit.ApplicationStatus.CANCELLED_UNPAID;
 import static io.papertrail.permit.ApplicationStatus.DRAFT;
+import static io.papertrail.permit.ApplicationStatus.IN_APPEAL;
 import static io.papertrail.permit.ApplicationStatus.IN_DOCUMENT_CHECK;
 import static io.papertrail.permit.ApplicationStatus.IN_REVIEW;
 import static io.papertrail.permit.ApplicationStatus.REJECTED;
+import static io.papertrail.permit.ApplicationStatus.REJECTED_FINAL;
 import static io.papertrail.permit.ApplicationStatus.REJECTED_INCOMPLETE;
 import static io.papertrail.permit.ApplicationStatus.SUBMITTED;
 import static io.papertrail.permit.ApplicationStatus.WITHDRAWN;
@@ -18,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.papertrail.permit.ApplicationStatus;
+import io.papertrail.permit.Decision;
 import io.papertrail.permit.Permit;
 import io.papertrail.permit.PermitType;
 import io.papertrail.permit.ProjectData;
@@ -141,7 +144,7 @@ class PermitApplicationTest {
 
         assertThatThrownBy(() -> application.moveTo(IN_DOCUMENT_CHECK)).hasMessageContaining("CANCELLED_UNPAID");
         assertThat(Arrays.stream(ApplicationStatus.values()).filter(status -> !status.isOpen()))
-                .containsExactlyInAnyOrder(APPROVED, REJECTED, REJECTED_INCOMPLETE, CANCELLED_UNPAID, WITHDRAWN);
+                .containsExactlyInAnyOrder(APPROVED, REJECTED_FINAL, REJECTED_INCOMPLETE, CANCELLED_UNPAID, WITHDRAWN);
     }
 
     @Test
@@ -158,6 +161,43 @@ class PermitApplicationTest {
             assertThat(decision.approved()).isFalse();
             assertThat(decision.reason()).isEqualTo("The river is too close.");
         });
+    }
+
+    @Test
+    void anAppealIsPossibleOnlyWhileTheRejectionIsNew() {
+        passThrough(SUBMITTED, AWAITING_PAYMENT, IN_DOCUMENT_CHECK, IN_REVIEW, AWAITING_DECISION);
+        application.decide(false, "Too high.", "oscar", NOW);
+        assertThat(application.appealUntil()).isEmpty();
+
+        application.moveTo(REJECTED);
+        application.allowAppeal(NOW.plusSeconds(60));
+
+        assertThat(application.appealUntil()).contains(NOW.plusSeconds(60));
+        application.moveTo(IN_APPEAL);
+        assertThat(application.appealUntil()).isEmpty();
+        assertThat(application.announcedDecision()).as("still what the appeal is about").isPresent();
+    }
+
+    @Test
+    void anOldRejectionIsNoNewsAfterASuccessfulAppeal() {
+        passThrough(SUBMITTED, AWAITING_PAYMENT, IN_DOCUMENT_CHECK, IN_REVIEW, AWAITING_DECISION);
+        application.decide(false, "Too high.", "oscar", NOW);
+        passThrough(REJECTED, IN_APPEAL, AWAITING_DECISION);
+        assertThat(application.announcedDecision()).as("somebody decides again").isEmpty();
+
+        passThrough(REJECTED, IN_APPEAL, APPROVED);
+
+        assertThat(application.announcedDecision()).isEmpty();
+    }
+
+    @Test
+    void aFinalRejectionStillHasItsReason() {
+        passThrough(SUBMITTED, AWAITING_PAYMENT, IN_DOCUMENT_CHECK, IN_REVIEW, AWAITING_DECISION);
+        application.decide(false, "Too high.", "oscar", NOW);
+
+        passThrough(REJECTED, REJECTED_FINAL);
+
+        assertThat(application.announcedDecision()).get().extracting(Decision::reason).isEqualTo("Too high.");
     }
 
     @Test

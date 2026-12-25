@@ -214,7 +214,10 @@ describe('CasePage', () => {
     expect(decision).toContain('by oscar');
     expect(decision).toContain('Signed by sam');
     expect(decision).toContain('Solid plans.');
-    expect(decision).toContain('Permit BP-2026-000001, valid until 9 June 2029');
+    // Not part of the decision, because an appeal may have overruled it.
+    expect(element.querySelector('[aria-labelledby=permit-heading]')?.textContent).toContain(
+      'BP-2026-000001, valid until 9 June 2029',
+    );
     expect(element.querySelector('mat-button-toggle-group')).toBeNull();
   });
 

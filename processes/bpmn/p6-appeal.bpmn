@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_Appeal" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.40.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
+  <bpmn:process id="pt-appeal" name="Appeal" isExecutable="true" camunda:historyTimeToLive="P180D">
+    <bpmn:documentation>Returns appealOutcome: UPHELD, DISMISSED, REMANDED, INADMISSIBLE or WITHDRAWN. The main process informs the applicant.</bpmn:documentation>
+    <bpmn:startEvent id="Event_AppealReceived" name="Appeal received">
+      <bpmn:outgoing>Flow_Received_Started</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:intermediateThrowEvent id="Event_InAppeal" name="Appeal started">
+      <bpmn:extensionElements>
+        <camunda:executionListener expression="${milestones.reached(execution, &#39;IN_APPEAL&#39;)}" event="start" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Received_Started</bpmn:incoming>
+      <bpmn:outgoing>Flow_Started_Check</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:userTask id="Task_CheckAdmissibility" name="Check admissibility" camunda:formKey="pt:appeal-admissibility" camunda:candidateGroups="clerks" camunda:dueDate="${sla.dueDate(&#39;appealAdmissibility&#39;)}">
+      <bpmn:incoming>Flow_Started_Check</bpmn:incoming>
+      <bpmn:outgoing>Flow_Check_Admissible</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Admissible" name="Admissible?" default="Flow_Admissible_No">
+      <bpmn:incoming>Flow_Check_Admissible</bpmn:incoming>
+      <bpmn:outgoing>Flow_Admissible_Yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Admissible_No</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_AssemblePanel" name="Assemble panel" camunda:delegateExpression="${assemblePanel}">
+      <bpmn:incoming>Flow_Admissible_Yes</bpmn:incoming>
+      <bpmn:outgoing>Flow_Panel_Vote</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Task_CastVote" name="Cast vote" camunda:formKey="pt:panel-vote" camunda:assignee="${member}" camunda:dueDate="${sla.dueDate(&#39;voting&#39;)}">
+      <bpmn:incoming>Flow_Panel_Vote</bpmn:incoming>
+      <bpmn:outgoing>Flow_Vote_Count</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics camunda:collection="${panel}" camunda:elementVariable="member">
+        <bpmn:completionCondition xsi:type="bpmn:tFormalExpression">${majority}</bpmn:completionCondition>
+      </bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="Event_VotingOverdue" name="Voting takes too long" attachedToRef="Task_CastVote">
+      <bpmn:outgoing>Flow_Overdue_Chair</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="EventDefinition_VotingOverdue">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${sla.duration('voting')}</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="Task_DecideAsChair" name="Decide as chair" camunda:formKey="pt:chair-decision" camunda:candidateGroups="appeals-chair" camunda:dueDate="${sla.dueDate(&#39;chairDecision&#39;)}">
+      <bpmn:incoming>Flow_Overdue_Chair</bpmn:incoming>
+      <bpmn:outgoing>Flow_Chair_Known</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:businessRuleTask id="Task_CountVotes" name="Count votes" camunda:resultVariable="appealOutcome" camunda:decisionRef="appeal-outcome" camunda:mapDecisionResult="singleEntry">
+      <bpmn:incoming>Flow_Vote_Count</bpmn:incoming>
+      <bpmn:outgoing>Flow_Count_Known</bpmn:outgoing>
+    </bpmn:businessRuleTask>
+    <bpmn:exclusiveGateway id="Gateway_OutcomeKnown">
+      <bpmn:incoming>Flow_Admissible_No</bpmn:incoming>
+      <bpmn:incoming>Flow_Count_Known</bpmn:incoming>
+      <bpmn:incoming>Flow_Chair_Known</bpmn:incoming>
+      <bpmn:outgoing>Flow_Known_Record</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_RecordOutcome" name="Record outcome" camunda:delegateExpression="${recordAppealOutcome}">
+      <bpmn:incoming>Flow_Known_Record</bpmn:incoming>
+      <bpmn:outgoing>Flow_Record_Decided</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Event_AppealDecided" name="Appeal decided">
+      <bpmn:incoming>Flow_Record_Decided</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:subProcess id="Task_AppealWithdrawal" name="Withdrawal" triggeredByEvent="true">
+      <bpmn:startEvent id="Event_AppealWithdrawn" name="Appeal withdrawn">
+        <bpmn:outgoing>Flow_Withdrawn_Record</bpmn:outgoing>
+        <bpmn:messageEventDefinition id="EventDefinition_AppealWithdrawn" messageRef="Message_AppealWithdrawn" />
+      </bpmn:startEvent>
+      <bpmn:serviceTask id="Task_RecordWithdrawal" name="Record withdrawal" camunda:delegateExpression="${recordAppealWithdrawal}">
+        <bpmn:incoming>Flow_Withdrawn_Record</bpmn:incoming>
+        <bpmn:outgoing>Flow_Record_Withdrawn</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:endEvent id="Event_WithdrawalRecorded" name="Withdrawal recorded">
+        <bpmn:incoming>Flow_Record_Withdrawn</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="Flow_Withdrawn_Record" sourceRef="Event_AppealWithdrawn" targetRef="Task_RecordWithdrawal" />
+      <bpmn:sequenceFlow id="Flow_Record_Withdrawn" sourceRef="Task_RecordWithdrawal" targetRef="Event_WithdrawalRecorded" />
+    </bpmn:subProcess>
+    <bpmn:sequenceFlow id="Flow_Received_Started" sourceRef="Event_AppealReceived" targetRef="Event_InAppeal" />
+    <bpmn:sequenceFlow id="Flow_Started_Check" sourceRef="Event_InAppeal" targetRef="Task_CheckAdmissibility" />
+    <bpmn:sequenceFlow id="Flow_Check_Admissible" sourceRef="Task_CheckAdmissibility" targetRef="Gateway_Admissible" />
+    <bpmn:sequenceFlow id="Flow_Admissible_Yes" name="yes" sourceRef="Gateway_Admissible" targetRef="Task_AssemblePanel">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${admissible}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Admissible_No" name="no" sourceRef="Gateway_Admissible" targetRef="Gateway_OutcomeKnown" />
+    <bpmn:sequenceFlow id="Flow_Panel_Vote" sourceRef="Task_AssemblePanel" targetRef="Task_CastVote" />
+    <bpmn:sequenceFlow id="Flow_Vote_Count" sourceRef="Task_CastVote" targetRef="Task_CountVotes" />
+    <bpmn:sequenceFlow id="Flow_Overdue_Chair" sourceRef="Event_VotingOverdue" targetRef="Task_DecideAsChair" />
+    <bpmn:sequenceFlow id="Flow_Count_Known" sourceRef="Task_CountVotes" targetRef="Gateway_OutcomeKnown" />
+    <bpmn:sequenceFlow id="Flow_Chair_Known" sourceRef="Task_DecideAsChair" targetRef="Gateway_OutcomeKnown" />
+    <bpmn:sequenceFlow id="Flow_Known_Record" sourceRef="Gateway_OutcomeKnown" targetRef="Task_RecordOutcome" />
+    <bpmn:sequenceFlow id="Flow_Record_Decided" sourceRef="Task_RecordOutcome" targetRef="Event_AppealDecided" />
+  </bpmn:process>
+  <bpmn:message id="Message_AppealWithdrawn" name="AppealWithdrawn" />
+  <bpmndi:BPMNDiagram id="BPMNDiagram_pt-appeal">
+    <bpmndi:BPMNPlane id="BPMNPlane_pt-appeal" bpmnElement="pt-appeal">
+      <bpmndi:BPMNShape id="Event_AppealReceived_di" bpmnElement="Event_AppealReceived">
+        <dc:Bounds x="57" y="52" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="30" y="92" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_InAppeal_di" bpmnElement="Event_InAppeal">
+        <dc:Bounds x="207" y="52" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="180" y="92" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CheckAdmissibility_di" bpmnElement="Task_CheckAdmissibility">
+        <dc:Bounds x="325" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Admissible_di" bpmnElement="Gateway_Admissible" isMarkerVisible="true">
+        <dc:Bounds x="500" y="45" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="480" y="15" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_AssemblePanel_di" bpmnElement="Task_AssemblePanel">
+        <dc:Bounds x="625" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CastVote_di" bpmnElement="Task_CastVote">
+        <dc:Bounds x="775" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_VotingOverdue_di" bpmnElement="Event_VotingOverdue">
+        <dc:Bounds x="847" y="92" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="883" y="114" width="62" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CountVotes_di" bpmnElement="Task_CountVotes">
+        <dc:Bounds x="925" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_OutcomeKnown_di" bpmnElement="Gateway_OutcomeKnown" isMarkerVisible="true">
+        <dc:Bounds x="1100" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RecordOutcome_di" bpmnElement="Task_RecordOutcome">
+        <dc:Bounds x="1225" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_AppealDecided_di" bpmnElement="Event_AppealDecided">
+        <dc:Bounds x="1407" y="52" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1380" y="92" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_AppealWithdrawal_di" bpmnElement="Task_AppealWithdrawal">
+        <dc:Bounds x="25" y="170" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DecideAsChair_di" bpmnElement="Task_DecideAsChair">
+        <dc:Bounds x="925" y="170" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Received_Started_di" bpmnElement="Flow_Received_Started">
+        <di:waypoint x="93" y="70" />
+        <di:waypoint x="207" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Started_Check_di" bpmnElement="Flow_Started_Check">
+        <di:waypoint x="243" y="70" />
+        <di:waypoint x="325" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Check_Admissible_di" bpmnElement="Flow_Check_Admissible">
+        <di:waypoint x="425" y="70" />
+        <di:waypoint x="500" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Admissible_Yes_di" bpmnElement="Flow_Admissible_Yes">
+        <di:waypoint x="550" y="70" />
+        <di:waypoint x="625" y="70" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="556" y="52" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Admissible_No_di" bpmnElement="Flow_Admissible_No">
+        <di:waypoint x="525" y="95" />
+        <di:waypoint x="525" y="140" />
+        <di:waypoint x="1125" y="140" />
+        <di:waypoint x="1125" y="95" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="531" y="122" width="24" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Panel_Vote_di" bpmnElement="Flow_Panel_Vote">
+        <di:waypoint x="725" y="70" />
+        <di:waypoint x="775" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Vote_Count_di" bpmnElement="Flow_Vote_Count">
+        <di:waypoint x="875" y="70" />
+        <di:waypoint x="925" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Overdue_Chair_di" bpmnElement="Flow_Overdue_Chair">
+        <di:waypoint x="865" y="128" />
+        <di:waypoint x="865" y="210" />
+        <di:waypoint x="925" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Count_Known_di" bpmnElement="Flow_Count_Known">
+        <di:waypoint x="1025" y="70" />
+        <di:waypoint x="1100" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Known_Record_di" bpmnElement="Flow_Known_Record">
+        <di:waypoint x="1150" y="70" />
+        <di:waypoint x="1225" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Record_Decided_di" bpmnElement="Flow_Record_Decided">
+        <di:waypoint x="1325" y="70" />
+        <di:waypoint x="1407" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Chair_Known_di" bpmnElement="Flow_Chair_Known">
+        <di:waypoint x="1025" y="210" />
+        <di:waypoint x="1125" y="210" />
+        <di:waypoint x="1125" y="95" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="Task_AppealWithdrawal_diagram">
+    <bpmndi:BPMNPlane id="Task_AppealWithdrawal_plane" bpmnElement="Task_AppealWithdrawal">
+      <bpmndi:BPMNShape id="Event_AppealWithdrawn_di" bpmnElement="Event_AppealWithdrawn">
+        <dc:Bounds x="57" y="52" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="30" y="92" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RecordWithdrawal_di" bpmnElement="Task_RecordWithdrawal">
+        <dc:Bounds x="175" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_WithdrawalRecorded_di" bpmnElement="Event_WithdrawalRecorded">
+        <dc:Bounds x="357" y="52" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="330" y="92" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Withdrawn_Record_di" bpmnElement="Flow_Withdrawn_Record">
+        <di:waypoint x="93" y="70" />
+        <di:waypoint x="175" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Record_Withdrawn_di" bpmnElement="Flow_Record_Withdrawn">
+        <di:waypoint x="275" y="70" />
+        <di:waypoint x="357" y="70" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

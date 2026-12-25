@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import {
+  Appeal,
   Application,
   ApplicationData,
   ApplicationDetails,
@@ -10,6 +11,7 @@ import {
   VerificationStatus,
 } from '../../api/models';
 import { render, SERVER_ERROR } from '../../shared/render.testing';
+import { AppealForm } from './appeal-form';
 import { ApplicationForm } from './application-form';
 import { ApplicationList } from './application-list';
 import { ApplicationPage } from './application-page';
@@ -163,6 +165,7 @@ describe('ApplicationPage', () => {
     profile: VerificationStatus = 'VERIFIED',
     visits: SiteVisit[] = [],
     more: Partial<ApplicationDetails> = {},
+    appeals: Appeal[] = [],
   ) {
     const page = render(ApplicationPage, { applicationId: 'a1' });
     async function answer(currentStatus = status, note?: string) {
@@ -176,6 +179,7 @@ describe('ApplicationPage', () => {
       } satisfies ApplicationDetails);
       page.http.expectOne('/api/applications/a1/documents').flush({ slots, note });
       page.http.expectOne('/api/applications/a1/visits').flush(visits);
+      page.http.expectOne('/api/applications/a1/appeals').flush(appeals);
       if (currentStatus === 'DRAFT') {
         // Asked for only after the other two answers have arrived.
         await vi.waitFor(() =>
@@ -355,11 +359,62 @@ describe('ApplicationPage', () => {
     );
   });
 
+  const APPEAL: Appeal = {
+    grounds: 'The river is 200 metres away.',
+    filedAt: '2026-06-10T10:00:00Z',
+    reasons: [],
+    votes: [],
+  };
+
+  it('lets the applicant appeal while there is time', async () => {
+    const { answer, element, fixture, http, write } = await open('REJECTED', [], 'VERIFIED', [], {
+      decisionReason: 'Too close to the river.',
+      appealUntil: '2026-07-09T10:00:00Z',
+    });
+    expect(element.querySelector('pt-appeal-form')?.textContent).toContain('until 9 Jul 2026');
+
+    write('textarea', 'The river is 200 metres away.');
+    element.querySelector('form')?.dispatchEvent(new Event('submit'));
+    http.expectOne({ url: '/api/applications/a1/appeals', method: 'POST' }).flush(null);
+    await vi.waitFor(async () => {
+      fixture.detectChanges();
+      await answer('REJECTED_FINAL');
+    });
+
+    expect(element.querySelector('pt-state-notice.bad')?.textContent).toContain('final');
+  });
+
+  it('withdraws an appeal only after a second click', async () => {
+    const { button, element, fixture, http } = await open('IN_APPEAL', [], 'VERIFIED', [], {}, [
+      APPEAL,
+    ]);
+    expect(element.querySelector('pt-state-notice')?.textContent).toContain('looking at your');
+    expect(element.querySelector('pt-appeal-view')?.textContent).toContain('200 metres');
+
+    button('Withdraw appeal')?.click();
+    fixture.detectChanges();
+    expect(element.textContent).toContain("You can't appeal a second time.");
+    button('Yes, withdraw the appeal')?.click();
+
+    http.expectOne({ url: '/api/applications/a1/appeals/withdrawal', method: 'POST' });
+  });
+
+  it('says that a case officer decides again after an appeal', async () => {
+    const { button, element } = await open('AWAITING_DECISION', [], 'VERIFIED', [], {}, [
+      { ...APPEAL, outcome: 'REMANDED', reasons: ['Measure it again.'] },
+    ]);
+
+    expect(element.querySelector('pt-state-notice')?.textContent).toMatch(/application\s+again\./);
+    expect(element.querySelector('pt-appeal-view')?.textContent).toContain('Measure it again.');
+    expect(button('Withdraw appeal')).toBeUndefined();
+  });
+
   it('explains when the application does not exist', async () => {
     const { element, http, settle } = render(ApplicationPage, { applicationId: 'a1' });
     expect(element.querySelector('.skeleton')).not.toBeNull();
     http.expectOne('/api/applications/a1/documents').flush({ slots: [] });
     http.expectOne('/api/applications/a1/visits').flush([]);
+    http.expectOne('/api/applications/a1/appeals').flush([]);
     http
       .expectOne('/api/applications/a1')
       .flush(
@@ -369,6 +424,52 @@ describe('ApplicationPage', () => {
     await settle();
 
     expect(element.querySelector('[role=alert]')?.textContent).toContain("couldn't find");
+  });
+});
+
+describe('AppealForm', () => {
+  const open = () => render(AppealForm, { applicationId: 'a1', until: '2026-07-09T10:00:00Z' });
+
+  it('sends the grounds once', async () => {
+    const { fixture, http, send, write } = open();
+    const sent = vi.fn();
+    fixture.componentInstance.sent.subscribe(sent);
+
+    write('textarea', '  The river is 200 metres away.  ');
+    send();
+    send();
+
+    const request = http.expectOne('/api/applications/a1/appeals');
+    expect(request.request.body).toEqual({ grounds: 'The river is 200 metres away.' });
+    request.flush(null);
+    await vi.waitFor(() => expect(sent).toHaveBeenCalledOnce());
+  });
+
+  it('asks for more than a few words', () => {
+    const { element, http, send, write } = open();
+
+    write('textarea', 'I disagree.');
+    send();
+
+    http.expectNone('/api/applications/a1/appeals');
+    expect(element.querySelector('mat-error')?.textContent).toContain('20 characters');
+  });
+
+  it('keeps the text when sending fails', async () => {
+    const { element, http, send, settle, write } = open();
+    write('textarea', 'The river is 200 metres away.');
+    send();
+
+    http
+      .expectOne('/api/applications/a1/appeals')
+      .flush('{"code": "NOT_APPEALABLE", "detail": "You can\'t appeal right now."}', {
+        status: 409,
+        statusText: 'Conflict',
+      });
+    await settle();
+
+    expect(element.querySelector('[role=alert]')?.textContent).toContain("can't appeal right now");
+    expect(element.querySelector('textarea')?.value).toBe('The river is 200 metres away.');
   });
 });
 

@@ -8,3 +8,4 @@
 - The `demo` profile turns days into minutes without touching a model.
 - A changed setting applies to deadlines created from then on. Existing ones keep their date.
 - `ModelConsistencyIT` fails when a model uses a deadline that isn't configured.
+- Texts that mention a deadline, such as "you can appeal until 24 January", ask the same configuration through the port `Deadlines`. They can't promise something else than the timer does.

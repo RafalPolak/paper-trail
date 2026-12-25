@@ -120,6 +120,15 @@ export async function recommendApproval(reviewer: Page, address: string): Promis
   await expect(reviewer.getByText('Review saved.')).toBeVisible();
 }
 
+/** A case officer rejects an application that is ready to decide. */
+export async function reject(officer: Page, address: string, reason: string): Promise<void> {
+  await openTask(officer, address);
+  await officer.getByRole('radio', { name: 'No, reject it' }).check();
+  await officer.getByLabel('Why?').fill(reason);
+  await officer.getByRole('button', { name: 'Save decision' }).click();
+  await expect(officer.getByText('We are emailing the reason to the applicant.')).toBeVisible();
+}
+
 export interface SubmittedApplication {
   applicant: Page;
   email: string;

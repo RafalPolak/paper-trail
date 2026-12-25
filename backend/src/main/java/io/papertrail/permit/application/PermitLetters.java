@@ -96,14 +96,22 @@ public class PermitLetters {
         timeline.record(applicationId.toString(), "PERMIT_SENT", Timeline.SYSTEM);
     }
 
+    /** Does nothing if the applicant was faster than this email and has already appealed. */
     public void sendRejection(UUID applicationId) {
         var application = get(applicationId);
+        if (application.status() != ApplicationStatus.REJECTED) {
+            return;
+        }
         send(application, "rejected", "Your application %s was rejected", """
                 we can't approve your project at %s. This is why:
 
                 %s
+
+                If you disagree, sign in and appeal. You can do that until %s.
                 """.formatted(
-                application.project().siteAddress(), application.decision().orElseThrow().reason()));
+                application.project().siteAddress(),
+                application.decision().orElseThrow().reason(),
+                officeTime.format(application.appealUntil().orElseThrow())));
         timeline.record(applicationId.toString(), "REJECTION_SENT", Timeline.SYSTEM);
     }
 

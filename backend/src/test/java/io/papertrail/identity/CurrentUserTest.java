@@ -47,7 +47,7 @@ class CurrentUserTest {
         var user = new CurrentUser("42", "sam", "Sam", "sam@paper-trail.example", Set.of(role), Set.of());
 
         assertThat(user.isCaseStaff())
-                .isEqualTo(Set.of(Role.CLERK, Role.DEPT_REVIEWER, Role.CASE_OFFICER, Role.SUPERVISOR).contains(role));
+                .isEqualTo(!Set.of(Role.APPLICANT, Role.INSPECTOR, Role.ENGINEER, Role.ADMIN).contains(role));
     }
 
     private static Jwt.Builder token() {

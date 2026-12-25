@@ -1,5 +1,6 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import {
+  Appeal,
   Application,
   ApplicationData,
   CaseDetails,
@@ -49,17 +50,19 @@ const FOLDER: DocumentFolder = {
   ],
 };
 
-/** Answers the four requests behind a case file. */
+/** Answers the requests behind a case file. */
 export function answerCaseFile(
   http: HttpTestingController,
   answers: {
     details?: Partial<CaseDetails>;
     reviews?: DepartmentalReview[];
     visits?: SiteVisit[];
+    appeals?: Appeal[];
   } = {},
 ) {
   http.expectOne('/api/cases/a1').flush({ ...CASE, ...answers.details });
   http.expectOne('/api/applications/a1/documents').flush(FOLDER);
   http.expectOne('/api/cases/a1/reviews').flush(answers.reviews ?? []);
   http.expectOne('/api/applications/a1/visits').flush(answers.visits ?? []);
+  http.expectOne('/api/applications/a1/appeals').flush(answers.appeals ?? []);
 }

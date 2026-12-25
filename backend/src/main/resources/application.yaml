@@ -81,6 +81,9 @@ papertrail:
     max-resubmissions: 2
   permits:
     validity: 3y
+  appeals:
+    # Must match the group "appeals-board" in Keycloak.
+    board: [paula, peter, petra, quinn]
   # Deadlines used by the BPMN models, see ADR-009.
   sla:
     enquiryAnswer: 3d
@@ -97,6 +100,10 @@ papertrail:
     departmentalReview: 10d
     decision: 5d
     signOff: 2d
+    appealWindow: 30d
+    appealAdmissibility: 3d
+    voting: 10d
+    chairDecision: 5d
     caseSla: 60d
     overdueReview: 2d
     moratoriumAssessment: 5d

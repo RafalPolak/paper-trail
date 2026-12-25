@@ -10,3 +10,4 @@
 - Domain tables never refer to engine tables, so an engine upgrade can't break them.
 - When a process starts, it gets copies of the few values its decision tables need, such as the region and the estimated cost. They can't get old, because a submitted project never changes.
 - Results stay with the case as well. `pt-site-inspection` returns nothing: whoever decides later reads the visits.
+- `pt-appeal` is the exception to "returns nothing". The main process has to continue in different ways, so it gets the outcome, and only that.

@@ -19,8 +19,13 @@ import org.springframework.security.oauth2.jwt.Jwt;
 public record CurrentUser(
         String id, String username, String displayName, String email, Set<Role> roles, Set<String> groups) {
 
-    private static final Set<Role> CASE_STAFF =
-            Set.of(Role.CLERK, Role.DEPT_REVIEWER, Role.CASE_OFFICER, Role.SUPERVISOR);
+    private static final Set<Role> CASE_STAFF = Set.of(
+            Role.CLERK,
+            Role.DEPT_REVIEWER,
+            Role.CASE_OFFICER,
+            Role.SUPERVISOR,
+            Role.APPEALS_BOARD,
+            Role.APPEALS_CHAIR);
 
     public CurrentUser {
         roles = Set.copyOf(roles);

@@ -218,8 +218,114 @@ describe('AssessMoratorium', () => {
   });
 });
 
+const APPEAL = {
+  ...CASE,
+  grounds: 'The river is 200 metres away.',
+  rejectionReason: 'Too close to the river.',
+};
+
+describe('AppealAdmissibility', () => {
+  const CHECK: TaskContext = {
+    formKey: 'pt:appeal-admissibility',
+    ...APPEAL,
+    filedAt: '2026-06-10T10:00:00Z',
+    rejectedAt: '2026-06-09T10:00:00Z',
+  };
+
+  it('admits an appeal without asking for a reason', async () => {
+    const { choose, confirmation, element, save } = await open(CHECK);
+    expect(element.textContent).toContain('200 metres');
+    expect(element.textContent).toContain('Too close to the river.');
+
+    choose('admit');
+    expect(element.querySelector('textarea')).toBeNull();
+
+    expect(save()).toEqual([{ formKey: 'pt:appeal-admissibility', admissible: true }]);
+    expect(await confirmation()).toContain('Appeal admitted.');
+  });
+
+  it('refuses only with a reason', async () => {
+    const { choose, confirmation, fill, save } = await open(CHECK);
+
+    choose('refuse');
+    expect(save()).toEqual([]);
+    fill('This is about another house.');
+
+    expect(save()).toEqual([
+      {
+        formKey: 'pt:appeal-admissibility',
+        admissible: false,
+        reason: 'This is about another house.',
+      },
+    ]);
+    expect(await confirmation()).toContain('Appeal refused.');
+  });
+});
+
+describe('PanelVote', () => {
+  it('takes a vote with a reason', async () => {
+    const { button, choose, element, fill, save } = await open({
+      formKey: 'pt:panel-vote',
+      ...APPEAL,
+    });
+    expect(element.textContent).toContain('Nobody sees your vote before that.');
+    expect(button()?.disabled).toBe(true);
+
+    choose('REMAND');
+    expect(save()).toEqual([]);
+    fill('Somebody should measure it.');
+
+    expect(save()).toEqual([
+      { formKey: 'pt:panel-vote', vote: 'REMAND', reason: 'Somebody should measure it.' },
+    ]);
+  });
+});
+
+describe('ChairDecision', () => {
+  const DECISION: TaskContext = { formKey: 'pt:chair-decision', ...APPEAL, votes: [] };
+
+  it('shows the votes that arrived in time', async () => {
+    const { choose, confirmation, element, fill, save } = await open({
+      ...DECISION,
+      votes: [
+        {
+          member: 'paula',
+          vote: 'DISMISS',
+          reason: 'The map is right.',
+          castAt: '2026-06-11T10:00:00Z',
+        },
+      ],
+    });
+    expect(element.querySelector('pt-vote-list')?.textContent).toContain('paula: Keep the');
+
+    choose('UPHOLD');
+    fill('The plans convinced me.');
+
+    expect(save()).toEqual([
+      { formKey: 'pt:chair-decision', vote: 'UPHOLD', reason: 'The plans convinced me.' },
+    ]);
+    expect(await confirmation()).toContain('Decision saved.');
+  });
+
+  it('says nothing about votes when there are none', async () => {
+    const { element } = await open(DECISION);
+
+    expect(element.querySelector('pt-vote-list')).toBeNull();
+  });
+});
+
 it.each<[string, TaskContext]>([
   ['write a review', { formKey: 'pt:departmental-review', ...CASE, department: 'HERITAGE' }],
+  ['decide', { formKey: 'pt:chair-decision', ...APPEAL, votes: [] }],
+  [
+    'check the appeal',
+    {
+      formKey: 'pt:appeal-admissibility',
+      ...APPEAL,
+      filedAt: '2026-06-10T10:00:00Z',
+      rejectedAt: '2026-06-09T10:00:00Z',
+    },
+  ],
   ['decide', { formKey: 'pt:decide-application', ...CASE, approvalNeedsSignature: false }],
   ['sign', { formKey: 'pt:supervisor-signoff', ...CASE, decidedBy: 'oscar' }],
   [
@@ -243,7 +349,7 @@ it.each<[string, TaskContext]>([
 ])('nobody can %s before claiming the task', async (purpose, context) => {
   const { button, element } = await open(context, 'OPEN');
 
-  expect(element.querySelector('.hint')?.textContent).toContain(`Claim the task to ${purpose}.`);
+  expect(element.querySelector('form')?.textContent).toContain(`Claim the task to ${purpose}.`);
   expect(element.querySelector('textarea')?.disabled ?? true).toBe(true);
   expect(button()?.disabled).toBe(true);
 });

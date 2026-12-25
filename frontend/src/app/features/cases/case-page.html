@@ -43,6 +43,12 @@
 
   <div class="columns">
     <div>
+      @if (details.permit; as permit) {
+        <section aria-labelledby="permit-heading">
+          <h2 id="permit-heading">Permit</h2>
+          <p>{{ permit.number }}, valid until {{ formatDate(permit.expiresOn) }}</p>
+        </section>
+      }
       @if (details.decision; as decision) {
         <section aria-labelledby="decision-heading">
           <h2 id="decision-heading">Decision</h2>
@@ -55,9 +61,6 @@
           }
           @if (decision.reason; as reason) {
             <p class="text">{{ reason }}</p>
-          }
-          @if (details.permit; as permit) {
-            <p>Permit {{ permit.number }}, valid until {{ formatDate(permit.expiresOn) }}</p>
           }
         </section>
       }

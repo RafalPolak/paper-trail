@@ -2,7 +2,7 @@
 
 A fictional permit office that runs on BPMN processes. Applicants and staff only ever see our own UI. The process engine, [Operaton](https://operaton.org), is embedded in the backend and never exposed.
 
-**Status:** five of seven processes run end to end: *General enquiry*, *Applicant verification*, *Document check*, *Inspector visit* and the main process, *Permit application*. *Appeal* and *Renewal reminders* are next. See the [plan](docs/PLAN.md) and the [decision records](docs/adr/README.md).
+**Status:** six of seven processes run end to end. Only *Renewal reminders* is missing. See the [plan](docs/PLAN.md) and the [decision records](docs/adr/README.md).
 
 | Folder | What's in it |
 |---|---|
@@ -64,6 +64,12 @@ Open <http://localhost:8090> and sign in as any demo user. The password is alway
 2. Sign in as `oscar`, open *Cases* and then Alice's case. The diagram shows what is done and what is still missing.
 3. Once the inspection and the review are done, claim *Decide application* and approve it.
 4. As `alice`, find the number of the permit on the application page and in the email.
+
+**Try an appeal:**
+1. Apply as `alice` for a renovation below 250,000 euros outside the special zones, upload both documents and pay. `carol` accepts the documents, `oscar` rejects the application.
+2. As `alice`, open the application and appeal. You have ten minutes.
+3. As `carol`, claim *Check admissibility* and let a panel vote.
+4. Three of `paula`, `peter`, `petra` and `quinn` now have the vote under *My tasks*. As soon as two agree, the third vote disappears. After five minutes, `charles` decides alone.
 
 For more, apply as `alice` yourself: a project above 250,000 euros also needs the signature of `sam`. Withdraw an application before the decision, and the fee comes back. The payment is simulated, no real money moves.
 

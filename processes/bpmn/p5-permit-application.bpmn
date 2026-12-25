@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_PermitApplication" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.40.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
   <bpmn:process id="pt-permit-application" name="Permit application" isExecutable="true" camunda:historyTimeToLive="P180D">
-    <bpmn:documentation>The main process. It calls the document check and the site inspection. The appeal after a rejection follows in a later version.</bpmn:documentation>
+    <bpmn:documentation>The main process. It calls the document check, the site inspection and, after a rejection, the appeal.</bpmn:documentation>
     <bpmn:startEvent id="Event_ApplicationSubmitted" name="Application submitted">
       <bpmn:outgoing>Flow_Submitted_Classify</bpmn:outgoing>
       <bpmn:messageEventDefinition id="EventDefinition_ApplicationSubmitted" messageRef="Message_ApplicationSubmitted" />
@@ -89,7 +89,7 @@
     <bpmn:serviceTask id="Task_RefundFee" name="Refund fee" isForCompensation="true" camunda:delegateExpression="${refundFee}" />
     <bpmn:subProcess id="Task_AssessApplication" name="Assess application">
       <bpmn:incoming>Flow_Book_Assess</bpmn:incoming>
-      <bpmn:outgoing>Flow_Assess_Awaiting</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Assess_Ready</bpmn:outgoing>
       <bpmn:startEvent id="Event_AssessmentStarted" name="Assessment started">
         <bpmn:outgoing>Flow_Assessment_Check</bpmn:outgoing>
       </bpmn:startEvent>
@@ -244,7 +244,7 @@
       <bpmn:extensionElements>
         <camunda:executionListener expression="${milestones.reached(execution, &#39;AWAITING_DECISION&#39;)}" event="start" />
       </bpmn:extensionElements>
-      <bpmn:incoming>Flow_Assess_Awaiting</bpmn:incoming>
+      <bpmn:incoming>Flow_Ready_Awaiting</bpmn:incoming>
       <bpmn:outgoing>Flow_Awaiting_Decide</bpmn:outgoing>
     </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="Task_DecideApplication" name="Decide application" camunda:formKey="pt:decide-application" camunda:candidateGroups="case-officers" camunda:dueDate="${sla.dueDate(&#39;decision&#39;)}">
@@ -267,11 +267,11 @@
     </bpmn:exclusiveGateway>
     <bpmn:exclusiveGateway id="Gateway_Approved" name="Approved?" default="Flow_Approved_No">
       <bpmn:incoming>Flow_Decided_Approved</bpmn:incoming>
-      <bpmn:outgoing>Flow_Approved_Yes</bpmn:outgoing>
       <bpmn:outgoing>Flow_Approved_No</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Approved_Yes</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:serviceTask id="Task_IssuePermit" name="Issue permit" camunda:delegateExpression="${issuePermit}">
-      <bpmn:incoming>Flow_Approved_Yes</bpmn:incoming>
+      <bpmn:incoming>Flow_Granted_Issue</bpmn:incoming>
       <bpmn:outgoing>Flow_Issue_Approved</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="Event_Approved" name="Application approved">
@@ -297,18 +297,107 @@
         <camunda:executionListener expression="${milestones.reached(execution, &#39;REJECTED&#39;)}" event="start" />
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_Approved_No</bpmn:incoming>
-      <bpmn:outgoing>Flow_Rejected_Notify</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Rejected_Possible</bpmn:outgoing>
     </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="Task_NotifyRejection" name="Notify applicant of rejection" camunda:asyncBefore="true" camunda:delegateExpression="${sendRejection}">
       <bpmn:extensionElements>
         <camunda:failedJobRetryTimeCycle>R3/PT1M</camunda:failedJobRetryTimeCycle>
       </bpmn:extensionElements>
-      <bpmn:incoming>Flow_Rejected_Notify</bpmn:incoming>
-      <bpmn:outgoing>Flow_NotifyRejection_End</bpmn:outgoing>
+      <bpmn:incoming>Flow_Explain_Notify</bpmn:incoming>
+      <bpmn:outgoing>Flow_NotifyRejection_Explained</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:endEvent id="Event_ApplicationRejected" name="Rejected">
-      <bpmn:incoming>Flow_NotifyRejection_End</bpmn:incoming>
-      <bpmn:terminateEventDefinition id="EventDefinition_Event_ApplicationRejected" />
+    <bpmn:exclusiveGateway id="Gateway_ReadyToDecide">
+      <bpmn:incoming>Flow_Assess_Ready</bpmn:incoming>
+      <bpmn:incoming>Flow_Again_Ready</bpmn:incoming>
+      <bpmn:outgoing>Flow_Ready_Awaiting</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_PermitGranted">
+      <bpmn:incoming>Flow_Approved_Yes</bpmn:incoming>
+      <bpmn:incoming>Flow_Result_Upheld</bpmn:incoming>
+      <bpmn:outgoing>Flow_Granted_Issue</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_AppealPossible" name="Appeal still possible?" default="Flow_Possible_No">
+      <bpmn:incoming>Flow_Rejected_Possible</bpmn:incoming>
+      <bpmn:outgoing>Flow_Possible_Yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Possible_No</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:parallelGateway id="Gateway_ExplainAndWait">
+      <bpmn:incoming>Flow_Possible_Yes</bpmn:incoming>
+      <bpmn:outgoing>Flow_Explain_Notify</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Explain_Wait</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:endEvent id="Event_RejectionExplained" name="Applicant informed">
+      <bpmn:incoming>Flow_NotifyRejection_Explained</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:eventBasedGateway id="Gateway_AppealOrDeadline" name="What comes first?">
+      <bpmn:incoming>Flow_Explain_Wait</bpmn:incoming>
+      <bpmn:outgoing>Flow_First_Appeal</bpmn:outgoing>
+      <bpmn:outgoing>Flow_First_Deadline</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="Event_AppealFiled" name="Appeal filed">
+      <bpmn:incoming>Flow_First_Appeal</bpmn:incoming>
+      <bpmn:outgoing>Flow_Filed_Appeal</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="EventDefinition_AppealFiled" messageRef="Message_AppealFiled" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="Event_AppealWindowClosed" name="Time to appeal is over">
+      <bpmn:incoming>Flow_First_Deadline</bpmn:incoming>
+      <bpmn:outgoing>Flow_WindowClosed_Final</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="EventDefinition_AppealWindowClosed">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${sla.duration('appealWindow')}</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:callActivity id="Task_Appeal" name="Appeal" calledElement="pt-appeal">
+      <bpmn:extensionElements>
+        <camunda:in businessKey="#{execution.processBusinessKey}" />
+        <camunda:out source="appealOutcome" target="appealOutcome" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Filed_Appeal</bpmn:incoming>
+      <bpmn:outgoing>Flow_Appeal_Result</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_AppealResult" name="What did the appeal change?" default="Flow_Result_Nothing">
+      <bpmn:incoming>Flow_Appeal_Result</bpmn:incoming>
+      <bpmn:outgoing>Flow_Result_Upheld</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Result_Remanded</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Result_Nothing</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:parallelGateway id="Gateway_DecideAgain">
+      <bpmn:incoming>Flow_Result_Remanded</bpmn:incoming>
+      <bpmn:outgoing>Flow_Again_Notify</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Again_Ready</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:serviceTask id="Task_NotifyRemand" name="Tell applicant we decide again" camunda:asyncBefore="true" camunda:delegateExpression="${sendRemand}">
+      <bpmn:extensionElements>
+        <camunda:failedJobRetryTimeCycle>R3/PT1M</camunda:failedJobRetryTimeCycle>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Again_Notify</bpmn:incoming>
+      <bpmn:outgoing>Flow_NotifyRemand_Explained</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Event_RemandExplained" name="Applicant informed">
+      <bpmn:incoming>Flow_NotifyRemand_Explained</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Gateway_RejectedForGood">
+      <bpmn:incoming>Flow_Possible_No</bpmn:incoming>
+      <bpmn:incoming>Flow_Result_Nothing</bpmn:incoming>
+      <bpmn:incoming>Flow_WindowClosed_Final</bpmn:incoming>
+      <bpmn:outgoing>Flow_ForGood_Final</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:intermediateThrowEvent id="Event_RejectedForGood" name="Rejection is final">
+      <bpmn:extensionElements>
+        <camunda:executionListener expression="${milestones.reached(execution, &#39;REJECTED_FINAL&#39;)}" event="start" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_ForGood_Final</bpmn:incoming>
+      <bpmn:outgoing>Flow_Final_Notify</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:serviceTask id="Task_NotifyFinalRejection" name="Notify applicant of final rejection" camunda:asyncBefore="true" camunda:delegateExpression="${sendFinalRejection}">
+      <bpmn:extensionElements>
+        <camunda:failedJobRetryTimeCycle>R3/PT1M</camunda:failedJobRetryTimeCycle>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Final_Notify</bpmn:incoming>
+      <bpmn:outgoing>Flow_NotifyFinal_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Event_FinallyRejected" name="Rejected for good">
+      <bpmn:incoming>Flow_NotifyFinal_End</bpmn:incoming>
+      <bpmn:terminateEventDefinition id="EventDefinition_FinallyRejected" />
     </bpmn:endEvent>
     <bpmn:subProcess id="Task_OverdueCase" name="Overdue case" triggeredByEvent="true">
       <bpmn:startEvent id="Event_CaseOverdue" name="Case takes too long" isInterrupting="false">
@@ -360,7 +449,6 @@
     <bpmn:sequenceFlow id="Flow_NotifyCancel_End" sourceRef="Task_NotifyCancellation" targetRef="Event_Cancelled" />
     <bpmn:sequenceFlow id="Flow_Fee_Book" sourceRef="Task_WaitForFee" targetRef="Task_BookFee" />
     <bpmn:sequenceFlow id="Flow_Book_Assess" sourceRef="Task_BookFee" targetRef="Task_AssessApplication" />
-    <bpmn:sequenceFlow id="Flow_Assess_Awaiting" sourceRef="Task_AssessApplication" targetRef="Event_AwaitingDecision" />
     <bpmn:sequenceFlow id="Flow_Incomplete_Rejected" sourceRef="Event_DocumentsIncomplete" targetRef="Event_RejectedIncomplete" />
     <bpmn:sequenceFlow id="Flow_RejectedIncomplete_Notify" sourceRef="Event_RejectedIncomplete" targetRef="Task_NotifyIncomplete" />
     <bpmn:sequenceFlow id="Flow_NotifyIncomplete_End" sourceRef="Task_NotifyIncomplete" targetRef="Event_ApplicationIncomplete" />
@@ -378,388 +466,588 @@
     <bpmn:sequenceFlow id="Flow_SignOff_No" name="no" sourceRef="Gateway_SignOffNeeded" targetRef="Gateway_Decided" />
     <bpmn:sequenceFlow id="Flow_SignOff_Decided" sourceRef="Task_SignOff" targetRef="Gateway_Decided" />
     <bpmn:sequenceFlow id="Flow_Decided_Approved" sourceRef="Gateway_Decided" targetRef="Gateway_Approved" />
-    <bpmn:sequenceFlow id="Flow_Approved_Yes" name="yes" sourceRef="Gateway_Approved" targetRef="Task_IssuePermit">
-      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approved}</bpmn:conditionExpression>
-    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_Approved_No" name="no" sourceRef="Gateway_Approved" targetRef="Event_Rejected" />
     <bpmn:sequenceFlow id="Flow_Issue_Approved" sourceRef="Task_IssuePermit" targetRef="Event_Approved" />
     <bpmn:sequenceFlow id="Flow_Approved_Notify" sourceRef="Event_Approved" targetRef="Task_NotifyApproval" />
     <bpmn:sequenceFlow id="Flow_NotifyApproval_End" sourceRef="Task_NotifyApproval" targetRef="Event_PermitIssued" />
-    <bpmn:sequenceFlow id="Flow_Rejected_Notify" sourceRef="Event_Rejected" targetRef="Task_NotifyRejection" />
-    <bpmn:sequenceFlow id="Flow_NotifyRejection_End" sourceRef="Task_NotifyRejection" targetRef="Event_ApplicationRejected" />
+    <bpmn:sequenceFlow id="Flow_Assess_Ready" sourceRef="Task_AssessApplication" targetRef="Gateway_ReadyToDecide" />
+    <bpmn:sequenceFlow id="Flow_Ready_Awaiting" sourceRef="Gateway_ReadyToDecide" targetRef="Event_AwaitingDecision" />
+    <bpmn:sequenceFlow id="Flow_Approved_Yes" name="yes" sourceRef="Gateway_Approved" targetRef="Gateway_PermitGranted">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approved}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Granted_Issue" sourceRef="Gateway_PermitGranted" targetRef="Task_IssuePermit" />
+    <bpmn:sequenceFlow id="Flow_Rejected_Possible" sourceRef="Event_Rejected" targetRef="Gateway_AppealPossible" />
+    <bpmn:sequenceFlow id="Flow_Possible_Yes" name="yes" sourceRef="Gateway_AppealPossible" targetRef="Gateway_ExplainAndWait">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!execution.hasVariable('appealOutcome')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Possible_No" name="no" sourceRef="Gateway_AppealPossible" targetRef="Gateway_RejectedForGood" />
+    <bpmn:sequenceFlow id="Flow_Explain_Notify" sourceRef="Gateway_ExplainAndWait" targetRef="Task_NotifyRejection" />
+    <bpmn:sequenceFlow id="Flow_NotifyRejection_Explained" sourceRef="Task_NotifyRejection" targetRef="Event_RejectionExplained" />
+    <bpmn:sequenceFlow id="Flow_Explain_Wait" sourceRef="Gateway_ExplainAndWait" targetRef="Gateway_AppealOrDeadline" />
+    <bpmn:sequenceFlow id="Flow_First_Appeal" sourceRef="Gateway_AppealOrDeadline" targetRef="Event_AppealFiled" />
+    <bpmn:sequenceFlow id="Flow_First_Deadline" sourceRef="Gateway_AppealOrDeadline" targetRef="Event_AppealWindowClosed" />
+    <bpmn:sequenceFlow id="Flow_Filed_Appeal" sourceRef="Event_AppealFiled" targetRef="Task_Appeal" />
+    <bpmn:sequenceFlow id="Flow_Appeal_Result" sourceRef="Task_Appeal" targetRef="Gateway_AppealResult" />
+    <bpmn:sequenceFlow id="Flow_Result_Upheld" name="approved" sourceRef="Gateway_AppealResult" targetRef="Gateway_PermitGranted">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${appealOutcome == 'UPHELD'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Result_Remanded" name="decide again" sourceRef="Gateway_AppealResult" targetRef="Gateway_DecideAgain">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${appealOutcome == 'REMANDED'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Result_Nothing" name="nothing" sourceRef="Gateway_AppealResult" targetRef="Gateway_RejectedForGood" />
+    <bpmn:sequenceFlow id="Flow_Again_Notify" sourceRef="Gateway_DecideAgain" targetRef="Task_NotifyRemand" />
+    <bpmn:sequenceFlow id="Flow_NotifyRemand_Explained" sourceRef="Task_NotifyRemand" targetRef="Event_RemandExplained" />
+    <bpmn:sequenceFlow id="Flow_Again_Ready" sourceRef="Gateway_DecideAgain" targetRef="Gateway_ReadyToDecide" />
+    <bpmn:sequenceFlow id="Flow_WindowClosed_Final" sourceRef="Event_AppealWindowClosed" targetRef="Gateway_RejectedForGood" />
+    <bpmn:sequenceFlow id="Flow_ForGood_Final" sourceRef="Gateway_RejectedForGood" targetRef="Event_RejectedForGood" />
+    <bpmn:sequenceFlow id="Flow_Final_Notify" sourceRef="Event_RejectedForGood" targetRef="Task_NotifyFinalRejection" />
+    <bpmn:sequenceFlow id="Flow_NotifyFinal_End" sourceRef="Task_NotifyFinalRejection" targetRef="Event_FinallyRejected" />
     <bpmn:association id="Association_UndoFee_Refund" associationDirection="One" sourceRef="Event_UndoFee" targetRef="Task_RefundFee" />
   </bpmn:process>
   <bpmn:message id="Message_ApplicationSubmitted" name="PermitApplicationSubmitted" />
   <bpmn:message id="Message_FeePaid" name="FeePaid" />
   <bpmn:message id="Message_ApplicationWithdrawn" name="ApplicationWithdrawn" />
+  <bpmn:message id="Message_AppealFiled" name="AppealFiled" />
   <bpmn:signal id="Signal_MoratoriumDeclared" name="MoratoriumDeclared" />
   <bpmn:error id="Error_DocsIncomplete" name="Documents incomplete" errorCode="DOCS_INCOMPLETE" />
   <bpmn:escalation id="Escalation_InspectionOverdue" name="Inspection overdue" escalationCode="INSPECTION_OVERDUE" />
   <bpmndi:BPMNDiagram id="BPMNDiagram_pt-permit-application">
     <bpmndi:BPMNPlane id="BPMNPlane_pt-permit-application" bpmnElement="pt-permit-application">
       <bpmndi:BPMNShape id="Event_ApplicationSubmitted_di" bpmnElement="Event_ApplicationSubmitted">
-        <dc:Bounds x="57" y="52" width="36" height="36" />
+        <dc:Bounds x="57" y="132" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="30" y="92" width="90" height="28" />
+          <dc:Bounds x="30" y="172" width="90" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_ClassifyApplication_di" bpmnElement="Task_ClassifyApplication">
-        <dc:Bounds x="175" y="30" width="100" height="80" />
+        <dc:Bounds x="175" y="110" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_DetermineReviews_di" bpmnElement="Task_DetermineReviews">
-        <dc:Bounds x="325" y="30" width="100" height="80" />
+        <dc:Bounds x="325" y="110" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_RecordTerms_di" bpmnElement="Task_RecordTerms">
-        <dc:Bounds x="475" y="30" width="100" height="80" />
+        <dc:Bounds x="475" y="110" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_AwaitingPayment_di" bpmnElement="Event_AwaitingPayment">
-        <dc:Bounds x="657" y="52" width="36" height="36" />
+        <dc:Bounds x="657" y="132" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="630" y="92" width="90" height="28" />
+          <dc:Bounds x="630" y="172" width="90" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_AskAndWaitForFee_di" bpmnElement="Gateway_AskAndWaitForFee">
-        <dc:Bounds x="800" y="45" width="50" height="50" />
+        <dc:Bounds x="800" y="125" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_WaitForFee_di" bpmnElement="Task_WaitForFee">
-        <dc:Bounds x="925" y="30" width="100" height="80" />
+        <dc:Bounds x="925" y="110" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_PaymentOverdue_di" bpmnElement="Event_PaymentOverdue">
-        <dc:Bounds x="907" y="92" width="36" height="36" />
+        <dc:Bounds x="907" y="172" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="943" y="114" width="62" height="28" />
+          <dc:Bounds x="943" y="194" width="62" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_WithdrawnBeforePayment_di" bpmnElement="Event_WithdrawnBeforePayment">
-        <dc:Bounds x="1007" y="92" width="36" height="36" />
+        <dc:Bounds x="1007" y="172" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1043" y="114" width="62" height="28" />
+          <dc:Bounds x="1043" y="194" width="62" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_BookFee_di" bpmnElement="Task_BookFee">
-        <dc:Bounds x="1075" y="30" width="100" height="80" />
+        <dc:Bounds x="1075" y="110" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_UndoFee_di" bpmnElement="Event_UndoFee">
-        <dc:Bounds x="1107" y="92" width="36" height="36" />
+        <dc:Bounds x="1107" y="172" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1143" y="114" width="62" height="28" />
+          <dc:Bounds x="1143" y="194" width="62" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_AssessApplication_di" bpmnElement="Task_AssessApplication">
-        <dc:Bounds x="1225" y="30" width="100" height="80" />
+        <dc:Bounds x="1225" y="110" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_DocumentsIncomplete_di" bpmnElement="Event_DocumentsIncomplete">
-        <dc:Bounds x="1207" y="92" width="36" height="36" />
+        <dc:Bounds x="1207" y="172" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1243" y="114" width="62" height="28" />
+          <dc:Bounds x="1243" y="194" width="62" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_WithdrawnDuringAssessment_di" bpmnElement="Event_WithdrawnDuringAssessment">
-        <dc:Bounds x="1307" y="92" width="36" height="36" />
+        <dc:Bounds x="1307" y="172" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1343" y="114" width="62" height="28" />
+          <dc:Bounds x="1343" y="194" width="62" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_AwaitingDecision_di" bpmnElement="Event_AwaitingDecision">
-        <dc:Bounds x="1407" y="52" width="36" height="36" />
+        <dc:Bounds x="1557" y="132" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1380" y="92" width="90" height="28" />
+          <dc:Bounds x="1530" y="172" width="90" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_DecideApplication_di" bpmnElement="Task_DecideApplication">
-        <dc:Bounds x="1525" y="30" width="100" height="80" />
+        <dc:Bounds x="1675" y="110" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_SignOffNeeded_di" bpmnElement="Gateway_SignOffNeeded" isMarkerVisible="true">
-        <dc:Bounds x="1700" y="45" width="50" height="50" />
+        <dc:Bounds x="1850" y="125" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1680" y="15" width="90" height="28" />
+          <dc:Bounds x="1830" y="95" width="90" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_SignOff_di" bpmnElement="Task_SignOff">
-        <dc:Bounds x="1825" y="30" width="100" height="80" />
+        <dc:Bounds x="1975" y="110" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_Decided_di" bpmnElement="Gateway_Decided" isMarkerVisible="true">
-        <dc:Bounds x="2000" y="45" width="50" height="50" />
+        <dc:Bounds x="2150" y="125" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_Approved_di" bpmnElement="Gateway_Approved" isMarkerVisible="true">
-        <dc:Bounds x="2150" y="45" width="50" height="50" />
+        <dc:Bounds x="2300" y="125" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2130" y="15" width="90" height="28" />
+          <dc:Bounds x="2280" y="95" width="90" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_IssuePermit_di" bpmnElement="Task_IssuePermit">
-        <dc:Bounds x="2275" y="30" width="100" height="80" />
+        <dc:Bounds x="3195" y="110" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_Approved_di" bpmnElement="Event_Approved">
-        <dc:Bounds x="2457" y="52" width="36" height="36" />
+        <dc:Bounds x="3347" y="132" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2430" y="92" width="90" height="28" />
+          <dc:Bounds x="3320" y="172" width="90" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_NotifyApproval_di" bpmnElement="Task_NotifyApproval">
-        <dc:Bounds x="2575" y="30" width="100" height="80" />
+        <dc:Bounds x="3435" y="110" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_PermitIssued_di" bpmnElement="Event_PermitIssued">
-        <dc:Bounds x="2757" y="52" width="36" height="36" />
+        <dc:Bounds x="3587" y="132" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2730" y="92" width="90" height="28" />
+          <dc:Bounds x="3560" y="172" width="90" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_RejectedIncomplete_di" bpmnElement="Event_RejectedIncomplete">
-        <dc:Bounds x="1407" y="192" width="36" height="36" />
+        <dc:Bounds x="1407" y="272" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1380" y="232" width="90" height="28" />
+          <dc:Bounds x="1380" y="312" width="90" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_NotifyIncomplete_di" bpmnElement="Task_NotifyIncomplete">
-        <dc:Bounds x="1525" y="170" width="100" height="80" />
+        <dc:Bounds x="1525" y="250" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_ApplicationIncomplete_di" bpmnElement="Event_ApplicationIncomplete">
-        <dc:Bounds x="1707" y="192" width="36" height="36" />
+        <dc:Bounds x="1707" y="272" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1680" y="232" width="90" height="28" />
+          <dc:Bounds x="1680" y="312" width="90" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_Rejected_di" bpmnElement="Event_Rejected">
-        <dc:Bounds x="2307" y="192" width="36" height="36" />
+        <dc:Bounds x="2307" y="272" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2280" y="232" width="90" height="28" />
+          <dc:Bounds x="2280" y="312" width="90" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_NotifyRejection_di" bpmnElement="Task_NotifyRejection">
-        <dc:Bounds x="2425" y="170" width="100" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Event_ApplicationRejected_di" bpmnElement="Event_ApplicationRejected">
-        <dc:Bounds x="2607" y="192" width="36" height="36" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="2580" y="232" width="90" height="28" />
-        </bpmndi:BPMNLabel>
+        <dc:Bounds x="2605" y="530" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_Withdrawn_di" bpmnElement="Gateway_Withdrawn" isMarkerVisible="true">
-        <dc:Bounds x="1100" y="325" width="50" height="50" />
+        <dc:Bounds x="1100" y="405" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_WithdrawalAccepted_di" bpmnElement="Event_WithdrawalAccepted">
-        <dc:Bounds x="1257" y="332" width="36" height="36" />
+        <dc:Bounds x="1257" y="412" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1230" y="372" width="90" height="28" />
+          <dc:Bounds x="1230" y="452" width="90" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_ReturnFee_di" bpmnElement="Event_ReturnFee">
-        <dc:Bounds x="1407" y="332" width="36" height="36" />
+        <dc:Bounds x="1407" y="412" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1380" y="372" width="90" height="28" />
+          <dc:Bounds x="1380" y="452" width="90" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_ConfirmWithdrawal_di" bpmnElement="Task_ConfirmWithdrawal">
-        <dc:Bounds x="1525" y="310" width="100" height="80" />
+        <dc:Bounds x="1525" y="390" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_Withdrawn_di" bpmnElement="Event_Withdrawn">
-        <dc:Bounds x="1707" y="332" width="36" height="36" />
+        <dc:Bounds x="1707" y="412" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1680" y="372" width="90" height="28" />
+          <dc:Bounds x="1680" y="452" width="90" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_CancelledUnpaid_di" bpmnElement="Event_CancelledUnpaid">
-        <dc:Bounds x="1107" y="472" width="36" height="36" />
+        <dc:Bounds x="1107" y="552" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1080" y="512" width="90" height="28" />
+          <dc:Bounds x="1080" y="592" width="90" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_NotifyCancellation_di" bpmnElement="Task_NotifyCancellation">
-        <dc:Bounds x="1225" y="450" width="100" height="80" />
+        <dc:Bounds x="1225" y="530" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_Cancelled_di" bpmnElement="Event_Cancelled">
-        <dc:Bounds x="1407" y="472" width="36" height="36" />
+        <dc:Bounds x="1407" y="552" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1380" y="512" width="90" height="28" />
+          <dc:Bounds x="1380" y="592" width="90" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_RefundFee_di" bpmnElement="Task_RefundFee">
-        <dc:Bounds x="1075" y="170" width="100" height="80" />
+        <dc:Bounds x="1075" y="250" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_RequestFee_di" bpmnElement="Task_RequestFee">
-        <dc:Bounds x="925" y="590" width="100" height="80" />
+        <dc:Bounds x="925" y="670" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_FeeRequested_di" bpmnElement="Event_FeeRequested">
-        <dc:Bounds x="1107" y="612" width="36" height="36" />
+        <dc:Bounds x="1107" y="692" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1080" y="652" width="90" height="28" />
+          <dc:Bounds x="1080" y="732" width="90" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_OverdueCase_di" bpmnElement="Task_OverdueCase">
-        <dc:Bounds x="25" y="590" width="100" height="80" />
+        <dc:Bounds x="25" y="670" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_Moratorium_di" bpmnElement="Task_Moratorium">
-        <dc:Bounds x="175" y="590" width="100" height="80" />
+        <dc:Bounds x="175" y="670" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_Submitted_Classify_di" bpmnElement="Flow_Submitted_Classify">
-        <di:waypoint x="93" y="70" />
-        <di:waypoint x="175" y="70" />
+        <di:waypoint x="93" y="150" />
+        <di:waypoint x="175" y="150" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Classify_Reviews_di" bpmnElement="Flow_Classify_Reviews">
-        <di:waypoint x="275" y="70" />
-        <di:waypoint x="325" y="70" />
+        <di:waypoint x="275" y="150" />
+        <di:waypoint x="325" y="150" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Reviews_Record_di" bpmnElement="Flow_Reviews_Record">
-        <di:waypoint x="425" y="70" />
-        <di:waypoint x="475" y="70" />
+        <di:waypoint x="425" y="150" />
+        <di:waypoint x="475" y="150" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Record_Awaiting_di" bpmnElement="Flow_Record_Awaiting">
-        <di:waypoint x="575" y="70" />
-        <di:waypoint x="657" y="70" />
+        <di:waypoint x="575" y="150" />
+        <di:waypoint x="657" y="150" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Awaiting_AskFee_di" bpmnElement="Flow_Awaiting_AskFee">
-        <di:waypoint x="693" y="70" />
-        <di:waypoint x="800" y="70" />
+        <di:waypoint x="693" y="150" />
+        <di:waypoint x="800" y="150" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_AskFee_Wait_di" bpmnElement="Flow_AskFee_Wait">
-        <di:waypoint x="850" y="70" />
-        <di:waypoint x="925" y="70" />
+        <di:waypoint x="850" y="150" />
+        <di:waypoint x="925" y="150" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_AskFee_Email_di" bpmnElement="Flow_AskFee_Email">
-        <di:waypoint x="825" y="95" />
-        <di:waypoint x="825" y="630" />
-        <di:waypoint x="925" y="630" />
+        <di:waypoint x="825" y="175" />
+        <di:waypoint x="825" y="710" />
+        <di:waypoint x="925" y="710" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Fee_Book_di" bpmnElement="Flow_Fee_Book">
-        <di:waypoint x="1025" y="70" />
-        <di:waypoint x="1075" y="70" />
+        <di:waypoint x="1025" y="150" />
+        <di:waypoint x="1075" y="150" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Unpaid_Cancelled_di" bpmnElement="Flow_Unpaid_Cancelled">
-        <di:waypoint x="925" y="128" />
-        <di:waypoint x="925" y="490" />
-        <di:waypoint x="1107" y="490" />
+        <di:waypoint x="925" y="208" />
+        <di:waypoint x="925" y="570" />
+        <di:waypoint x="1107" y="570" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_WithdrawnBefore_Join_di" bpmnElement="Flow_WithdrawnBefore_Join">
-        <di:waypoint x="1025" y="128" />
-        <di:waypoint x="1025" y="350" />
-        <di:waypoint x="1100" y="350" />
+        <di:waypoint x="1025" y="208" />
+        <di:waypoint x="1025" y="430" />
+        <di:waypoint x="1100" y="430" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Book_Assess_di" bpmnElement="Flow_Book_Assess">
-        <di:waypoint x="1175" y="70" />
-        <di:waypoint x="1225" y="70" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_Assess_Awaiting_di" bpmnElement="Flow_Assess_Awaiting">
-        <di:waypoint x="1325" y="70" />
-        <di:waypoint x="1407" y="70" />
+        <di:waypoint x="1175" y="150" />
+        <di:waypoint x="1225" y="150" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Incomplete_Rejected_di" bpmnElement="Flow_Incomplete_Rejected">
-        <di:waypoint x="1225" y="128" />
-        <di:waypoint x="1225" y="210" />
-        <di:waypoint x="1407" y="210" />
+        <di:waypoint x="1225" y="208" />
+        <di:waypoint x="1225" y="290" />
+        <di:waypoint x="1407" y="290" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_WithdrawnDuring_Join_di" bpmnElement="Flow_WithdrawnDuring_Join">
-        <di:waypoint x="1325" y="128" />
-        <di:waypoint x="1325" y="285" />
-        <di:waypoint x="1125" y="285" />
-        <di:waypoint x="1125" y="325" />
+        <di:waypoint x="1325" y="208" />
+        <di:waypoint x="1325" y="365" />
+        <di:waypoint x="1125" y="365" />
+        <di:waypoint x="1125" y="405" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Awaiting_Decide_di" bpmnElement="Flow_Awaiting_Decide">
-        <di:waypoint x="1443" y="70" />
-        <di:waypoint x="1525" y="70" />
+        <di:waypoint x="1593" y="150" />
+        <di:waypoint x="1675" y="150" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Decide_SignOffNeeded_di" bpmnElement="Flow_Decide_SignOffNeeded">
-        <di:waypoint x="1625" y="70" />
-        <di:waypoint x="1700" y="70" />
+        <di:waypoint x="1775" y="150" />
+        <di:waypoint x="1850" y="150" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_SignOff_Yes_di" bpmnElement="Flow_SignOff_Yes">
-        <di:waypoint x="1750" y="70" />
-        <di:waypoint x="1825" y="70" />
+        <di:waypoint x="1900" y="150" />
+        <di:waypoint x="1975" y="150" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1756" y="52" width="30" height="14" />
+          <dc:Bounds x="1906" y="132" width="30" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_SignOff_No_di" bpmnElement="Flow_SignOff_No">
-        <di:waypoint x="1725" y="95" />
-        <di:waypoint x="1725" y="140" />
-        <di:waypoint x="2025" y="140" />
-        <di:waypoint x="2025" y="95" />
+        <di:waypoint x="1875" y="175" />
+        <di:waypoint x="1875" y="220" />
+        <di:waypoint x="2175" y="220" />
+        <di:waypoint x="2175" y="175" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1731" y="122" width="24" height="14" />
+          <dc:Bounds x="1881" y="202" width="24" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_SignOff_Decided_di" bpmnElement="Flow_SignOff_Decided">
-        <di:waypoint x="1925" y="70" />
-        <di:waypoint x="2000" y="70" />
+        <di:waypoint x="2075" y="150" />
+        <di:waypoint x="2150" y="150" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Decided_Approved_di" bpmnElement="Flow_Decided_Approved">
-        <di:waypoint x="2050" y="70" />
-        <di:waypoint x="2150" y="70" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_Approved_Yes_di" bpmnElement="Flow_Approved_Yes">
-        <di:waypoint x="2200" y="70" />
-        <di:waypoint x="2275" y="70" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="2206" y="52" width="30" height="14" />
-        </bpmndi:BPMNLabel>
+        <di:waypoint x="2200" y="150" />
+        <di:waypoint x="2300" y="150" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Approved_No_di" bpmnElement="Flow_Approved_No">
-        <di:waypoint x="2175" y="95" />
-        <di:waypoint x="2175" y="210" />
-        <di:waypoint x="2307" y="210" />
+        <di:waypoint x="2325" y="175" />
+        <di:waypoint x="2325" y="272" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2181" y="192" width="24" height="14" />
+          <dc:Bounds x="2329" y="208" width="24" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Issue_Approved_di" bpmnElement="Flow_Issue_Approved">
-        <di:waypoint x="2375" y="70" />
-        <di:waypoint x="2457" y="70" />
+        <di:waypoint x="3295" y="150" />
+        <di:waypoint x="3347" y="150" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Approved_Notify_di" bpmnElement="Flow_Approved_Notify">
-        <di:waypoint x="2493" y="70" />
-        <di:waypoint x="2575" y="70" />
+        <di:waypoint x="3383" y="150" />
+        <di:waypoint x="3435" y="150" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_NotifyApproval_End_di" bpmnElement="Flow_NotifyApproval_End">
-        <di:waypoint x="2675" y="70" />
-        <di:waypoint x="2757" y="70" />
+        <di:waypoint x="3535" y="150" />
+        <di:waypoint x="3587" y="150" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_RejectedIncomplete_Notify_di" bpmnElement="Flow_RejectedIncomplete_Notify">
-        <di:waypoint x="1443" y="210" />
-        <di:waypoint x="1525" y="210" />
+        <di:waypoint x="1443" y="290" />
+        <di:waypoint x="1525" y="290" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_NotifyIncomplete_End_di" bpmnElement="Flow_NotifyIncomplete_End">
-        <di:waypoint x="1625" y="210" />
-        <di:waypoint x="1707" y="210" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_Rejected_Notify_di" bpmnElement="Flow_Rejected_Notify">
-        <di:waypoint x="2343" y="210" />
-        <di:waypoint x="2425" y="210" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_NotifyRejection_End_di" bpmnElement="Flow_NotifyRejection_End">
-        <di:waypoint x="2525" y="210" />
-        <di:waypoint x="2607" y="210" />
+        <di:waypoint x="1625" y="290" />
+        <di:waypoint x="1707" y="290" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Withdrawn_Accepted_di" bpmnElement="Flow_Withdrawn_Accepted">
-        <di:waypoint x="1150" y="350" />
-        <di:waypoint x="1257" y="350" />
+        <di:waypoint x="1150" y="430" />
+        <di:waypoint x="1257" y="430" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Accepted_Return_di" bpmnElement="Flow_Accepted_Return">
-        <di:waypoint x="1293" y="350" />
-        <di:waypoint x="1407" y="350" />
+        <di:waypoint x="1293" y="430" />
+        <di:waypoint x="1407" y="430" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Return_Confirm_di" bpmnElement="Flow_Return_Confirm">
-        <di:waypoint x="1443" y="350" />
-        <di:waypoint x="1525" y="350" />
+        <di:waypoint x="1443" y="430" />
+        <di:waypoint x="1525" y="430" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Confirm_End_di" bpmnElement="Flow_Confirm_End">
-        <di:waypoint x="1625" y="350" />
-        <di:waypoint x="1707" y="350" />
+        <di:waypoint x="1625" y="430" />
+        <di:waypoint x="1707" y="430" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_Cancelled_Notify_di" bpmnElement="Flow_Cancelled_Notify">
-        <di:waypoint x="1143" y="490" />
-        <di:waypoint x="1225" y="490" />
+        <di:waypoint x="1143" y="570" />
+        <di:waypoint x="1225" y="570" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_NotifyCancel_End_di" bpmnElement="Flow_NotifyCancel_End">
-        <di:waypoint x="1325" y="490" />
-        <di:waypoint x="1407" y="490" />
+        <di:waypoint x="1325" y="570" />
+        <di:waypoint x="1407" y="570" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_FeeEmail_Asked_di" bpmnElement="Flow_FeeEmail_Asked">
-        <di:waypoint x="1025" y="630" />
-        <di:waypoint x="1107" y="630" />
+        <di:waypoint x="1025" y="710" />
+        <di:waypoint x="1107" y="710" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Association_UndoFee_Refund_di" bpmnElement="Association_UndoFee_Refund">
-        <di:waypoint x="1125" y="128" />
-        <di:waypoint x="1125" y="170" />
+        <di:waypoint x="1125" y="208" />
+        <di:waypoint x="1125" y="250" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Gateway_ReadyToDecide_di" bpmnElement="Gateway_ReadyToDecide" isMarkerVisible="true">
+        <dc:Bounds x="1400" y="125" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_PermitGranted_di" bpmnElement="Gateway_PermitGranted" isMarkerVisible="true">
+        <dc:Bounds x="2990" y="125" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_AppealPossible_di" bpmnElement="Gateway_AppealPossible" isMarkerVisible="true">
+        <dc:Bounds x="2410" y="265" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2390" y="235" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_ExplainAndWait_di" bpmnElement="Gateway_ExplainAndWait">
+        <dc:Bounds x="2520" y="265" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_AppealOrDeadline_di" bpmnElement="Gateway_AppealOrDeadline">
+        <dc:Bounds x="2630" y="265" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2610" y="235" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_AppealFiled_di" bpmnElement="Event_AppealFiled">
+        <dc:Bounds x="2747" y="272" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2720" y="312" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Appeal_di" bpmnElement="Task_Appeal">
+        <dc:Bounds x="2835" y="250" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_AppealResult_di" bpmnElement="Gateway_AppealResult" isMarkerVisible="true">
+        <dc:Bounds x="2990" y="265" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2937" y="218" width="74" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_DecideAgain_di" bpmnElement="Gateway_DecideAgain">
+        <dc:Bounds x="3100" y="265" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_NotifyRemand_di" bpmnElement="Task_NotifyRemand">
+        <dc:Bounds x="3195" y="250" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_RemandExplained_di" bpmnElement="Event_RemandExplained">
+        <dc:Bounds x="3347" y="272" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3320" y="312" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_AppealWindowClosed_di" bpmnElement="Event_AppealWindowClosed">
+        <dc:Bounds x="2747" y="412" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2720" y="452" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_RejectedForGood_di" bpmnElement="Gateway_RejectedForGood" isMarkerVisible="true">
+        <dc:Bounds x="2990" y="405" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_RejectedForGood_di" bpmnElement="Event_RejectedForGood">
+        <dc:Bounds x="3107" y="412" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3080" y="452" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_NotifyFinalRejection_di" bpmnElement="Task_NotifyFinalRejection">
+        <dc:Bounds x="3195" y="390" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_FinallyRejected_di" bpmnElement="Event_FinallyRejected">
+        <dc:Bounds x="3347" y="412" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3320" y="452" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_RejectionExplained_di" bpmnElement="Event_RejectionExplained">
+        <dc:Bounds x="2757" y="552" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2730" y="592" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Assess_Ready_di" bpmnElement="Flow_Assess_Ready">
+        <di:waypoint x="1325" y="150" />
+        <di:waypoint x="1400" y="150" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Ready_Awaiting_di" bpmnElement="Flow_Ready_Awaiting">
+        <di:waypoint x="1450" y="150" />
+        <di:waypoint x="1557" y="150" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Approved_Yes_di" bpmnElement="Flow_Approved_Yes">
+        <di:waypoint x="2350" y="150" />
+        <di:waypoint x="2990" y="150" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2356" y="132" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Granted_Issue_di" bpmnElement="Flow_Granted_Issue">
+        <di:waypoint x="3040" y="150" />
+        <di:waypoint x="3195" y="150" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Rejected_Possible_di" bpmnElement="Flow_Rejected_Possible">
+        <di:waypoint x="2343" y="290" />
+        <di:waypoint x="2410" y="290" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Possible_Yes_di" bpmnElement="Flow_Possible_Yes">
+        <di:waypoint x="2460" y="290" />
+        <di:waypoint x="2520" y="290" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2466" y="272" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Explain_Wait_di" bpmnElement="Flow_Explain_Wait">
+        <di:waypoint x="2570" y="290" />
+        <di:waypoint x="2630" y="290" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_First_Appeal_di" bpmnElement="Flow_First_Appeal">
+        <di:waypoint x="2680" y="290" />
+        <di:waypoint x="2747" y="290" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Filed_Appeal_di" bpmnElement="Flow_Filed_Appeal">
+        <di:waypoint x="2783" y="290" />
+        <di:waypoint x="2835" y="290" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Appeal_Result_di" bpmnElement="Flow_Appeal_Result">
+        <di:waypoint x="2935" y="290" />
+        <di:waypoint x="2990" y="290" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Result_Remanded_di" bpmnElement="Flow_Result_Remanded">
+        <di:waypoint x="3040" y="290" />
+        <di:waypoint x="3100" y="290" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3031" y="294" width="74" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Again_Notify_di" bpmnElement="Flow_Again_Notify">
+        <di:waypoint x="3150" y="290" />
+        <di:waypoint x="3195" y="290" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NotifyRemand_Explained_di" bpmnElement="Flow_NotifyRemand_Explained">
+        <di:waypoint x="3295" y="290" />
+        <di:waypoint x="3347" y="290" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_WindowClosed_Final_di" bpmnElement="Flow_WindowClosed_Final">
+        <di:waypoint x="2783" y="430" />
+        <di:waypoint x="2990" y="430" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ForGood_Final_di" bpmnElement="Flow_ForGood_Final">
+        <di:waypoint x="3040" y="430" />
+        <di:waypoint x="3107" y="430" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Final_Notify_di" bpmnElement="Flow_Final_Notify">
+        <di:waypoint x="3143" y="430" />
+        <di:waypoint x="3195" y="430" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NotifyFinal_End_di" bpmnElement="Flow_NotifyFinal_End">
+        <di:waypoint x="3295" y="430" />
+        <di:waypoint x="3347" y="430" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NotifyRejection_Explained_di" bpmnElement="Flow_NotifyRejection_Explained">
+        <di:waypoint x="2705" y="570" />
+        <di:waypoint x="2757" y="570" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Possible_No_di" bpmnElement="Flow_Possible_No">
+        <di:waypoint x="2435" y="315" />
+        <di:waypoint x="2435" y="500" />
+        <di:waypoint x="3015" y="500" />
+        <di:waypoint x="3015" y="455" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2439" y="330" width="24" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Explain_Notify_di" bpmnElement="Flow_Explain_Notify">
+        <di:waypoint x="2545" y="315" />
+        <di:waypoint x="2545" y="570" />
+        <di:waypoint x="2605" y="570" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_First_Deadline_di" bpmnElement="Flow_First_Deadline">
+        <di:waypoint x="2655" y="315" />
+        <di:waypoint x="2655" y="430" />
+        <di:waypoint x="2747" y="430" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Result_Upheld_di" bpmnElement="Flow_Result_Upheld">
+        <di:waypoint x="3015" y="265" />
+        <di:waypoint x="3015" y="175" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3017" y="208" width="60" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Result_Nothing_di" bpmnElement="Flow_Result_Nothing">
+        <di:waypoint x="3015" y="315" />
+        <di:waypoint x="3015" y="405" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3017" y="342" width="54" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Again_Ready_di" bpmnElement="Flow_Again_Ready">
+        <di:waypoint x="3125" y="265" />
+        <di:waypoint x="3125" y="50" />
+        <di:waypoint x="1425" y="50" />
+        <di:waypoint x="1425" y="125" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

@@ -1,6 +1,6 @@
 # Paper Trail: Implementation Plan
 
-> **Status:** v2 (2026-12-24). Engine decided: **Operaton**. **Phases 0 to 5 are done.** Next is Phase 6.
+> **Status:** v2 (2026-12-24). Engine decided: **Operaton**. **Phases 0 to 6 are done.** Next is Phase 7.
 > **Scope:** A Java/Spring Boot + Angular application that runs 7 BPMN processes and 3 DMN models on Operaton, the open-source fork of Camunda 7, embedded in our backend. Models are drawn in Camunda Modeler. All human work happens in our own UI.
 > Items marked **[Check]** were proven with a small prototype in Phase 0. [§13](#13-phase-0-checks) has the results.
 
@@ -245,10 +245,12 @@ Each spec gives the trigger, the flow and the **test scenarios needed to cover e
   7. **Exclusive** "Second signature needed?" → yes, for approvals of high-risk projects: **User** *Sign off approval* (`supervisors`, `pt:supervisor-signoff`). The signer must not be the person who decided. Until then, the applicant doesn't see the decision.
   8. **Exclusive** "Approved?"
      - Yes → **Service** *Issue permit* → milestone `APPROVED` → **Service** *Send permit to applicant* (async) → **Terminate end** "Permit issued".
-     - *Built so far:* No → milestone `REJECTED` → **Service** *Notify applicant of rejection* (async) → **Terminate end** "Rejected". *In Phase 6:*
-     - No → milestone `REJECTED` → **Service** *Notify rejection* (async) → **Exclusive** "Appeal still available?" → no (already used) → **Terminate end** "Rejected (final)". Yes → **Event-based gateway**:
-       - **Message** `AppealFiled` → **Call activity** *Appeal* (P6) → **Exclusive** outcome: `UPHELD` → *Issue permit*. `REMANDED` → back to *Decide application*. `DISMISSED`, `INADMISSIBLE` or `WITHDRAWN` → **Terminate end** "Rejected (final)".
-       - **Timer** `appealWindow` → **Terminate end** "Rejected (final)".
+     - No → milestone `REJECTED` → **Exclusive** "Appeal still possible?"
+       - Yes → **Parallel split:** **Service** *Notify applicant of rejection* (async) → end. **Event-based gateway**:
+         - **Message** `AppealFiled` → **Call activity** *Appeal* (P6, returns `appealOutcome`) → **Exclusive** result: `UPHELD` → *Issue permit*. `REMANDED` → **Parallel split:** **Service** *Tell applicant we decide again* (async) → end, and back to step 6. Everything else → final.
+         - **Timer** `appealWindow` → final.
+       - No, after a second decision → final.
+     - Final: milestone `REJECTED_FINAL` → **Service** *Notify applicant of final rejection* (async, does nothing if nobody appealed) → **Terminate end** "Rejected for good".
 - **Event subprocesses (non-interrupting):**
   - **Timer** `caseSla` → **User** *Review overdue case* (`supervisors`, `pt:review-overdue-case`).
   - **Signal** `MoratoriumDeclared` → **User** *Assess moratorium* (`supervisors`, `pt:assess-moratorium`, async before). The admin broadcasts it to all open cases. So far only through the API, the screen follows in Phase 8.
@@ -289,13 +291,14 @@ flowchart LR
 
 - **Output:** `appealOutcome` (`UPHELD`, `DISMISSED`, `REMANDED`, `INADMISSIBLE`, `WITHDRAWN`).
 - **Flow:**
-  1. Start → milestone `IN_APPEAL` → **User** *Check admissibility* (`clerks`, `pt:appeal-admissibility`) → **Exclusive** → no → **Service** *Notify inadmissible* (async) → End.
-  2. Yes → **Service** *Assemble panel*: three board members, **excluding anyone who decided or signed off the application**.
-  3. **Multi-instance parallel user task** *Cast vote* (assignee `${member}`, `pt:panel-vote`). **Completion condition** `${appealVoting.hasMajority(execution)}`: as soon as two votes agree, the remaining vote task is cancelled.
-     - **Interrupting boundary timer** `voting` → **User** *Chair decides* (`appeals-chair`, `pt:chair-decision`) → join.
-  4. **Business rule** *Determine outcome* (`appeal-outcome`, FIRST: vote counts → outcome) → **Exclusive join** → **Service** *Notify parties* (async) → End.
-- **Interrupting event subprocess:** **Message** `AppealWithdrawn` → set the outcome to `WITHDRAWN` → End.
-- **Tests:** inadmissible; two votes to uphold (third task cancelled); majority to dismiss; split vote → remanded; voting deadline → chair decides; appeal withdrawn during voting.
+  1. Start → milestone `IN_APPEAL` → **User** *Check admissibility* (`clerks`, `pt:appeal-admissibility`) → **Exclusive** "Admissible?" → no → join.
+  2. Yes → **Service** *Assemble panel*: three board members who take turns, **excluding anyone who decided or signed off the application**.
+  3. **Multi-instance parallel user task** *Cast vote* (assignee `${member}`, `pt:panel-vote`). Everyone votes to uphold, dismiss or send back. **Completion condition** `${majority}`: as soon as two votes agree, the remaining vote task is cancelled.
+     - **Interrupting boundary timer** `voting` → **User** *Decide as chair* (`appeals-chair`, `pt:chair-decision`) → join.
+  4. **Business rule** *Count votes* (`appeal-outcome`, FIRST: vote counts → outcome) → **Exclusive join** → **Service** *Record outcome* → End.
+- **Interrupting event subprocess:** **Message** `AppealWithdrawn` → **Service** *Record withdrawal* → End.
+- **Letters:** all of them are sent by P5, next to or after the appeal, so that a broken mail server never blocks a decision.
+- **Tests:** inadmissible; two votes to uphold (third task cancelled); majority to dismiss; split vote → remanded; voting deadline → chair decides; appeal withdrawn during voting; two votes at the same moment.
 
 #### P7: Renewal reminders (`pt-permit-renewal-reminders`), level 3
 
@@ -432,6 +435,7 @@ Timers and due dates call the `sla` bean, for example `${sla.duration('payment')
 | `voting` | 10 days | 5 min |
 | `departmentalReview` | 10 days | 5 min |
 | `decision` / `signOff` | 5 / 2 days | 5 min |
+| `appealAdmissibility` / `chairDecision` | 3 / 5 days | 5 min |
 | `caseSla` | 60 days | 15 min |
 | `overdueReview` / `moratoriumAssessment` | 2 / 5 days | 5 min |
 
@@ -490,7 +494,7 @@ frontend/src/app/
 | Enquiries | `POST /api/enquiries`, `GET /api/enquiries/mine` |
 | Applicant | `GET` and `PUT /api/applicant-profile` (own profile only) |
 | Applications | `POST /api/applications` (draft), `PUT /api/applications/{id}`, `GET /api/applications/mine`, `GET /api/applications/{id}` |
-| Application actions | `POST /api/applications/{id}/` + `submit`, `documents`, `documents/resubmission`, `payment`, `withdrawal`, `remediation-completed`, `appeal`, `appeal/withdrawal` |
+| Application actions | `POST /api/applications/{id}/` + `submit`, `documents`, `documents/resubmission`, `payment`, `withdrawal`, `remediation-completed`, `appeals` (also `GET`), `appeals/withdrawal` |
 | Tasks (staff) | `GET /api/tasks`, `GET /api/tasks/{id}`, `POST` and `DELETE /api/tasks/{id}/claim`, `POST /api/tasks/{id}/completion` |
 | Cases (staff) | `GET /api/cases`, `GET /api/cases/{id}` (with timeline and notes), `GET /api/cases/{id}/reviews`, `GET /api/cases/{id}/processes` (diagrams + highlights) |
 | Admin | `GET /api/admin/process-instances`, `GET /api/admin/incidents`, `POST /api/admin/incidents/{id}/retry`, `POST /api/admin/moratorium`, `POST /api/admin/renewal-scans` |
@@ -505,13 +509,13 @@ One PostgreSQL database. Flyway manages both our tables and the engine's `ACT_*`
 |---|---|
 | `applicant`, `applicant_finding` | id, reference (`AP-2026-000001`), username, account_name, email, details (name, date of birth, address, document), attempt, status, rejection_reason, checked_by; one row per finding of the pre-check |
 | `enquiry` | id, reference (`EN-2026-000001`), applicant (username, name, email), subject, question, status, answer, answered_by |
-| `permit_application` | id, reference (`PT-2026-000123`), applicant_id, permit_type, site_address, region, estimated_cost, heritage_zone, flood_zone, status, risk_level, fee, approved, decision_reason, decided_by, signed_by, permit_number, permit_issued_on, permit_expires_on, version (Phase 6: appeal_used) |
+| `permit_application` | id, reference (`PT-2026-000123`), applicant_id, permit_type, site_address, region, estimated_cost, heritage_zone, flood_zone, status, risk_level, fee, approved, decision_reason, decided_by, signed_by, permit_number, permit_issued_on, permit_expires_on, appeal_until, version |
 | `document` | id, application_id, type, round, filename, size, storage_key, uploaded_at |
 | `document_check`, `document_check_problem` | application_id, round, note, checked_by, checked_at; one row per document to send again |
 | `departmental_review` | id, application_id, department, recommendation, comments, reviewer |
 | `visit` | id, application_id, number, inspector, visit_at, outcome, report, structural_concern, safety_hazard, engineer, assessment |
 | `payment` | id, application_id, amount, receipt, paid_at, booked_at, refunded_at |
-| `appeal`, `appeal_vote` | grounds, admissible, outcome; member, vote (unique per appeal and member) |
+| `appeal`, `appeal_panel`, `appeal_vote` | grounds, checked_by, inadmissible_because, chair, chair_reason, outcome; member; member, vote, reason, cast_at |
 | `moratorium`, `case_note` | reason, declared_by; application_id, kind, text, author |
 | `case_event` | id, case_id, type, actor, occurred_at, internal |
 | `notification` | dedupe_key, recipient, subject, sent_at |
@@ -652,8 +656,8 @@ docker compose -f compose.yaml -f compose.e2e.yaml --profile e2e up --build --ab
 | **2: P2 Applicant verification** (done) | Profile, pre-check, identity form | S |
 | **3: P3 Document check** (done) | Upload and storage, screening, resubmission, reminders. Uses a temporary mini P5 that only calls P3. | M |
 | **4: P4 Inspector visit** (done) | First decision table, scheduling, escalation, remediation loop | M |
-| **5: P5 Permit application** (done) | Full orchestrator, classification, simulated payment and refund, reviews, decision and sign-off, side tasks. Case view with the live diagram. A rejection is final until Phase 6. | L |
-| **6: P6 Appeal** | Admissibility, panel, voting, chair, appeal withdrawal. Connected to P5. | M |
+| **5: P5 Permit application** (done) | Full orchestrator, classification, simulated payment and refund, reviews, decision and sign-off, side tasks. Case view with the live diagram. | L |
+| **6: P6 Appeal** (done) | Admissibility, panel, voting, chair, appeal withdrawal. Connected to P5. | M |
 | **7: P7 Renewal reminders** | Timer and manual start, reminders, phone fallback | S |
 | **8: Monitor and polish** | Admin monitor, incidents, moratorium screen, cross-process journey, accessibility, demo script, README | M |
 

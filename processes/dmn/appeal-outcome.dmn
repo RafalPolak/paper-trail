@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/" xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_AppealOutcome" name="Appeal outcome" namespace="http://camunda.org/schema/1.0/dmn" exporter="Camunda Modeler" exporterVersion="5.40.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
+<decision id="appeal-outcome" name="Appeal outcome" camunda:historyTimeToLive="P180D">
+<decisionTable id="DecisionTable_AppealOutcome" hitPolicy="FIRST">
+<input id="Input_upholdVotes" label="Votes to uphold"><inputExpression id="InputExpression_upholdVotes" typeRef="integer"><text>upholdVotes</text></inputExpression></input>
+<input id="Input_dismissVotes" label="Votes to dismiss"><inputExpression id="InputExpression_dismissVotes" typeRef="integer"><text>dismissVotes</text></inputExpression></input>
+<output id="Output_outcome" label="Outcome" name="outcome" typeRef="string" />
+<rule id="Rule_MajorityToUphold"><inputEntry id="Rule_MajorityToUphold_upholdVotes"><text>&gt;= 2</text></inputEntry><inputEntry id="Rule_MajorityToUphold_dismissVotes"><text>-</text></inputEntry><outputEntry id="Rule_MajorityToUphold_outcome"><text>"UPHELD"</text></outputEntry></rule>
+<rule id="Rule_MajorityToDismiss"><inputEntry id="Rule_MajorityToDismiss_upholdVotes"><text>-</text></inputEntry><inputEntry id="Rule_MajorityToDismiss_dismissVotes"><text>&gt;= 2</text></inputEntry><outputEntry id="Rule_MajorityToDismiss_outcome"><text>"DISMISSED"</text></outputEntry></rule>
+<rule id="Rule_NoMajorityEitherWay"><inputEntry id="Rule_NoMajorityEitherWay_upholdVotes"><text>-</text></inputEntry><inputEntry id="Rule_NoMajorityEitherWay_dismissVotes"><text>-</text></inputEntry><outputEntry id="Rule_NoMajorityEitherWay_outcome"><text>"REMANDED"</text></outputEntry></rule>
+</decisionTable>
+</decision>
+<dmndi:DMNDI><dmndi:DMNDiagram><dmndi:DMNShape dmnElementRef="appeal-outcome"><dc:Bounds height="80" width="180" x="160" y="100" /></dmndi:DMNShape></dmndi:DMNDiagram></dmndi:DMNDI>
+</definitions>

@@ -65,7 +65,6 @@ class DecisionIT extends PermitJourney {
                 .andExpect(status().isNoContent());
         jobs.runFor(id);
 
-        assertThat(jobs.isFinished(id)).isTrue();
         assertThat(mail.sentTo(email)).singleElement()
                 .satisfies(message -> assertThat(message.getText()).contains("The windows are too big."));
         application(id)

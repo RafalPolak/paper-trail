@@ -4,12 +4,13 @@ import { getMyProfile, submitMyProfile } from '../../api/functions';
 import { ApplicantDetails } from '../../api/models';
 import { ApplicantFacts } from '../../shared/applicant-facts';
 import { ErrorNotice } from '../../shared/error-notice';
+import { StateNotice } from '../../shared/state-notice';
 import { Trail } from '../../shared/trail';
 import { ProfileForm } from './profile-form';
 
 @Component({
   selector: 'pt-profile-page',
-  imports: [ApplicantFacts, ErrorNotice, ProfileForm, Trail],
+  imports: [ApplicantFacts, ErrorNotice, ProfileForm, StateNotice, Trail],
   templateUrl: './profile-page.html',
   styleUrl: './profile-page.scss',
 })

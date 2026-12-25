@@ -25,6 +25,10 @@ html {
   --pt-shell: light-dark(#0b4a50, #0a3237);
   --pt-on-shell: #f2fbfc;
 
+  // For things that wait for the reader. Material has no colour for that.
+  --pt-attention: light-dark(#fbe6c2, #4d3a12);
+  --pt-on-attention: light-dark(#4a3304, #fbe3b5);
+
   // Secondary text. Material's own shade is hard to tell from normal text with this palette.
   --pt-muted: color-mix(in srgb, var(--mat-sys-on-surface) 72%, var(--mat-sys-surface));
 

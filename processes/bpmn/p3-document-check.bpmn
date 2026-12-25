@@ -1,0 +1,282 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_DocumentCheck" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.40.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
+  <bpmn:process id="pt-document-check" name="Document check" isExecutable="true" camunda:historyTimeToLive="P180D">
+    <bpmn:documentation>Reusable. Ends normally when all documents are fine, and with the error DOCS_INCOMPLETE when they never arrive.</bpmn:documentation>
+    <bpmn:startEvent id="Event_CheckRequested" name="Document check requested">
+      <bpmn:outgoing>Flow_Requested_Round</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="Gateway_NextRound">
+      <bpmn:incoming>Flow_Requested_Round</bpmn:incoming>
+      <bpmn:incoming>Flow_Resubmitted_Round</bpmn:incoming>
+      <bpmn:outgoing>Flow_Round_Started</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:intermediateThrowEvent id="Event_InDocumentCheck" name="Document check started">
+      <bpmn:extensionElements>
+        <camunda:executionListener expression="${milestones.reached(execution, &#39;IN_DOCUMENT_CHECK&#39;)}" event="start" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Round_Started</bpmn:incoming>
+      <bpmn:outgoing>Flow_Started_Screen</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:serviceTask id="Task_ScreenDocuments" name="Look for missing documents" camunda:delegateExpression="${screenDocuments}">
+      <bpmn:incoming>Flow_Started_Screen</bpmn:incoming>
+      <bpmn:outgoing>Flow_Screen_Verify</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Task_VerifyDocuments" name="Verify documents" camunda:formKey="pt:verify-documents" camunda:candidateGroups="clerks" camunda:dueDate="${sla.dueDate(&#39;documentCheck&#39;)}">
+      <bpmn:incoming>Flow_Screen_Verify</bpmn:incoming>
+      <bpmn:outgoing>Flow_Verify_Complete</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="Event_CheckOverdue" name="Check overdue" cancelActivity="false" attachedToRef="Task_VerifyDocuments">
+      <bpmn:outgoing>Flow_Overdue_Remind</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="EventDefinition_CheckOverdue">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${sla.duration('documentCheck')}</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="Task_RemindClerks" name="Remind clerks" camunda:asyncBefore="true" camunda:delegateExpression="${remindOfDocumentCheck}">
+      <bpmn:extensionElements>
+        <camunda:failedJobRetryTimeCycle>R3/PT1M</camunda:failedJobRetryTimeCycle>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Overdue_Remind</bpmn:incoming>
+      <bpmn:outgoing>Flow_Remind_Reminded</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Event_ClerksReminded" name="Clerks reminded">
+      <bpmn:incoming>Flow_Remind_Reminded</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Gateway_DocumentsComplete" name="Documents complete?" default="Flow_Complete_No">
+      <bpmn:incoming>Flow_Verify_Complete</bpmn:incoming>
+      <bpmn:outgoing>Flow_Complete_Yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Complete_No</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Event_DocumentsComplete" name="Documents complete">
+      <bpmn:incoming>Flow_Complete_Yes</bpmn:incoming>
+      <bpmn:terminateEventDefinition id="EventDefinition_DocumentsComplete" />
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Gateway_TryLeft" name="Another try left?" default="Flow_TryLeft_No">
+      <bpmn:incoming>Flow_Complete_No</bpmn:incoming>
+      <bpmn:outgoing>Flow_TryLeft_Yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_TryLeft_No</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Event_NoTryLeft" name="No try left">
+      <bpmn:incoming>Flow_TryLeft_No</bpmn:incoming>
+      <bpmn:errorEventDefinition id="EventDefinition_NoTryLeft" errorRef="Error_DocsIncomplete" />
+    </bpmn:endEvent>
+    <bpmn:intermediateThrowEvent id="Event_AwaitingDocuments" name="Documents requested">
+      <bpmn:extensionElements>
+        <camunda:executionListener expression="${milestones.reached(execution, &#39;AWAITING_DOCUMENTS&#39;)}" event="start" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_TryLeft_Yes</bpmn:incoming>
+      <bpmn:outgoing>Flow_Awaiting_Ask</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:parallelGateway id="Gateway_AskAndWait">
+      <bpmn:incoming>Flow_Awaiting_Ask</bpmn:incoming>
+      <bpmn:outgoing>Flow_Ask_Wait</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Ask_Request</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:serviceTask id="Task_RequestDocuments" name="Ask applicant for documents" camunda:asyncBefore="true" camunda:delegateExpression="${sendDocumentRequest}">
+      <bpmn:extensionElements>
+        <camunda:failedJobRetryTimeCycle>R3/PT1M</camunda:failedJobRetryTimeCycle>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Ask_Request</bpmn:incoming>
+      <bpmn:outgoing>Flow_Request_Asked</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Event_ApplicantAsked" name="Applicant asked">
+      <bpmn:incoming>Flow_Request_Asked</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:eventBasedGateway id="Gateway_DocumentsOrDeadline" name="What comes first?">
+      <bpmn:incoming>Flow_Ask_Wait</bpmn:incoming>
+      <bpmn:outgoing>Flow_Wait_Resubmitted</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Wait_Deadline</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="Event_DocumentsResubmitted" name="Documents resubmitted">
+      <bpmn:incoming>Flow_Wait_Resubmitted</bpmn:incoming>
+      <bpmn:outgoing>Flow_Resubmitted_Round</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="EventDefinition_DocumentsResubmitted" messageRef="Message_DocumentsResubmitted" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="Event_DeadlinePassed" name="Deadline passed">
+      <bpmn:incoming>Flow_Wait_Deadline</bpmn:incoming>
+      <bpmn:outgoing>Flow_Deadline_Nothing</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="EventDefinition_DeadlinePassed">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${sla.duration('documentResubmission')}</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="Event_NothingSent" name="Nothing sent in time">
+      <bpmn:incoming>Flow_Deadline_Nothing</bpmn:incoming>
+      <bpmn:errorEventDefinition id="EventDefinition_NothingSent" errorRef="Error_DocsIncomplete" />
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_Requested_Round" sourceRef="Event_CheckRequested" targetRef="Gateway_NextRound" />
+    <bpmn:sequenceFlow id="Flow_Round_Started" sourceRef="Gateway_NextRound" targetRef="Event_InDocumentCheck" />
+    <bpmn:sequenceFlow id="Flow_Started_Screen" sourceRef="Event_InDocumentCheck" targetRef="Task_ScreenDocuments" />
+    <bpmn:sequenceFlow id="Flow_Screen_Verify" sourceRef="Task_ScreenDocuments" targetRef="Task_VerifyDocuments" />
+    <bpmn:sequenceFlow id="Flow_Verify_Complete" sourceRef="Task_VerifyDocuments" targetRef="Gateway_DocumentsComplete" />
+    <bpmn:sequenceFlow id="Flow_Complete_Yes" name="yes" sourceRef="Gateway_DocumentsComplete" targetRef="Event_DocumentsComplete">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${documentsComplete}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Complete_No" name="no" sourceRef="Gateway_DocumentsComplete" targetRef="Gateway_TryLeft" />
+    <bpmn:sequenceFlow id="Flow_TryLeft_Yes" name="yes" sourceRef="Gateway_TryLeft" targetRef="Event_AwaitingDocuments">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${tryLeft}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_TryLeft_No" name="no" sourceRef="Gateway_TryLeft" targetRef="Event_NoTryLeft" />
+    <bpmn:sequenceFlow id="Flow_Awaiting_Ask" sourceRef="Event_AwaitingDocuments" targetRef="Gateway_AskAndWait" />
+    <bpmn:sequenceFlow id="Flow_Ask_Wait" sourceRef="Gateway_AskAndWait" targetRef="Gateway_DocumentsOrDeadline" />
+    <bpmn:sequenceFlow id="Flow_Ask_Request" sourceRef="Gateway_AskAndWait" targetRef="Task_RequestDocuments" />
+    <bpmn:sequenceFlow id="Flow_Request_Asked" sourceRef="Task_RequestDocuments" targetRef="Event_ApplicantAsked" />
+    <bpmn:sequenceFlow id="Flow_Wait_Resubmitted" sourceRef="Gateway_DocumentsOrDeadline" targetRef="Event_DocumentsResubmitted" />
+    <bpmn:sequenceFlow id="Flow_Wait_Deadline" sourceRef="Gateway_DocumentsOrDeadline" targetRef="Event_DeadlinePassed" />
+    <bpmn:sequenceFlow id="Flow_Resubmitted_Round" sourceRef="Event_DocumentsResubmitted" targetRef="Gateway_NextRound" />
+    <bpmn:sequenceFlow id="Flow_Deadline_Nothing" sourceRef="Event_DeadlinePassed" targetRef="Event_NothingSent" />
+    <bpmn:sequenceFlow id="Flow_Overdue_Remind" sourceRef="Event_CheckOverdue" targetRef="Task_RemindClerks" />
+    <bpmn:sequenceFlow id="Flow_Remind_Reminded" sourceRef="Task_RemindClerks" targetRef="Event_ClerksReminded" />
+  </bpmn:process>
+  <bpmn:message id="Message_DocumentsResubmitted" name="DocumentsResubmitted" />
+  <bpmn:error id="Error_DocsIncomplete" name="Documents incomplete" errorCode="DOCS_INCOMPLETE" />
+  <bpmndi:BPMNDiagram id="BPMNDiagram_pt-document-check">
+    <bpmndi:BPMNPlane id="BPMNPlane_pt-document-check" bpmnElement="pt-document-check">
+      <bpmndi:BPMNShape id="Event_CheckRequested_di" bpmnElement="Event_CheckRequested">
+        <dc:Bounds x="57" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_NextRound_di" bpmnElement="Gateway_NextRound" isMarkerVisible="true">
+        <dc:Bounds x="200" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_InDocumentCheck_di" bpmnElement="Event_InDocumentCheck">
+        <dc:Bounds x="357" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ScreenDocuments_di" bpmnElement="Task_ScreenDocuments">
+        <dc:Bounds x="475" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_VerifyDocuments_di" bpmnElement="Task_VerifyDocuments">
+        <dc:Bounds x="625" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_CheckOverdue_di" bpmnElement="Event_CheckOverdue">
+        <dc:Bounds x="657" y="92" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_DocumentsComplete_di" bpmnElement="Gateway_DocumentsComplete" isMarkerVisible="true">
+        <dc:Bounds x="800" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_DocumentsComplete_di" bpmnElement="Event_DocumentsComplete">
+        <dc:Bounds x="957" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_TryLeft_di" bpmnElement="Gateway_TryLeft" isMarkerVisible="true">
+        <dc:Bounds x="1100" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_AwaitingDocuments_di" bpmnElement="Event_AwaitingDocuments">
+        <dc:Bounds x="1257" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_AskAndWait_di" bpmnElement="Gateway_AskAndWait">
+        <dc:Bounds x="1400" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_DocumentsOrDeadline_di" bpmnElement="Gateway_DocumentsOrDeadline">
+        <dc:Bounds x="1550" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_DocumentsResubmitted_di" bpmnElement="Event_DocumentsResubmitted">
+        <dc:Bounds x="1707" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RemindClerks_di" bpmnElement="Task_RemindClerks">
+        <dc:Bounds x="775" y="170" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_ClerksReminded_di" bpmnElement="Event_ClerksReminded">
+        <dc:Bounds x="957" y="192" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_NoTryLeft_di" bpmnElement="Event_NoTryLeft">
+        <dc:Bounds x="1257" y="192" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RequestDocuments_di" bpmnElement="Task_RequestDocuments">
+        <dc:Bounds x="1525" y="170" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_ApplicantAsked_di" bpmnElement="Event_ApplicantAsked">
+        <dc:Bounds x="1707" y="192" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_DeadlinePassed_di" bpmnElement="Event_DeadlinePassed">
+        <dc:Bounds x="1857" y="192" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_NothingSent_di" bpmnElement="Event_NothingSent">
+        <dc:Bounds x="2007" y="192" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Requested_Round_di" bpmnElement="Flow_Requested_Round">
+        <di:waypoint x="93" y="70" />
+        <di:waypoint x="200" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Round_Started_di" bpmnElement="Flow_Round_Started">
+        <di:waypoint x="250" y="70" />
+        <di:waypoint x="357" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Started_Screen_di" bpmnElement="Flow_Started_Screen">
+        <di:waypoint x="393" y="70" />
+        <di:waypoint x="475" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Screen_Verify_di" bpmnElement="Flow_Screen_Verify">
+        <di:waypoint x="575" y="70" />
+        <di:waypoint x="625" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Verify_Complete_di" bpmnElement="Flow_Verify_Complete">
+        <di:waypoint x="725" y="70" />
+        <di:waypoint x="800" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Overdue_Remind_di" bpmnElement="Flow_Overdue_Remind">
+        <di:waypoint x="675" y="128" />
+        <di:waypoint x="675" y="210" />
+        <di:waypoint x="775" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Complete_Yes_di" bpmnElement="Flow_Complete_Yes">
+        <di:waypoint x="850" y="70" />
+        <di:waypoint x="957" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Complete_No_di" bpmnElement="Flow_Complete_No">
+        <di:waypoint x="825" y="95" />
+        <di:waypoint x="825" y="140" />
+        <di:waypoint x="1125" y="140" />
+        <di:waypoint x="1125" y="95" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_TryLeft_Yes_di" bpmnElement="Flow_TryLeft_Yes">
+        <di:waypoint x="1150" y="70" />
+        <di:waypoint x="1257" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_TryLeft_No_di" bpmnElement="Flow_TryLeft_No">
+        <di:waypoint x="1125" y="95" />
+        <di:waypoint x="1125" y="210" />
+        <di:waypoint x="1257" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Awaiting_Ask_di" bpmnElement="Flow_Awaiting_Ask">
+        <di:waypoint x="1293" y="70" />
+        <di:waypoint x="1400" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Ask_Wait_di" bpmnElement="Flow_Ask_Wait">
+        <di:waypoint x="1450" y="70" />
+        <di:waypoint x="1550" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Ask_Request_di" bpmnElement="Flow_Ask_Request">
+        <di:waypoint x="1425" y="95" />
+        <di:waypoint x="1425" y="210" />
+        <di:waypoint x="1525" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Wait_Resubmitted_di" bpmnElement="Flow_Wait_Resubmitted">
+        <di:waypoint x="1600" y="70" />
+        <di:waypoint x="1707" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Wait_Deadline_di" bpmnElement="Flow_Wait_Deadline">
+        <di:waypoint x="1600" y="70" />
+        <di:waypoint x="1650" y="70" />
+        <di:waypoint x="1650" y="140" />
+        <di:waypoint x="1800" y="140" />
+        <di:waypoint x="1800" y="210" />
+        <di:waypoint x="1857" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Resubmitted_Round_di" bpmnElement="Flow_Resubmitted_Round">
+        <di:waypoint x="1725" y="88" />
+        <di:waypoint x="1725" y="140" />
+        <di:waypoint x="225" y="140" />
+        <di:waypoint x="225" y="95" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Remind_Reminded_di" bpmnElement="Flow_Remind_Reminded">
+        <di:waypoint x="875" y="210" />
+        <di:waypoint x="957" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Request_Asked_di" bpmnElement="Flow_Request_Asked">
+        <di:waypoint x="1625" y="210" />
+        <di:waypoint x="1707" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Deadline_Nothing_di" bpmnElement="Flow_Deadline_Nothing">
+        <di:waypoint x="1893" y="210" />
+        <di:waypoint x="2007" y="210" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

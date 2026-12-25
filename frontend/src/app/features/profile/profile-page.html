@@ -12,23 +12,20 @@
           </p>
         }
         @case ('IN_VERIFICATION') {
-          <p class="state" role="status">
-            <strong>A clerk is checking your details.</strong>
+          <pt-state-notice heading="A clerk is checking your details.">
             You don't need to do anything. If something is wrong, we tell you by email.
-          </p>
+          </pt-state-notice>
         }
         @case ('VERIFIED') {
-          <p class="state done" role="status">
-            <strong>Your identity is verified.</strong>
+          <pt-state-notice tone="good" heading="Your identity is verified.">
             You are all set to apply for permits.
-          </p>
+          </pt-state-notice>
         }
         @case ('REJECTED') {
-          <div class="state problem" role="status">
-            <strong>We couldn't confirm your identity.</strong>
-            <p class="reason">{{ profile.value().rejectionReason }}</p>
+          <pt-state-notice tone="bad" heading="We couldn't confirm your identity.">
+            <p>{{ profile.value().rejectionReason }}</p>
             <p>Correct your details below and send them again.</p>
-          </div>
+          </pt-state-notice>
         }
       }
 

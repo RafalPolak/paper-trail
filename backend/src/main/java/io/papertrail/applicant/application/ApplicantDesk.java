@@ -1,10 +1,12 @@
 package io.papertrail.applicant.application;
 
+import io.papertrail.applicant.Applicants;
 import io.papertrail.applicant.domain.Account;
 import io.papertrail.applicant.domain.PersonalDetails;
 import io.papertrail.applicant.domain.PreCheck;
 import io.papertrail.applicant.domain.Profile;
 import io.papertrail.applicant.domain.Profiles;
+import io.papertrail.applicant.domain.VerificationStatus;
 import io.papertrail.notification.Notifications;
 import io.papertrail.notification.Notifications.Email;
 import io.papertrail.timeline.Timeline;
@@ -21,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Everything people and the process do with applicant profiles. */
 @Service
 @Transactional
-public class ApplicantDesk {
+public class ApplicantDesk implements Applicants {
 
     static final String PROCESS = "pt-applicant-verification";
 
@@ -104,6 +106,12 @@ public class ApplicantDesk {
                 Paper Trail permit office
                 """.formatted(profile.account().name(), profile.rejectionReason().orElseThrow())));
         timeline.record(profileId.toString(), "REJECTION_SENT", Timeline.SYSTEM);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isVerified(String username) {
+        return findOwn(username).filter(profile -> profile.status() == VerificationStatus.VERIFIED).isPresent();
     }
 
     @Transactional(readOnly = true)

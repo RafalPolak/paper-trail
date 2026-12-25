@@ -19,38 +19,6 @@ h2 {
   max-width: 65ch;
 }
 
-.state {
-  margin: 0;
-  padding: 1rem;
-  border-radius: var(--mat-sys-corner-medium);
-  background: var(--mat-sys-surface-container-high);
-
-  strong {
-    display: block;
-    margin-bottom: 0.25rem;
-  }
-
-  p {
-    margin: 0.5rem 0 0;
-    max-width: 65ch;
-  }
-}
-
-.done {
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
-}
-
-.problem {
-  background: var(--mat-sys-error-container);
-  color: var(--mat-sys-on-error-container);
-}
-
-.reason {
-  overflow-wrap: anywhere;
-  white-space: pre-line;
-}
-
 .skeleton {
   height: 20rem;
   border-radius: var(--mat-sys-corner-medium);

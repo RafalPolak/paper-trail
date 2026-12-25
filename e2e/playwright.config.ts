@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 const hostRules = process.env['HOST_RULES'];
@@ -11,6 +13,11 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
     baseURL: process.env['BASE_URL'] ?? 'http://localhost:8090',
     trace: 'retain-on-failure',
-    launchOptions: { args: hostRules ? [`--host-resolver-rules=${hostRules}`] : [] },
+    launchOptions: {
+      args: hostRules ? [`--host-resolver-rules=${hostRules}`] : [],
+      // By default, downloads go to test-results. In Compose on Windows that is a mounted Windows
+      // folder, and Chromium cancels every download it should write there.
+      downloadsPath: join(tmpdir(), 'paper-trail-downloads'),
+    },
   },
 });

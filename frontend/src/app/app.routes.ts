@@ -23,6 +23,30 @@ export const routes: Routes = [
         loadComponent: () => import('./features/tasks/task-page').then((m) => m.TaskPage),
       },
       {
+        path: 'applications',
+        title: 'My applications | Paper Trail',
+        loadComponent: () =>
+          import('./features/applications/application-list').then((m) => m.ApplicationList),
+      },
+      {
+        path: 'applications/new',
+        title: 'Apply for a permit | Paper Trail',
+        loadComponent: () =>
+          import('./features/applications/application-form').then((m) => m.ApplicationForm),
+      },
+      {
+        path: 'applications/:applicationId',
+        title: 'Application | Paper Trail',
+        loadComponent: () =>
+          import('./features/applications/application-page').then((m) => m.ApplicationPage),
+      },
+      {
+        path: 'applications/:applicationId/edit',
+        title: 'Change your application | Paper Trail',
+        loadComponent: () =>
+          import('./features/applications/application-form').then((m) => m.ApplicationForm),
+      },
+      {
         path: 'profile',
         title: 'My profile | Paper Trail',
         loadComponent: () => import('./features/profile/profile-page').then((m) => m.ProfilePage),

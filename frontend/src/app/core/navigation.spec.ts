@@ -7,7 +7,11 @@ describe('destinationsFor', () => {
 
   it('sends staff to the inbox and applicants to their questions', () => {
     expect(paths({ groups: ['clerks'], roles: ['CLERK'] })).toEqual(['/inbox']);
-    expect(paths({ groups: [], roles: ['APPLICANT'] })).toEqual(['/enquiries', '/profile']);
+    expect(paths({ groups: [], roles: ['APPLICANT'] })).toEqual([
+      '/applications',
+      '/enquiries',
+      '/profile',
+    ]);
   });
 
   it('knows nothing for users without work', () => {

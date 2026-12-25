@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import java.time.Duration;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.extension.AfterAllCallback;
@@ -38,24 +39,49 @@ public final class ProcessTestEngine
         implements TestInstancePostProcessor, BeforeAllCallback, BeforeEachCallback, AfterEachCallback, AfterAllCallback {
 
     private static final double MINIMUM_COVERAGE = 0.95;
+    private static final String REPORT_DIRECTORY = "target/process-test-coverage";
+    private static final String STUB = """
+            <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                xmlns:camunda="http://camunda.org/schema/1.0/bpmn" targetNamespace="stub">
+              <process id="%s" isExecutable="true" camunda:historyTimeToLive="P1D">
+                <startEvent id="start"/>
+                <sequenceFlow id="in" sourceRef="start" targetRef="stub"/>
+                <userTask id="stub"/>
+                <sequenceFlow id="out" sourceRef="stub" targetRef="end"/>
+                <endEvent id="end"/>
+              </process>
+            </definitions>
+            """;
 
     private final Map<Object, Object> beans;
     private final ProcessEngineCoverageExtension coverage;
+    private final List<String> stubs;
+    private String stubDeployment;
 
-    private ProcessTestEngine(String reportDirectory) {
+    private ProcessTestEngine(String reportDirectory, List<String> stubs) {
+        this.stubs = stubs;
         beans = new HashMap<>();
         coverage = ProcessEngineCoverageExtension.builder(new Configuration(beans))
                 .assertClassCoverageAtLeast(MINIMUM_COVERAGE)
                 .reportDirectory(reportDirectory)
+                .excludeProcessDefinitionKeys(stubs.toArray(String[]::new))
                 .build();
     }
 
     public static ProcessTestEngine withCoverageGate() {
-        return withCoverageGate("target/process-test-coverage");
+        return new ProcessTestEngine(REPORT_DIRECTORY, List.of());
+    }
+
+    /**
+     * For a process that calls others. The called processes are replaced by stubs that wait until the
+     * test decides how they end, see {@link #finishStub} and {@link #failStub}.
+     */
+    public static ProcessTestEngine withCoverageGateAndStubs(String... calledProcesses) {
+        return new ProcessTestEngine(REPORT_DIRECTORY, List.of(calledProcesses));
     }
 
     public static ProcessTestEngine withCoverageGate(String reportDirectory) {
-        return new ProcessTestEngine(reportDirectory);
+        return new ProcessTestEngine(reportDirectory, List.of());
     }
 
     /** Mocks the delegate behind {@code ${name}} for the current test. */
@@ -68,6 +94,25 @@ public final class ProcessTestEngine
     /** Makes an object available to expressions for the current test. */
     public void provideBean(String name, Object bean) {
         beans.put(name, bean);
+    }
+
+    /** Lets the running stub of this process end normally. */
+    public void finishStub(String processKey) {
+        coverage.getProcessEngine().getTaskService().complete(stubTask(processKey));
+    }
+
+    /** Lets the running stub of this process end with a BPMN error. */
+    public void failStub(String processKey, String errorCode) {
+        coverage.getProcessEngine().getTaskService().handleBpmnError(stubTask(processKey), errorCode);
+    }
+
+    private String stubTask(String processKey) {
+        var task = coverage.getProcessEngine().getTaskService()
+                .createTaskQuery()
+                .processDefinitionKey(processKey)
+                .singleResult();
+        assertThat(task).as("%s was called and is still running", processKey).isNotNull();
+        return task.getId();
     }
 
     /** Moves the engine clock forward and fires the given timer, which must be due by then. */
@@ -94,11 +139,20 @@ public final class ProcessTestEngine
         coverage.beforeEach(context);
         // Operaton Assert otherwise keeps using the engine of the first test class on this thread.
         BpmnAwareTests.init(coverage.getProcessEngine());
+        if (!stubs.isEmpty()) {
+            var deployment = coverage.getProcessEngine().getRepositoryService().createDeployment();
+            stubs.forEach(key -> deployment.addString(key + ".bpmn", STUB.formatted(key)));
+            stubDeployment = deployment.deploy().getId();
+        }
     }
 
     @Override
     public void afterEach(ExtensionContext context) {
         coverage.afterEach(context);
+        if (stubDeployment != null) {
+            coverage.getProcessEngine().getRepositoryService().deleteDeployment(stubDeployment, true);
+            stubDeployment = null;
+        }
         ClockUtil.reset();
         beans.clear();
     }

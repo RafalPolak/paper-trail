@@ -6,9 +6,11 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import io.papertrail.api.generated.model.TaskContext;
 import io.papertrail.api.generated.model.TaskSubmission;
+import io.papertrail.permit.ApplicationStatus;
 import io.papertrail.support.IntegrationTest;
 import io.papertrail.tasks.internal.TaskActions;
 import io.papertrail.workflow.ExternalSideEffect;
+import io.papertrail.workflow.ProcessMessage;
 import io.papertrail.workflow.internal.Sla;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -24,8 +26,16 @@ import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.operaton.bpm.model.bpmn.Bpmn;
 import org.operaton.bpm.model.bpmn.BpmnModelInstance;
+import org.operaton.bpm.model.bpmn.instance.BoundaryEvent;
+import org.operaton.bpm.model.bpmn.instance.CallActivity;
+import org.operaton.bpm.model.bpmn.instance.EndEvent;
+import org.operaton.bpm.model.bpmn.instance.ErrorEventDefinition;
+import org.operaton.bpm.model.bpmn.instance.Event;
+import org.operaton.bpm.model.bpmn.instance.Message;
+import org.operaton.bpm.model.bpmn.instance.Process;
 import org.operaton.bpm.model.bpmn.instance.ServiceTask;
 import org.operaton.bpm.model.bpmn.instance.UserTask;
+import org.operaton.bpm.model.bpmn.instance.operaton.OperatonIn;
 import org.operaton.bpm.model.xml.instance.ModelElementInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
@@ -40,6 +50,8 @@ class ModelConsistencyIT {
     /** Finds {@code sla} in {@code ${sla.dueDate('x')}}. A name without a dot is a process variable or a delegate. */
     private static final Pattern BEAN_IN_EXPRESSION = Pattern.compile("[$#]\\{\\s*([a-zA-Z]\\w*)\\.");
     private static final Pattern DEADLINE = Pattern.compile("sla\\.\\w+\\('(\\w+)'\\)");
+
+    private static final Pattern MILESTONE = Pattern.compile("milestones\\.reached\\(execution, '(\\w+)'\\)");
 
     @Autowired
     ApplicationContext context;
@@ -90,6 +102,7 @@ class ModelConsistencyIT {
     void expressionsOnlyCallExistingBeans() {
         var names = find(BEAN_IN_EXPRESSION);
 
+        names.remove("execution"); // Provided by the engine itself
         assertThat(names).isNotEmpty().allSatisfy(name -> assertThat(context.containsBean(name)).as(name).isTrue());
     }
 
@@ -97,6 +110,47 @@ class ModelConsistencyIT {
     void everyDeadlineIsConfigured() {
         assertThat(find(DEADLINE)).isNotEmpty().allSatisfy(
                 name -> assertThatCode(() -> sla.duration(name)).doesNotThrowAnyException());
+    }
+
+    @Test
+    void messagesInModelsAndCodeAreTheSame() {
+        var inModels = all(Message.class).stream().map(Message::getName).collect(Collectors.toSet());
+        var inCode = Arrays.stream(ProcessMessage.values())
+                .map(ProcessMessage::nameInModel)
+                .collect(Collectors.toSet());
+
+        assertThat(inModels).isEqualTo(inCode);
+    }
+
+    @Test
+    void everyMilestoneIsAStatus() {
+        assertThat(find(MILESTONE)).isNotEmpty().allSatisfy(
+                name -> assertThatCode(() -> ApplicationStatus.valueOf(name)).doesNotThrowAnyException());
+    }
+
+    @Test
+    void calledProcessesExistAndKnowTheCase() {
+        var processKeys = all(Process.class).stream().map(Process::getId).toList();
+
+        assertThat(all(CallActivity.class)).isNotEmpty().allSatisfy(call -> {
+            assertThat(processKeys).contains(call.getCalledElement());
+            assertThat(call.getExtensionElements().getElementsQuery().filterByType(OperatonIn.class).list())
+                    .as("business key passed on by %s", call.getId())
+                    .anySatisfy(in -> assertThat(in.getOperatonBusinessKey())
+                            .isEqualTo("#{execution.processBusinessKey}"));
+        });
+    }
+
+    @Test
+    void everyErrorIsCaughtSomewhere() {
+        assertThat(errorCodes(EndEvent.class)).isNotEmpty().isSubsetOf(errorCodes(BoundaryEvent.class));
+    }
+
+    private Set<String> errorCodes(Class<? extends Event> type) {
+        return all(type).stream()
+                .flatMap(event -> event.getChildElementsByType(ErrorEventDefinition.class).stream())
+                .map(definition -> definition.getError().getErrorCode())
+                .collect(Collectors.toSet());
     }
 
     @Test

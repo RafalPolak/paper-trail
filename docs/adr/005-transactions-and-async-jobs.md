@@ -10,3 +10,5 @@
 - No outbox and no distributed transaction.
 - A message may be sent twice if the app dies between sending and committing. Senders therefore record what they sent.
 - Compensation only reaches tasks in the same scope as the throw event. `WithdrawalProcessTest` covers the shape P5 will use: the withdrawal boundary event, the compensation throw and *Capture fee* all sit at process level.
+- A process never waits for an email before it can receive the answer to it. `pt-document-check` asks the applicant and waits for documents side by side, and a terminate end event drops an email that is still stuck when the check is over.
+- The engine stores times without a zone, so the backend always runs in UTC. `PaperTrailApplication` sets that itself.

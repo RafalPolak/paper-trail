@@ -1,0 +1,116 @@
+<a routerLink="/applications">Back to my applications</a>
+
+@if (page.hasValue()) {
+  @let application = page.value().application;
+  @let status = statusLabels[application.status];
+  <header>
+    <h1>{{ permitLabels[application.permitType] }}, {{ application.siteAddress }}</h1>
+    <p>
+      {{ application.reference }}
+      <pt-status-chip [tone]="status.tone">{{ status.label }}</pt-status-chip>
+    </p>
+  </header>
+
+  <div class="columns">
+    <div class="main">
+      @switch (application.status) {
+        @case ('DRAFT') {
+          @if (!page.value().verified) {
+            <pt-state-notice tone="attention" heading="Verify your identity before you submit.">
+              This usually takes a minute. <a routerLink="/profile">Open my profile</a>
+            </pt-state-notice>
+          }
+        }
+        @case ('IN_DOCUMENT_CHECK') {
+          <pt-state-notice heading="A clerk is checking your documents.">
+            You don't need to do anything. If something is missing, we tell you by email.
+          </pt-state-notice>
+        }
+        @case ('AWAITING_DOCUMENTS') {
+          <pt-state-notice tone="attention" heading="We need documents from you.">
+            <p>{{ page.value().folder.note }}</p>
+          </pt-state-notice>
+        }
+        @case ('IN_REVIEW') {
+          <pt-state-notice tone="good" heading="Your documents are complete.">
+            Our departments review your project next.
+          </pt-state-notice>
+        }
+        @case ('REJECTED_INCOMPLETE') {
+          <pt-state-notice tone="bad" heading="We had to reject this application.">
+            <p>We didn't receive all the documents we need. You are welcome to apply again.</p>
+          </pt-state-notice>
+        }
+      }
+
+      <section aria-labelledby="documents-heading">
+        <h2 id="documents-heading">Documents</h2>
+        @for (slot of page.value().folder.slots; track slot.type) {
+          <pt-document-upload
+            [applicationId]="application.id"
+            [slot]="slot"
+            (uploaded)="page.reload()"
+          />
+        }
+        @if (application.status === 'DRAFT' || application.status === 'AWAITING_DOCUMENTS') {
+          <p class="hint">PDF, JPEG or PNG, up to 10 MB each.</p>
+        }
+      </section>
+
+      @if (error(); as problem) {
+        <pt-error-notice [error]="problem" />
+      }
+      @if (application.status === 'DRAFT') {
+        <div class="actions">
+          <button
+            matButton="filled"
+            type="button"
+            [disabled]="busy() || !page.value().verified"
+            (click)="submit()"
+          >
+            Submit application
+          </button>
+          @if (missing() > 0) {
+            <p class="hint">
+              {{ missing() === 1 ? 'One document is' : missing() + ' documents are' }} still
+              missing. If you submit now, a clerk will have to ask you for them.
+            </p>
+          }
+        </div>
+      } @else if (application.status === 'AWAITING_DOCUMENTS') {
+        <div class="actions">
+          <button
+            matButton="filled"
+            type="button"
+            [disabled]="busy() || missing() > 0"
+            (click)="resubmit()"
+          >
+            Send documents
+          </button>
+          @if (missing() > 0) {
+            <p class="hint">Upload everything we asked for, then send it.</p>
+          }
+        </div>
+      }
+
+      <section aria-labelledby="project-heading">
+        <h2 id="project-heading">Your project</h2>
+        <pt-project-facts [data]="page.value().data" />
+        @if (application.status === 'DRAFT') {
+          <p><a [routerLink]="['/applications', application.id, 'edit']">Change the project</a></p>
+        }
+      </section>
+    </div>
+
+    @if (page.value().timeline.length > 0) {
+      <section>
+        <h2>What happened so far</h2>
+        <pt-trail [entries]="page.value().timeline" />
+      </section>
+    }
+  </div>
+} @else if (page.error()) {
+  <pt-error-notice [error]="page.error()" retryLabel="Try again" (retry)="page.reload()" />
+} @else {
+  <div class="skeleton" role="status" aria-label="Loading your application"></div>
+}

@@ -17,6 +17,10 @@ tags:
     description: Who is signed in and what they may do
   - name: Applicant
     description: The caller's own details, which are verified before they can apply for permits (process P2)
+  - name: Applications
+    description: Permit applications (process P5)
+  - name: Documents
+    description: The documents of an application, checked by clerks (process P3)
   - name: Enquiries
     description: Questions from applicants, answered by clerks (process P1)
   - name: Tasks
@@ -73,6 +77,194 @@ paths:
           $ref: '#/components/responses/Invalid'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/applications:
+    post:
+      tags: [Applications]
+      operationId: createApplication
+      summary: Start a draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationData'
+      responses:
+        '201':
+          description: The draft
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/applications/mine:
+    get:
+      tags: [Applications]
+      operationId: listMyApplications
+      summary: The caller's own applications, newest first
+      responses:
+        '200':
+          description: Own applications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Application'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/applications/{applicationId}:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      tags: [Applications]
+      operationId: getApplication
+      summary: One of the caller's own applications, with its history
+      responses:
+        '200':
+          description: The application
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDetails'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Applications]
+      operationId: updateApplication
+      summary: Change a draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationData'
+      responses:
+        '200':
+          description: The changed draft
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/applications/{applicationId}/submit:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [Applications]
+      operationId: submitApplication
+      summary: Hand in a draft, which starts its process
+      responses:
+        '204':
+          description: The application was submitted
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/applications/{applicationId}/documents:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      tags: [Documents]
+      operationId: getDocuments
+      summary: Which documents the application needs, and which are there
+      responses:
+        '200':
+          description: The documents, for the applicant and for clerks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentFolder'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/applications/{applicationId}/documents/{documentType}:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+      - name: documentType
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/PermitDocumentType'
+    put:
+      tags: [Documents]
+      operationId: uploadDocument
+      summary: Add a document, or replace the one of the same type
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PDF, JPEG or PNG, up to 10 MB
+      responses:
+        '204':
+          description: The document was stored
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: The file is too large
+  /api/applications/{applicationId}/documents/{documentType}/content:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+      - name: documentType
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/PermitDocumentType'
+    get:
+      tags: [Documents]
+      operationId: downloadDocument
+      summary: The current file of this type, for the applicant and for clerks
+      responses:
+        '200':
+          description: The file
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/applications/{applicationId}/documents/resubmission:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      tags: [Documents]
+      operationId: resubmitDocuments
+      summary: Tell us that all requested documents are uploaded
+      responses:
+        '204':
+          description: A clerk checks them again
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
   /api/enquiries:
@@ -267,6 +459,13 @@ paths:
           $ref: '#/components/responses/NotFound'
 components:
   parameters:
+    ApplicationId:
+      name: applicationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     EnquiryId:
       name: enquiryId
       in: path
@@ -445,6 +644,158 @@ components:
           minLength: 10
           maxLength: 1000
           description: Required when the identity is not confirmed. The applicant reads it.
+    PermitType:
+      type: string
+      enum: [NEW_BUILDING, EXTENSION, RENOVATION, DEMOLITION]
+    Region:
+      type: string
+      description: Decides which inspectors are responsible
+      enum: [NORTH, SOUTH]
+    ApplicationData:
+      type: object
+      required: [permitType, siteAddress, region, description, estimatedCost, heritageZone, floodZone]
+      properties:
+        permitType:
+          $ref: '#/components/schemas/PermitType'
+        siteAddress:
+          type: string
+          minLength: 5
+          maxLength: 200
+        region:
+          $ref: '#/components/schemas/Region'
+        description:
+          type: string
+          minLength: 10
+          maxLength: 4000
+        estimatedCost:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 1000000000
+          description: In whole euros
+        heritageZone:
+          type: boolean
+        floodZone:
+          type: boolean
+    ApplicationStatus:
+      type: string
+      enum: [DRAFT, SUBMITTED, IN_DOCUMENT_CHECK, AWAITING_DOCUMENTS, IN_REVIEW, REJECTED_INCOMPLETE]
+    Application:
+      type: object
+      required: [id, reference, permitType, siteAddress, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          examples: [PT-2026-000001]
+        permitType:
+          $ref: '#/components/schemas/PermitType'
+        siteAddress:
+          type: string
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        createdAt:
+          type: string
+          format: date-time
+    ApplicationDetails:
+      type: object
+      required: [application, data, timeline]
+      properties:
+        application:
+          $ref: '#/components/schemas/Application'
+        data:
+          $ref: '#/components/schemas/ApplicationData'
+        timeline:
+          type: array
+          description: What happened, oldest first
+          items:
+            $ref: '#/components/schemas/TimelineEntry'
+    PermitDocumentType:
+      type: string
+      enum: [SITE_PLAN, FLOOR_PLAN, OWNERSHIP_PROOF, PHOTOS, HERITAGE_STATEMENT]
+    StoredDocument:
+      type: object
+      required: [filename, size, uploadedAt]
+      properties:
+        filename:
+          type: string
+        size:
+          type: integer
+          format: int64
+          description: In bytes
+        uploadedAt:
+          type: string
+          format: date-time
+    DocumentSlot:
+      type: object
+      description: One required document
+      required: [type, uploadable, needed]
+      properties:
+        type:
+          $ref: '#/components/schemas/PermitDocumentType'
+        uploadable:
+          type: boolean
+          description: Whether the applicant can add or replace it right now
+        needed:
+          type: boolean
+          description: Whether it still has to be sent, for the first time or again
+        document:
+          $ref: '#/components/schemas/StoredDocument'
+    DocumentFolder:
+      type: object
+      required: [slots]
+      properties:
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentSlot'
+        note:
+          type: string
+          description: What the clerk wrote when asking for documents
+    VerifyDocumentsContext:
+      type: object
+      required: [formKey, applicationId, applicantName, data, slots, tryLeft]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:verify-documents']
+        applicationId:
+          type: string
+          format: uuid
+        applicantName:
+          type: string
+        data:
+          $ref: '#/components/schemas/ApplicationData'
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentSlot'
+        previousNote:
+          type: string
+          description: What a clerk asked for in the round before
+        tryLeft:
+          type: boolean
+          description: Whether the applicant may send documents once more. If not, asking again rejects the application.
+    VerifyDocumentsSubmission:
+      type: object
+      required: [formKey, problems]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:verify-documents']
+        problems:
+          type: array
+          uniqueItems: true
+          description: Documents that have to be sent again. Empty if everything is fine.
+          items:
+            $ref: '#/components/schemas/PermitDocumentType'
+        note:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          description: Required when there are problems. The applicant reads it.
     NewEnquiry:
       type: object
       required: [subject, question]
@@ -558,9 +909,11 @@ components:
       oneOf:
         - $ref: '#/components/schemas/AnswerEnquiryContext'
         - $ref: '#/components/schemas/VerifyIdentityContext'
+        - $ref: '#/components/schemas/VerifyDocumentsContext'
       discriminator:
         propertyName: formKey
         mapping:
+          'pt:verify-documents': '#/components/schemas/VerifyDocumentsContext'
           'pt:verify-identity': '#/components/schemas/VerifyIdentityContext'
           'pt:answer-enquiry': '#/components/schemas/AnswerEnquiryContext'
     AnswerEnquiryContext:
@@ -582,9 +935,11 @@ components:
       oneOf:
         - $ref: '#/components/schemas/AnswerEnquirySubmission'
         - $ref: '#/components/schemas/VerifyIdentitySubmission'
+        - $ref: '#/components/schemas/VerifyDocumentsSubmission'
       discriminator:
         propertyName: formKey
         mapping:
+          'pt:verify-documents': '#/components/schemas/VerifyDocumentsSubmission'
           'pt:verify-identity': '#/components/schemas/VerifyIdentitySubmission'
           'pt:answer-enquiry': '#/components/schemas/AnswerEnquirySubmission'
     AnswerEnquirySubmission:

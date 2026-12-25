@@ -1,6 +1,6 @@
 # Paper Trail: Implementation Plan
 
-> **Status:** v2 (2026-12-24). Engine decided: **Operaton**. **Phases 0 to 2 are done.** Next is Phase 3.
+> **Status:** v2 (2026-12-24). Engine decided: **Operaton**. **Phases 0 to 3 are done.** Next is Phase 4.
 > **Scope:** A Java/Spring Boot + Angular application that runs 7 BPMN processes and 3 DMN models on Operaton, the open-source fork of Camunda 7, embedded in our backend. Models are drawn in Camunda Modeler. All human work happens in our own UI.
 > Items marked **[Check]** were proven with a small prototype in Phase 0. [§13](#13-phase-0-checks) has the results.
 
@@ -148,7 +148,7 @@ flowchart LR
 | Async continuation, retries, incidents | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Business rule task (DMN) | | | | ✔ | ✔ | ✔ | |
 | Exclusive gateway (default flow) | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| Parallel gateway | | | | | ✔ | | |
+| Parallel gateway | | | ✔ | | ✔ | | |
 | Inclusive gateway (split + join) | | | | ✔ | | | |
 | Event-based gateway | | | ✔ | | ✔ | | |
 | Intermediate message catch | | | ✔ | | ✔ | | |
@@ -170,7 +170,7 @@ flowchart LR
 | Event subprocess, non-interrupting (timer, signal) | | | | | ✔ | | |
 | Signal broadcast | | | | | ✔ | | |
 | Compensation (boundary + throw) | | | | | ✔ | | |
-| Terminate end event | | | | | ✔ | | |
+| Terminate end event | | | ✔ | | ✔ | | |
 | Loops | | | ✔ | ✔ | ✔ | | |
 | Execution listeners (milestones) | | | ✔ | ✔ | ✔ | ✔ | |
 
@@ -198,13 +198,14 @@ Each spec gives the trigger, the flow and the **test scenarios needed to cover e
 - **Raises:** BPMN error `DOCS_INCOMPLETE`.
 - **Flow:**
   1. Start → milestone `IN_DOCUMENT_CHECK` → **Service** *Automated screening* (file type, size, required document types).
-  2. **User** *Verify documents* (`clerks`, `pt:verify-documents`). **Non-interrupting boundary timer** `verifyReminder` → **Service** *Remind clerks* (async) → end. The task stays open.
-  3. **Exclusive** "Complete?" → yes → End "Documents complete".
-  4. No → **Exclusive** "Resubmissions left?" → no → **Error end** `DOCS_INCOMPLETE`.
-  5. Yes → milestone `AWAITING_DOCUMENTS` → **Service** *Request missing documents* (async) → **Event-based gateway**:
-     - **Message** `DocumentsResubmitted` → back to screening.
-     - **Timer** `documentResubmission` → **Error end** `DOCS_INCOMPLETE`.
-- **Tests:** complete first time; one resubmission then complete; resubmission deadline passes; no resubmissions left; reminder fires and the task is still open.
+  2. **User** *Verify documents* (`clerks`, `pt:verify-documents`). **Non-interrupting boundary timer** `documentCheck` → **Service** *Remind clerks* (async) → end. The task stays open.
+  3. **Exclusive** "Documents complete?" → yes → **Terminate end** "Documents complete".
+  4. No → **Exclusive** "Another try left?" → no → **Error end** `DOCS_INCOMPLETE`.
+  5. Yes → milestone `AWAITING_DOCUMENTS` → **Parallel split**:
+     - **Service** *Ask applicant for documents* (async) → end.
+     - **Event-based gateway**: **Message** `DocumentsResubmitted` → back to screening. **Timer** `documentResubmission` → **Error end** `DOCS_INCOMPLETE`.
+- **Why the email runs next to the waiting:** v2 of this plan sent it first. With a broken mail server, applicants would have been asked for documents that the process couldn't receive yet. The terminate end makes sure that a stuck email never holds up a finished check.
+- **Tests:** complete first time; one resubmission then complete; resubmission deadline passes; no resubmissions left; reminder fires and the task is still open; the email is never sent and the case still finishes.
 
 #### P4: Inspector visit (`pt-site-inspection`), level 4, reusable
 
@@ -370,7 +371,7 @@ Spring Modulith's `verify()` and ArchUnit enforce the boundaries. Engine classes
 | **Two people act at once** | Optimistic locking in both the domain and the engine | The second one gets a 409. Background jobs retry on their own. |
 
 - **Emails can repeat only in one case:** if the app dies between sending and committing. The notification log prevents all other duplicates.
-- **Uploaded files are not transactional.** They are stored first and linked in the transaction. A cleanup job removes orphans.
+- **Uploaded files are not transactional.** They are stored first and linked in the transaction. After a rollback the new file is removed, and replaced files are only removed after the commit.
 
 ```mermaid
 sequenceDiagram
@@ -416,8 +417,9 @@ Timers and due dates call the `sla` bean, for example `${sla.duration('payment')
 | Name | Default | `demo` profile |
 |---|---|---|
 | `enquiryAnswer` | 3 days | 5 min |
-| `verifyReminder` | 2 days | 2 min |
-| `documentResubmission` | 14 days | 5 min |
+| `identityCheck` | 2 days | 5 min |
+| `documentCheck` | 2 days | 2 min |
+| `documentResubmission` | 14 days | 10 min |
 | `payment` | 7 days | 5 min |
 | `scheduleWarning` / `scheduleDeadline` | 3 / 5 days | 2 / 4 min |
 | `remediation` | 30 days | 5 min |
@@ -496,8 +498,8 @@ One PostgreSQL database. Flyway manages both our tables and the engine's `ACT_*`
 | `applicant`, `applicant_finding` | id, reference (`AP-2026-000001`), username, account_name, email, details (name, date of birth, address, document), attempt, status, rejection_reason, checked_by; one row per finding of the pre-check |
 | `enquiry` | id, reference (`EN-2026-000001`), applicant (username, name, email), subject, question, status, answer, answered_by |
 | `permit_application` | id, reference (`PT-2026-000123`), applicant_id, permit_type, site_address, region, estimated_cost, heritage_zone, flood_zone, status, risk_level, fee, decision, decided_by, signed_off_by, appeal_used, version |
-| `document` | id, application_id, type, filename, content_type, size, storage_key, submission_round |
-| `document_check` | id, application_id, complete, missing_types, checked_by |
+| `document` | id, application_id, type, round, filename, size, storage_key, uploaded_at |
+| `document_check`, `document_check_problem` | application_id, round, note, checked_by, checked_at; one row per document to send again |
 | `departmental_review` | id, application_id, department, recommendation, comments, reviewer |
 | `inspection` | id, application_id, inspector_group, inspector_id, scheduled_at, findings, outcome |
 | `payment` | id, application_id, amount, status |
@@ -639,7 +641,7 @@ docker compose --profile e2e up --build --abort-on-container-exit --exit-code-fr
 | **0: Foundations** (done) | Project scaffolding, compose profiles, Keycloak realm, CI with all gates, and the [Phase 0 checks](#13-phase-0-checks) | M |
 | **1: P1 end to end** (done) | Sign-in, engine integration, inbox, task actions, first form, async email, timeline, error handling. Every later phase reuses this. | L |
 | **2: P2 Applicant verification** (done) | Profile, pre-check, identity form | S |
-| **3: P3 Document check** | Upload and storage, screening, resubmission, reminders. Uses a temporary mini P5 that only calls P3. | M |
+| **3: P3 Document check** (done) | Upload and storage, screening, resubmission, reminders. Uses a temporary mini P5 that only calls P3. | M |
 | **4: P4 Inspector visit** | First decision table, scheduling, escalation, remediation loop | M |
 | **5: P5 Permit application** | Full orchestrator, classification, simulated payment and refund, reviews, decision and sign-off, side tasks. Case view with the live diagram. P6 stubbed. | L |
 | **6: P6 Appeal** | Admissibility, panel, voting, chair, appeal withdrawal. Connected to P5. | M |

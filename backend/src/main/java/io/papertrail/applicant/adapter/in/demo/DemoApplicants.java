@@ -8,11 +8,13 @@ import java.time.LocalDate;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /** Alice passes the automatic check. Bob registers as Robert, so a clerk has to look at him. */
 @Component
 @Profile("demo")
+@Order(1)
 class DemoApplicants implements ApplicationRunner {
 
     private static final Account ALICE = new Account("alice", "Alice Applicant", "alice@paper-trail.example");

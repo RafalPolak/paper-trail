@@ -2,36 +2,13 @@ import { Component, computed, input } from '@angular/core';
 import { ApplicantDetails } from '../api/models';
 import { DOCUMENT_LABELS } from './applicant-labels';
 import { formatDate } from './dates';
+import { Facts } from './facts';
 
 /** The personal details of an applicant, for reading. */
 @Component({
   selector: 'pt-applicant-facts',
-  template: `
-    <dl>
-      @for (fact of facts(); track fact.label) {
-        <dt>{{ fact.label }}</dt>
-        <dd>{{ fact.value }}</dd>
-      }
-    </dl>
-  `,
-  styles: `
-    dl {
-      display: grid;
-      grid-template-columns: max-content minmax(0, 1fr);
-      gap: 0.5rem 1.5rem;
-      margin: 0;
-    }
-
-    dt {
-      color: var(--pt-muted);
-    }
-
-    dd {
-      margin: 0;
-      overflow-wrap: anywhere;
-      font-variant-numeric: tabular-nums;
-    }
-  `,
+  imports: [Facts],
+  template: `<pt-facts [facts]="facts()" />`,
 })
 export class ApplicantFacts {
   readonly details = input.required<ApplicantDetails>();

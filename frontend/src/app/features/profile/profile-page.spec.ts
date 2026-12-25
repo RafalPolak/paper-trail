@@ -51,7 +51,7 @@ describe('ProfilePage', () => {
     } satisfies ApplicantProfile);
     await settle();
 
-    expect(element.querySelector('.done')?.textContent).toContain('Your identity is verified');
+    expect(element.querySelector('.good')?.textContent).toContain('Your identity is verified');
     expect(element.querySelector('form')).toBeNull();
     expect(element.querySelector('dl')?.textContent).toContain('12 April 1988');
     expect(element.querySelector('pt-trail')?.textContent).toContain('Your identity is verified');
@@ -81,7 +81,7 @@ describe('ProfilePage', () => {
       timeline: [],
     });
 
-    expect(element.querySelector('.problem')?.textContent).toContain('The document has expired.');
+    expect(element.querySelector('.bad')?.textContent).toContain('The document has expired.');
     const name = element.querySelector<HTMLInputElement>('[formControlName=fullName]');
     expect(name?.value).toBe('Alice Applicant');
   });

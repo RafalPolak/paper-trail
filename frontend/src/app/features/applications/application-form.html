@@ -1,0 +1,62 @@
+@if (applicationId(); as id) {
+  <a [routerLink]="['/applications', id]">Back to the application</a>
+  <h1>Change your application</h1>
+} @else {
+  <a routerLink="/applications">Back to my applications</a>
+  <h1>Apply for a permit</h1>
+}
+
+@if (existing.error(); as problem) {
+  <pt-error-notice [error]="problem" />
+} @else {
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>What do you want to do?</mat-label>
+      <mat-select formControlName="permitType">
+        @for (type of permitTypes; track type[0]) {
+          <mat-option [value]="type[0]">{{ type[1] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Address of the site</mat-label>
+      <input matInput formControlName="siteAddress" maxlength="200" required />
+      <mat-error>Enter the full address.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Part of town</mat-label>
+      <mat-select formControlName="region">
+        @for (region of regions; track region[0]) {
+          <mat-option [value]="region[0]">{{ region[1] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Describe your project</mat-label>
+      <textarea
+        matInput
+        formControlName="description"
+        rows="5"
+        maxlength="4000"
+        required
+      ></textarea>
+      <mat-hint>What changes, how big it is, and what it is made of.</mat-hint>
+      <mat-error>Write at least 10 characters.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Estimated cost in euros</mat-label>
+      <input matInput type="number" formControlName="estimatedCost" min="1" step="1" required />
+      <mat-hint>A rough figure is fine.</mat-hint>
+      <mat-error>Enter a whole number, without cents.</mat-error>
+    </mat-form-field>
+    <div class="zones">
+      <mat-checkbox formControlName="heritageZone">The site is in the heritage zone</mat-checkbox>
+      <mat-checkbox formControlName="floodZone">The site is in the flood zone</mat-checkbox>
+    </div>
+
+    @if (error(); as problem) {
+      <pt-error-notice [error]="problem" />
+    }
+    <button matButton="filled" type="submit" [disabled]="busy()">Save and add documents</button>
+  </form>
+}

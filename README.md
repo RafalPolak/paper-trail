@@ -2,7 +2,7 @@
 
 A fictional permit office that runs on BPMN processes. Applicants and staff only ever see our own UI. The process engine, [Operaton](https://operaton.org), is embedded in the backend and never exposed.
 
-**Status:** two of seven processes run end to end: *General enquiry* and *Applicant verification*. See the [plan](docs/PLAN.md) and the [decision records](docs/adr/README.md).
+**Status:** three of seven processes run end to end: *General enquiry*, *Applicant verification* and *Document check*. The main process, *Permit application*, exists in a first version that only checks documents. See the [plan](docs/PLAN.md) and the [decision records](docs/adr/README.md).
 
 | Folder | What's in it |
 |---|---|
@@ -48,6 +48,11 @@ Open <http://localhost:8090> and sign in as any demo user. The password is alway
 
 `alice` has nothing to do here. Her details raised no doubts, so she was verified without a clerk.
 
+**Try a document check:**
+1. Sign in as `carol`, claim the task about *12 Mill Lane* and ask for the missing documents. Alice forgot them all.
+2. Sign in as `alice`, open the application, upload two files (PDF, JPEG or PNG) and send them.
+3. Back as `carol`, open the files and accept them, or ask again. After two more tries the application is rejected, and also if Alice sends nothing for ten minutes.
+
 Emails the system sends show up at <http://localhost:8026>. To change ports, copy `.env.example` to `.env`.
 
 Stop the demo and delete its data:
@@ -88,6 +93,6 @@ cd frontend; npm install; npm start
 | Frontend | `cd frontend; npm test` |
 | Mutation tests, also run every night | `cd backend; .\mvnw.cmd -Pmutation test-compile org.pitest:pitest-maven:mutationCoverage` |
 | Models | `cd processes; npm install; npm run lint` |
-| Whole system | `docker compose --profile e2e up --build --abort-on-container-exit --exit-code-from e2e` |
+| Whole system | `docker compose -p paper-trail-e2e --profile e2e up --build --abort-on-container-exit --exit-code-from e2e` (stop the demo first, both use the same ports) |
 
 The build fails below 95% coverage of lines and branches, of every BPMN process, and of every decision table. Reports: `backend/target/site/jacoco`, `backend/target/process-test-coverage` and `frontend/coverage`.

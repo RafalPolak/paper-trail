@@ -1,0 +1,73 @@
+@if (check(); as check) {
+  <section aria-labelledby="project-heading">
+    <h2 id="project-heading">The project</h2>
+    <pt-project-facts [data]="check.data" [applicantName]="check.applicantName" />
+    @if (check.previousNote; as note) {
+      <h2>We already asked for this</h2>
+      <p class="note">{{ note }}</p>
+    }
+  </section>
+
+  <form [formGroup]="form" (ngSubmit)="save(check.tryLeft)">
+    <h2>Documents to check</h2>
+    <ul>
+      @for (slot of check.slots; track slot.type) {
+        <li>
+          <h3>{{ labels[slot.type] }}</h3>
+          @if (slot.document; as document) {
+            <pt-stored-file
+              [applicationId]="check.applicationId"
+              [type]="slot.type"
+              [document]="document"
+            />
+          } @else {
+            <p class="missing">The applicant hasn't sent this.</p>
+          }
+          <mat-checkbox
+            [checked]="problems().has(slot.type)"
+            [disabled]="locked() || slot.needed"
+            [aria-label]="
+              (slot.needed ? 'Ask for ' : 'Ask again for ') + labels[slot.type].toLowerCase()
+            "
+            (change)="mark(slot.type, $event.checked)"
+          >
+            {{ slot.needed ? 'Ask for this document' : 'Ask again for this document' }}
+          </mat-checkbox>
+        </li>
+      }
+    </ul>
+
+    @if (problems().size > 0) {
+      @if (!check.tryLeft) {
+        <p class="warning" role="status">
+          The applicant has already had every chance to send the documents. If you ask again, the
+          application is rejected.
+        </p>
+      }
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>What is wrong?</mat-label>
+        <textarea
+          matInput
+          formControlName="note"
+          rows="4"
+          required
+          [attr.maxlength]="limit"
+        ></textarea>
+        <mat-hint>The applicant reads this text.</mat-hint>
+        <mat-error>Write at least 10 characters.</mat-error>
+      </mat-form-field>
+    }
+    @if (!work.mine()) {
+      <p class="hint">Claim the task to decide.</p>
+    }
+    <button matButton="filled" type="submit" [disabled]="locked()">
+      @if (problems().size === 0) {
+        Accept documents
+      } @else if (check.tryLeft) {
+        Ask for documents
+      } @else {
+        Reject application
+      }
+    </button>
+  </form>
+}

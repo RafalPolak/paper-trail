@@ -1,0 +1,23 @@
+:host {
+  display: grid;
+  gap: 1.5rem;
+  justify-items: start;
+}
+
+h1 {
+  margin: 0;
+}
+
+form {
+  display: grid;
+  gap: 1.25rem;
+  width: min(100%, 44rem);
+}
+
+.zones {
+  display: grid;
+}
+
+button {
+  justify-self: start;
+}

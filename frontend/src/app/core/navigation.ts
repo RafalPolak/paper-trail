@@ -6,6 +6,7 @@ export interface Destination {
 }
 
 const INBOX: Destination = { path: '/inbox', label: 'Inbox' };
+const APPLICATIONS: Destination = { path: '/applications', label: 'My applications' };
 const ENQUIRIES: Destination = { path: '/enquiries', label: 'My questions' };
 const PROFILE: Destination = { path: '/profile', label: 'My profile' };
 
@@ -14,6 +15,6 @@ export function destinationsFor({ roles, groups }: Me): Destination[] {
   return [
     // Tasks reach people through their groups. Board members get theirs assigned by name.
     ...(groups.length > 0 ? [INBOX] : []),
-    ...(roles.includes('APPLICANT') ? [ENQUIRIES, PROFILE] : []),
+    ...(roles.includes('APPLICANT') ? [APPLICATIONS, ENQUIRIES, PROFILE] : []),
   ];
 }

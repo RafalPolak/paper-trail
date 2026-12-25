@@ -15,6 +15,7 @@ test('an enquiry travels from the applicant to a clerk and back', async ({ brows
   }
 
   await test.step('the applicant asks', async () => {
+    await alice.getByRole('link', { name: 'My questions' }).click();
     await expect(alice.getByRole('heading', { name: 'My questions' })).toBeVisible();
     await expectAccessible(alice);
     await alice.getByRole('link', { name: 'Ask a question' }).click();
@@ -57,6 +58,7 @@ test('an enquiry travels from the applicant to a clerk and back', async ({ brows
 
 test('an applicant cannot open the question of another applicant', async ({ browser }) => {
   const alice = await openAs(browser, 'alice');
+  await alice.goto('/enquiries');
   await alice.getByRole('listitem').getByRole('link').first().click();
   await expect(alice.getByRole('heading', { name: 'What happened so far' })).toBeVisible();
 

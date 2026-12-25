@@ -7,3 +7,6 @@ operaton:
   bpm:
     job-execution:
       enabled: false
+papertrail:
+  documents:
+    directory: target/test-documents

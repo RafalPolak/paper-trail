@@ -7,6 +7,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.TimeZone;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
@@ -15,13 +17,22 @@ import org.springframework.boot.SpringApplication;
 /** Starts the backend the way production does, through {@code main}, with the production configuration. */
 class ApplicationIT {
 
+    private final TimeZone zoneOfThisMachine = TimeZone.getDefault();
+
+    @AfterEach
+    void restoreTimeZone() {
+        TimeZone.setDefault(zoneOfThisMachine);
+    }
+
     @Test
     void startsWithTheProductionConfiguration() throws Exception {
+        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Warsaw"));
         var running = SpringApplication.from(PaperTrailApplication::main)
                 .with(PostgresContainer.class)
                 .run("--server.port=0", "--spring.flyway.locations=classpath:db/migration,classpath:db/checks");
 
         try (var context = running.getApplicationContext()) {
+            assertThat(TimeZone.getDefault().getID()).as("the engine stores local times").isEqualTo("UTC");
             var engine = (ProcessEngineConfigurationImpl)
                     context.getBean(ProcessEngine.class).getProcessEngineConfiguration();
             assertThat(engine.getDatabaseSchemaUpdate()).isEqualTo("false");

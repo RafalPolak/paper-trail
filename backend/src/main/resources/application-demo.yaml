@@ -3,3 +3,5 @@ papertrail:
   sla:
     enquiryAnswer: 5m
     identityCheck: 5m
+    documentCheck: 2m
+    documentResubmission: 10m

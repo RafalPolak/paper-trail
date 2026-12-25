@@ -21,6 +21,10 @@ spring:
   mail:
     host: ${SMTP_HOST:localhost}
     port: ${SMTP_PORT:1026}
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
   mvc:
     problemdetails:
       enabled: true
@@ -65,7 +69,14 @@ operaton:
 papertrail:
   email:
     sender: Paper Trail <permits@paper-trail.example>
+    group-mailbox: '%s@paper-trail.example'
+  documents:
+    directory: ${DOCUMENTS_DIRECTORY:data/documents}
+    # How often applicants may send documents again before the application is rejected.
+    max-resubmissions: 2
   # Deadlines used by the BPMN models, see ADR-009.
   sla:
     enquiryAnswer: 3d
     identityCheck: 2d
+    documentCheck: 2d
+    documentResubmission: 14d

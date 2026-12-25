@@ -11,6 +11,7 @@ Each record states one decision, why we made it, and what it costs. Written when
 | [005](005-transactions-and-async-jobs.md) | One transaction, async jobs for side effects |
 | [006](006-task-inbox.md) | The inbox reads tasks directly from the engine |
 | [007](007-typed-task-actions.md) | Every form has a typed action |
+| [008](008-milestones.md) | Milestones keep the case status in step with the process |
 | [009](009-deadlines-from-configuration.md) | Deadlines come from configuration |
 | [010](010-contract-first-api.md) | Contract-first API, generated on every build |
 | [011](011-identity-and-authorization.md) | Keycloak for sign-in, authorization in our API |

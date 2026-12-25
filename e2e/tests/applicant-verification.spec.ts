@@ -1,15 +1,6 @@
-import { expect, Page, test } from '@playwright/test';
-import { expectAccessible, expectEmail, openAs } from './support';
+import { expect, test } from '@playwright/test';
+import { expectAccessible, expectEmail, fillProfile, openAs, openTask } from './support';
 import { createApplicant } from './test-users';
-
-async function fillProfile(page: Page, fullName: string): Promise<void> {
-  await page.getByLabel('Full name').fill(fullName);
-  await page.getByLabel('Date of birth').fill('1988-04-12');
-  await page.getByLabel('Street and number').fill('12 Mill Lane');
-  await page.getByLabel('Postal code').fill('10115');
-  await page.getByLabel('City').fill('Riverton');
-  await page.getByLabel('Document number').fill(`ID-${Date.now()}`);
-}
 
 // P2, the short way: no doubts, no clerk.
 test('an ordinary applicant is verified right away', async ({ browser }) => {
@@ -73,9 +64,3 @@ test('a doubtful applicant is rejected, corrects the details and is verified', a
     await expect(ben.getByText('You are all set to apply for permits.')).toBeVisible();
   });
 });
-
-async function openTask(clerk: Page, title: string): Promise<void> {
-  await clerk.goto('/inbox?tab=group');
-  await clerk.getByRole('link', { name: title }).click();
-  await clerk.getByRole('button', { name: 'Claim task' }).click();
-}

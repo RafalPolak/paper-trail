@@ -10,6 +10,9 @@ test-results/
 # Generated API client (created on every build from api/openapi.yaml)
 frontend/src/app/api/
 
+# Documents uploaded while developing
+backend/data/
+
 # Local settings
 .env
 .idea/

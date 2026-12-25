@@ -9,4 +9,7 @@ public interface Notifications {
     record Email(String key, String recipient, String subject, String text) {}
 
     void send(Email email);
+
+    /** The shared mailbox of a candidate group, such as {@code clerks}. */
+    String mailboxOf(String group);
 }

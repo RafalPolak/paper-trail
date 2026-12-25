@@ -11,7 +11,7 @@ import { EnquiryState } from './enquiry-state';
   selector: 'pt-enquiry-list',
   imports: [EnquiryState, ErrorNotice, MatButton, RouterLink],
   templateUrl: './enquiry-list.html',
-  styleUrl: './enquiry-list.scss',
+  styleUrl: '../../shared/case-list.scss',
 })
 export class EnquiryList {
   private readonly api = inject(Api);

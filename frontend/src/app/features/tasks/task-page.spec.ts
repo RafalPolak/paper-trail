@@ -2,7 +2,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router } from '@angular/router';
-import { ApplicantDetails, TaskClaim, TaskDetails } from '../../api/models';
+import { ApplicantDetails, DocumentSlot, TaskClaim, TaskDetails } from '../../api/models';
 import { fakeSignIn } from '../../core/auth/session.testing';
 import { TASK_FORMS } from './task-forms';
 import { TaskPage } from './task-page';
@@ -264,5 +264,123 @@ describe('TaskPage', () => {
 
     expect(element.textContent).toContain('Claim the task to decide.');
     expect(element.querySelector<HTMLInputElement>('input[type=radio]')?.disabled).toBe(true);
+  });
+
+  describe('with the document form', () => {
+    const PHOTOS: DocumentSlot = {
+      type: 'PHOTOS',
+      uploadable: false,
+      needed: false,
+      document: { filename: 'photos.pdf', size: 2048, uploadedAt: '2026-06-01T10:00:00Z' },
+    };
+    const NO_DEED: DocumentSlot = { type: 'OWNERSHIP_PROOF', uploadable: false, needed: true };
+
+    async function openCheck(
+      slots: DocumentSlot[],
+      {
+        tryLeft = true,
+        claim = 'MINE' as TaskClaim,
+        previousNote = undefined as string | undefined,
+      },
+    ) {
+      http.expectOne('/api/tasks/task-1').flush({
+        task: { ...details(claim).task, formKey: 'pt:verify-documents' },
+        context: {
+          formKey: 'pt:verify-documents',
+          applicationId: 'a1',
+          applicantName: 'Alice Applicant',
+          data: {
+            permitType: 'RENOVATION',
+            siteAddress: '12 Mill Lane',
+            region: 'NORTH',
+            description: 'New windows.',
+            estimatedCost: 48000,
+            heritageZone: true,
+            floodZone: true,
+          },
+          slots,
+          tryLeft,
+          previousNote,
+        },
+      } satisfies TaskDetails);
+      await settle();
+    }
+
+    const checkboxes = () => [
+      ...element.querySelectorAll<HTMLInputElement>('input[type=checkbox]'),
+    ];
+
+    function completion() {
+      const request = http.expectOne('/api/tasks/task-1/completion');
+      request.flush(null);
+      return request.request.body as unknown;
+    }
+
+    it('accepts documents without problems', async () => {
+      await openCheck([PHOTOS], {});
+      expect(element.querySelector('dl')?.textContent).toContain('€48,000');
+      expect(element.querySelector('dl')?.textContent).toContain('heritage zone, flood zone');
+      expect(element.querySelector('pt-stored-file')?.textContent).toContain('photos.pdf');
+      expect(element.querySelector('textarea')).toBeNull();
+
+      button('Accept documents')?.click();
+
+      expect(completion()).toEqual({ formKey: 'pt:verify-documents', problems: [] });
+    });
+
+    it('asks for missing documents and for those the clerk marks', async () => {
+      await openCheck([PHOTOS, NO_DEED], { previousNote: 'Please send the deed.' });
+      expect(element.textContent).toContain('Please send the deed.');
+      expect(checkboxes().map((box) => [box.checked, box.disabled])).toEqual([
+        [false, false],
+        [true, true],
+      ]);
+
+      checkboxes()[0].click();
+      write('Too short');
+      button('Ask for documents')?.click();
+      http.expectNone('/api/tasks/task-1/completion');
+      write('We need the deed and sharper photos.');
+      button('Ask for documents')?.click();
+
+      expect(completion()).toEqual({
+        formKey: 'pt:verify-documents',
+        problems: ['OWNERSHIP_PROOF', 'PHOTOS'],
+        note: 'We need the deed and sharper photos.',
+      });
+    });
+
+    it('lets the clerk change their mind', async () => {
+      await openCheck([PHOTOS], {});
+
+      checkboxes()[0].click();
+      fixture.detectChanges();
+      expect(button('Ask for documents')).toBeDefined();
+      checkboxes()[0].click();
+      fixture.detectChanges();
+
+      expect(button('Accept documents')).toBeDefined();
+    });
+
+    it('warns that the last request rejects the application', async () => {
+      const confirm = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+      await openCheck([NO_DEED], { tryLeft: false });
+      expect(element.querySelector('.warning')?.textContent).toContain('is rejected');
+
+      write('The deed never arrived.');
+      button('Reject application')?.click();
+      completion();
+      await settle();
+
+      expect(confirm.mock.calls[0][0]).toContain('Application rejected');
+    });
+
+    it('only allows deciding after claiming', async () => {
+      await openCheck([PHOTOS], { claim: 'OPEN' });
+
+      expect(checkboxes()[0].disabled).toBe(true);
+      expect(button('Accept documents')?.disabled).toBe(true);
+      expect(element.textContent).toContain('Claim the task to decide.');
+    });
   });
 });

@@ -1,0 +1,36 @@
+<header>
+  <h1>My applications</h1>
+  <a matButton="filled" routerLink="/applications/new">Apply for a permit</a>
+</header>
+
+@if (applications.hasValue()) {
+  <ul>
+    @for (application of applications.value(); track application.id) {
+      @let status = statusLabels[application.status];
+      <li>
+        <div>
+          <a [routerLink]="['/applications', application.id]">
+            {{ permitLabels[application.permitType] }}, {{ application.siteAddress }}
+          </a>
+          <p>{{ application.reference }}, started {{ formatDateTime(application.createdAt) }}</p>
+        </div>
+        <pt-status-chip [tone]="status.tone">{{ status.label }}</pt-status-chip>
+      </li>
+    } @empty {
+      <li class="empty">
+        <p>
+          You haven't applied for a permit yet. Tell us what you want to build, add your documents,
+          and we take it from there. You can save a draft at any time.
+        </p>
+      </li>
+    }
+  </ul>
+} @else if (applications.error()) {
+  <pt-error-notice
+    [error]="applications.error()"
+    retryLabel="Try again"
+    (retry)="applications.reload()"
+  />
+} @else {
+  <div class="skeleton" role="status" aria-label="Loading your applications"></div>
+}

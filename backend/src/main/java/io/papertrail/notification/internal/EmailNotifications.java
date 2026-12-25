@@ -26,6 +26,11 @@ class EmailNotifications implements Notifications {
     }
 
     @Override
+    public String mailboxOf(String group) {
+        return properties.groupMailbox().formatted(group);
+    }
+
+    @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void send(Email email) {
         if (sent.existsById(email.key())) {

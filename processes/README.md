@@ -22,6 +22,8 @@ The first group is checked by `npm run lint`. The backend refuses to start if a 
 - Form keys look like `pt:verify-documents`.
 - Expressions only call named beans. No scripts.
 - Steps with an external side effect, such as sending an email, are marked *Asynchronous before*.
+- A status change is an intermediate event with a milestone listener ([ADR-008](../docs/adr/008-milestones.md)).
+- Never put an email in front of the event that waits for its answer. Run both in parallel.
 - Messages and signals in PascalCase, error and escalation codes in SCREAMING_SNAKE_CASE.
 - A compensation throw event sits in the same scope as the task it undoes ([ADR-005](../docs/adr/005-transactions-and-async-jobs.md)).
 

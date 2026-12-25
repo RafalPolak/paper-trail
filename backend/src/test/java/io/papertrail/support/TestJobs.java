@@ -1,9 +1,17 @@
 package io.papertrail.support;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.runtime.Job;
+import org.operaton.bpm.engine.runtime.JobQuery;
+import org.operaton.bpm.engine.runtime.ProcessInstance;
 
-/** Runs background steps on demand, because the job executor is switched off in tests. */
+/**
+ * Runs background steps and timers on demand, because the job executor is switched off in tests. A case
+ * includes the processes that its process has called.
+ */
 public class TestJobs {
 
     private final ProcessEngine engine;
@@ -14,38 +22,65 @@ public class TestJobs {
 
     /** Runs the one waiting background step of a case. Throws what the step throws. */
     public void runFor(String businessKey) {
-        engine.getManagementService().executeJob(jobOf(businessKey).getId());
+        engine.getManagementService().executeJob(stepOf(businessKey).getId());
     }
 
     /** Runs it until the engine gives up and raises an incident. */
     public void failUntilIncident(String businessKey) {
-        while (jobOf(businessKey).getRetries() > 0) {
+        while (stepOf(businessKey).getRetries() > 0) {
             try {
                 runFor(businessKey);
-                throw new AssertionError("The step should have failed");
             } catch (RuntimeException expected) {
-                // Counts as one failed attempt.
+                continue; // Counts as one failed attempt.
             }
+            throw new AssertionError("The step should have failed");
         }
     }
 
+    /** Fires a timer before its time. */
+    public void fireTimer(String businessKey, String timerEventId) {
+        engine.getManagementService().executeJob(
+                single(businessKey, jobs().timers().activityId(timerEventId)).getId());
+    }
+
+    /** Runs all waiting background steps of a case. */
+    public void runAllFor(String businessKey) {
+        of(businessKey, jobs().messages()).forEach(step -> engine.getManagementService().executeJob(step.getId()));
+    }
+
+    /** Whether the main process of the case is over. */
     public boolean isFinished(String businessKey) {
         return engine.getHistoryService()
                         .createHistoricProcessInstanceQuery()
                         .processInstanceBusinessKey(businessKey)
+                        .rootProcessInstances()
                         .finished()
                         .count()
                 > 0;
     }
 
-    private Job jobOf(String businessKey) {
-        var instance = engine.getRuntimeService()
+    private Job stepOf(String businessKey) {
+        return single(businessKey, jobs().messages());
+    }
+
+    private JobQuery jobs() {
+        return engine.getManagementService().createJobQuery();
+    }
+
+    private Job single(String businessKey, JobQuery query) {
+        var found = of(businessKey, query);
+        assertThat(found).as("waiting jobs of %s", businessKey).hasSize(1);
+        return found.getFirst();
+    }
+
+    private List<Job> of(String businessKey, JobQuery query) {
+        var instances = engine.getRuntimeService()
                 .createProcessInstanceQuery()
                 .processInstanceBusinessKey(businessKey)
-                .singleResult();
-        return engine.getManagementService()
-                .createJobQuery()
-                .processInstanceId(instance.getId())
-                .singleResult();
+                .list()
+                .stream()
+                .map(ProcessInstance::getId)
+                .toList();
+        return query.list().stream().filter(job -> instances.contains(job.getProcessInstanceId())).toList();
     }
 }

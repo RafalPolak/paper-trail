@@ -3,6 +3,7 @@
 docs
 **/node_modules
 **/target
+backend/data
 **/dist
 **/coverage
 **/.angular

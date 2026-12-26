@@ -48,10 +48,10 @@ describe('Home', () => {
   it('greets users who have no work here yet', async () => {
     const { element, navigate, respond } = render();
 
-    await respond({ ...FIONA, displayName: 'Adam Admin', roles: ['ADMIN'], groups: [] });
+    await respond({ ...FIONA, displayName: 'Ivy New', roles: ['INSPECTOR'], groups: [] });
 
-    expect(element.textContent).toContain('Welcome, Adam Admin');
-    expect(element.textContent).toContain('Administrator');
+    expect(element.textContent).toContain('Welcome, Ivy New');
+    expect(element.textContent).toContain('Inspector');
     expect(navigate).not.toHaveBeenCalled();
   });
 

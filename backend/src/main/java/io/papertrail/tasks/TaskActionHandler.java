@@ -18,8 +18,13 @@ public interface TaskActionHandler<S extends TaskSubmission> {
 
     Class<S> submissionType();
 
-    /** One-line descriptions for the inbox. Called once per page, so use a single query. */
-    Map<String, TaskSubject> describe(Set<String> businessKeys);
+    /** ID of the case a task is about. That is the case of its process, unless the process works on many cases. */
+    default String caseOf(WorkItem item) {
+        return item.businessKey();
+    }
+
+    /** One-line descriptions for the inbox, by case. Called once per page, so use a single query. */
+    Map<String, TaskSubject> describe(Set<String> caseIds);
 
     /** Everything a person needs to see to do the task. */
     TaskContext context(WorkItem item);

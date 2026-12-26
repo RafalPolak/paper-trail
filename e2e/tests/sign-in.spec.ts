@@ -11,10 +11,11 @@ test('staff land in their inbox and can sign out', async ({ page }) => {
   await expect(page.getByLabel('Username or email')).toBeVisible();
 });
 
-test('users without work of their own see who they are signed in as', async ({ page }) => {
+test('administrators land where they look after the system', async ({ page }) => {
   await signIn(page, 'adam');
 
-  await expect(page.getByRole('heading', { name: 'Welcome, Adam Admin' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Renewal reminders' })).toBeVisible();
+  await expect(page.getByText('Adam Admin')).toBeVisible();
 });
 
 test('reloading keeps the user signed in', async ({ page }) => {

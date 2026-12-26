@@ -1,0 +1,36 @@
+<header>
+  <h1>Renewal reminders</h1>
+  <button matButton="filled" type="button" [disabled]="busy()" (click)="start()">Search now</button>
+</header>
+<p>
+  Every morning, we look for permits that expire soon and email their holders. If an address doesn't
+  work, a clerk contacts the holder another way.
+</p>
+
+@if (error(); as problem) {
+  <pt-error-notice [error]="problem" />
+}
+@if (scans.hasValue()) {
+  <ul>
+    @for (scan of scans.value(); track scan.id) {
+      <li>
+        <div>
+          <strong>{{ formatDateTime(scan.startedAt) }}</strong>
+          <p>{{ describe(scan) }}</p>
+          <p>{{ scan.startedBy ? 'Started by ' + scan.startedBy : 'Daily search' }}</p>
+        </div>
+        @if (scan.finishedAt) {
+          <pt-status-chip tone="good">Finished</pt-status-chip>
+        } @else {
+          <pt-status-chip tone="attention">In progress</pt-status-chip>
+        }
+      </li>
+    } @empty {
+      <li class="empty"><p>No search yet. The first one starts tomorrow morning.</p></li>
+    }
+  </ul>
+} @else if (scans.error()) {
+  <pt-error-notice [error]="scans.error()" retryLabel="Try again" (retry)="scans.reload()" />
+} @else {
+  <div class="skeleton" role="status" aria-label="Loading searches"></div>
+}

@@ -57,6 +57,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/cases/case-page').then((m) => m.CasePage),
       },
       {
+        path: 'admin/renewals',
+        title: 'Renewal reminders | Paper Trail',
+        loadComponent: () => import('./features/admin/renewal-scans').then((m) => m.RenewalScans),
+      },
+      {
         path: 'profile',
         title: 'My profile | Paper Trail',
         loadComponent: () => import('./features/profile/profile-page').then((m) => m.ProfilePage),

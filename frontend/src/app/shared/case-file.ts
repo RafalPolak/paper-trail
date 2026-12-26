@@ -38,10 +38,14 @@ export async function loadCaseFile(api: Api, applicationId: string): Promise<Cas
   return { details, folder, reviews, visits, appeals };
 }
 
+/** Whoever decides about the case has to know about these. The others are for information. */
+const WARNINGS: CaseNoteKind[] = ['OVERDUE_CASE', 'MORATORIUM_AFFECTED'];
+
 const NOTE_LABELS: Record<CaseNoteKind, string> = {
   OVERDUE_CASE: 'This case takes too long',
   MORATORIUM_AFFECTED: 'A moratorium affects this case',
   MORATORIUM_NOT_AFFECTED: 'A moratorium does not affect this case',
+  RENEWAL_CONTACT: 'Contact with the permit holder about the end of the permit',
 };
 
 /** Documents, reviews, visits and notes, for reading. */
@@ -57,6 +61,7 @@ export class CaseFile {
   protected readonly documentLabels = PERMIT_DOCUMENT_LABELS;
   protected readonly departmentLabels = DEPARTMENT_LABELS;
   protected readonly noteLabels = NOTE_LABELS;
+  protected readonly warnings = WARNINGS;
   protected readonly formatDateTime = formatDateTime;
 }
 

@@ -221,6 +221,16 @@ describe('CasePage', () => {
     expect(element.querySelector('mat-button-toggle-group')).toBeNull();
   });
 
+  it('leaves out what a permit from before this system does not have', async () => {
+    const { element, http, settle } = open([]);
+    answerCaseFile(http, { details: { timeline: [] } });
+    await settle();
+
+    expect(element.querySelector('#process-heading')).toBeNull();
+    expect(element.querySelector('#trail-heading')).toBeNull();
+    expect(element.querySelector('#project-heading')).not.toBeNull();
+  });
+
   it('shows a refused signature', async () => {
     const { element, http, settle } = open([]);
     answerCaseFile(http, {

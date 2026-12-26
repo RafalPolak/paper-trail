@@ -1,0 +1,235 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_RenewalReminders" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.40.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
+  <bpmn:process id="pt-permit-renewal-reminders" name="Renewal reminders" isExecutable="true" camunda:historyTimeToLive="P180D">
+    <bpmn:documentation>Emails go out one after the other. Clerks only see the holders that no email reached, once all emails are sent. The timer runs at 5:00 UTC, which is 6:00 or 7:00 in the office.</bpmn:documentation>
+    <bpmn:startEvent id="Event_EveryMorning" name="Every morning">
+      <bpmn:outgoing>Flow_Morning_Started</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="EventDefinition_EveryMorning">
+        <bpmn:timeCycle xsi:type="bpmn:tFormalExpression">0 0 5 * * ?</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:startEvent id="Event_ScanRequested" name="Scan requested">
+      <bpmn:outgoing>Flow_Requested_Started</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="EventDefinition_ScanRequested" messageRef="Message_RenewalScanRequested" />
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="Gateway_ScanStarted">
+      <bpmn:incoming>Flow_Morning_Started</bpmn:incoming>
+      <bpmn:incoming>Flow_Requested_Started</bpmn:incoming>
+      <bpmn:outgoing>Flow_Started_Find</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_FindExpiringPermits" name="Find expiring permits" camunda:delegateExpression="${findExpiringPermits}">
+      <bpmn:incoming>Flow_Started_Find</bpmn:incoming>
+      <bpmn:outgoing>Flow_Find_Any</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_AnyExpiring" name="Any permits?" default="Flow_Any_No">
+      <bpmn:incoming>Flow_Find_Any</bpmn:incoming>
+      <bpmn:outgoing>Flow_Any_Yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Any_No</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Event_NothingToDo" name="Nothing to do">
+      <bpmn:incoming>Flow_Any_No</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:subProcess id="Task_RemindHolder" name="Remind permit holder">
+      <bpmn:incoming>Flow_Any_Yes</bpmn:incoming>
+      <bpmn:outgoing>Flow_Remind_Contact</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics isSequential="true" camunda:collection="${permits}" camunda:elementVariable="permitId" />
+      <bpmn:startEvent id="Event_ReminderDue" name="Reminder due">
+        <bpmn:outgoing>Flow_Due_Send</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:serviceTask id="Task_SendReminder" name="Send reminder" camunda:asyncBefore="true" camunda:delegateExpression="${sendRenewalReminder}">
+        <bpmn:extensionElements>
+          <camunda:failedJobRetryTimeCycle>R3/PT1M</camunda:failedJobRetryTimeCycle>
+        </bpmn:extensionElements>
+        <bpmn:incoming>Flow_Due_Send</bpmn:incoming>
+        <bpmn:outgoing>Flow_Send_Reminded</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:endEvent id="Event_HolderReminded" name="Holder reminded">
+        <bpmn:incoming>Flow_Send_Reminded</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:boundaryEvent id="Event_AddressUnknown" name="Address doesn&#39;t work" attachedToRef="Task_SendReminder">
+        <bpmn:outgoing>Flow_Unknown_Note</bpmn:outgoing>
+        <bpmn:errorEventDefinition id="EventDefinition_AddressUnknown" errorRef="Error_ReminderUndeliverable" />
+      </bpmn:boundaryEvent>
+      <bpmn:serviceTask id="Task_NoteHolder" name="Put holder on the list" camunda:delegateExpression="${noteUnreachableHolder}">
+        <bpmn:incoming>Flow_Unknown_Note</bpmn:incoming>
+        <bpmn:outgoing>Flow_Note_Noted</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:endEvent id="Event_HolderNoted" name="Holder on the list">
+        <bpmn:incoming>Flow_Note_Noted</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="Flow_Due_Send" sourceRef="Event_ReminderDue" targetRef="Task_SendReminder" />
+      <bpmn:sequenceFlow id="Flow_Send_Reminded" sourceRef="Task_SendReminder" targetRef="Event_HolderReminded" />
+      <bpmn:sequenceFlow id="Flow_Unknown_Note" sourceRef="Event_AddressUnknown" targetRef="Task_NoteHolder" />
+      <bpmn:sequenceFlow id="Flow_Note_Noted" sourceRef="Task_NoteHolder" targetRef="Event_HolderNoted" />
+    </bpmn:subProcess>
+    <bpmn:userTask id="Task_ContactHolder" name="Contact permit holder" camunda:formKey="pt:contact-holder" camunda:candidateGroups="clerks" camunda:dueDate="${sla.dueDate(&#39;holderContact&#39;)}">
+      <bpmn:incoming>Flow_Remind_Contact</bpmn:incoming>
+      <bpmn:outgoing>Flow_Contact_Summary</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics camunda:collection="${unreachable}" camunda:elementVariable="topic" />
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_RecordSummary" name="Record summary" camunda:delegateExpression="${recordRenewalSummary}">
+      <bpmn:incoming>Flow_Contact_Summary</bpmn:incoming>
+      <bpmn:outgoing>Flow_Summary_Finished</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Event_ScanFinished" name="Scan finished">
+      <bpmn:incoming>Flow_Summary_Finished</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_Morning_Started" sourceRef="Event_EveryMorning" targetRef="Gateway_ScanStarted" />
+    <bpmn:sequenceFlow id="Flow_Requested_Started" sourceRef="Event_ScanRequested" targetRef="Gateway_ScanStarted" />
+    <bpmn:sequenceFlow id="Flow_Started_Find" sourceRef="Gateway_ScanStarted" targetRef="Task_FindExpiringPermits" />
+    <bpmn:sequenceFlow id="Flow_Find_Any" sourceRef="Task_FindExpiringPermits" targetRef="Gateway_AnyExpiring" />
+    <bpmn:sequenceFlow id="Flow_Any_Yes" name="yes" sourceRef="Gateway_AnyExpiring" targetRef="Task_RemindHolder">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${not empty permits}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Any_No" name="no" sourceRef="Gateway_AnyExpiring" targetRef="Event_NothingToDo" />
+    <bpmn:sequenceFlow id="Flow_Remind_Contact" sourceRef="Task_RemindHolder" targetRef="Task_ContactHolder" />
+    <bpmn:sequenceFlow id="Flow_Contact_Summary" sourceRef="Task_ContactHolder" targetRef="Task_RecordSummary" />
+    <bpmn:sequenceFlow id="Flow_Summary_Finished" sourceRef="Task_RecordSummary" targetRef="Event_ScanFinished" />
+  </bpmn:process>
+  <bpmn:message id="Message_RenewalScanRequested" name="RenewalScanRequested" />
+  <bpmn:error id="Error_ReminderUndeliverable" name="Reminder undeliverable" errorCode="REMINDER_UNDELIVERABLE" />
+  <bpmndi:BPMNDiagram id="BPMNDiagram_pt-permit-renewal-reminders">
+    <bpmndi:BPMNPlane id="BPMNPlane_pt-permit-renewal-reminders" bpmnElement="pt-permit-renewal-reminders">
+      <bpmndi:BPMNShape id="Event_EveryMorning_di" bpmnElement="Event_EveryMorning">
+        <dc:Bounds x="57" y="52" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="30" y="92" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_ScanStarted_di" bpmnElement="Gateway_ScanStarted" isMarkerVisible="true">
+        <dc:Bounds x="200" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_FindExpiringPermits_di" bpmnElement="Task_FindExpiringPermits">
+        <dc:Bounds x="325" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_AnyExpiring_di" bpmnElement="Gateway_AnyExpiring" isMarkerVisible="true">
+        <dc:Bounds x="500" y="45" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="480" y="15" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RemindHolder_di" bpmnElement="Task_RemindHolder">
+        <dc:Bounds x="625" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ContactHolder_di" bpmnElement="Task_ContactHolder">
+        <dc:Bounds x="775" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RecordSummary_di" bpmnElement="Task_RecordSummary">
+        <dc:Bounds x="925" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_ScanFinished_di" bpmnElement="Event_ScanFinished">
+        <dc:Bounds x="1107" y="52" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1080" y="92" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_ScanRequested_di" bpmnElement="Event_ScanRequested">
+        <dc:Bounds x="57" y="192" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="30" y="232" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_NothingToDo_di" bpmnElement="Event_NothingToDo">
+        <dc:Bounds x="657" y="192" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="630" y="232" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Morning_Started_di" bpmnElement="Flow_Morning_Started">
+        <di:waypoint x="93" y="70" />
+        <di:waypoint x="200" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Started_Find_di" bpmnElement="Flow_Started_Find">
+        <di:waypoint x="250" y="70" />
+        <di:waypoint x="325" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Find_Any_di" bpmnElement="Flow_Find_Any">
+        <di:waypoint x="425" y="70" />
+        <di:waypoint x="500" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Any_Yes_di" bpmnElement="Flow_Any_Yes">
+        <di:waypoint x="550" y="70" />
+        <di:waypoint x="625" y="70" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="556" y="52" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Any_No_di" bpmnElement="Flow_Any_No">
+        <di:waypoint x="525" y="95" />
+        <di:waypoint x="525" y="210" />
+        <di:waypoint x="657" y="210" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="531" y="192" width="24" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Remind_Contact_di" bpmnElement="Flow_Remind_Contact">
+        <di:waypoint x="725" y="70" />
+        <di:waypoint x="775" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Contact_Summary_di" bpmnElement="Flow_Contact_Summary">
+        <di:waypoint x="875" y="70" />
+        <di:waypoint x="925" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Summary_Finished_di" bpmnElement="Flow_Summary_Finished">
+        <di:waypoint x="1025" y="70" />
+        <di:waypoint x="1107" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Requested_Started_di" bpmnElement="Flow_Requested_Started">
+        <di:waypoint x="93" y="210" />
+        <di:waypoint x="225" y="210" />
+        <di:waypoint x="225" y="95" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="Task_RemindHolder_diagram">
+    <bpmndi:BPMNPlane id="Task_RemindHolder_plane" bpmnElement="Task_RemindHolder">
+      <bpmndi:BPMNShape id="Event_ReminderDue_di" bpmnElement="Event_ReminderDue">
+        <dc:Bounds x="57" y="52" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="30" y="92" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_SendReminder_di" bpmnElement="Task_SendReminder">
+        <dc:Bounds x="175" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_AddressUnknown_di" bpmnElement="Event_AddressUnknown">
+        <dc:Bounds x="207" y="92" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="243" y="114" width="62" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_HolderReminded_di" bpmnElement="Event_HolderReminded">
+        <dc:Bounds x="357" y="52" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="330" y="92" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_NoteHolder_di" bpmnElement="Task_NoteHolder">
+        <dc:Bounds x="325" y="170" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_HolderNoted_di" bpmnElement="Event_HolderNoted">
+        <dc:Bounds x="507" y="192" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="480" y="232" width="90" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Due_Send_di" bpmnElement="Flow_Due_Send">
+        <di:waypoint x="93" y="70" />
+        <di:waypoint x="175" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Send_Reminded_di" bpmnElement="Flow_Send_Reminded">
+        <di:waypoint x="275" y="70" />
+        <di:waypoint x="357" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Unknown_Note_di" bpmnElement="Flow_Unknown_Note">
+        <di:waypoint x="225" y="128" />
+        <di:waypoint x="225" y="210" />
+        <di:waypoint x="325" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Note_Noted_di" bpmnElement="Flow_Note_Noted">
+        <di:waypoint x="425" y="210" />
+        <di:waypoint x="507" y="210" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

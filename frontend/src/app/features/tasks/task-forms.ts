@@ -28,4 +28,5 @@ export const TASK_FORMS: Record<TaskSubmission['formKey'], () => Promise<Type<un
     import('./forms/appeal-admissibility').then((m) => m.AppealAdmissibility),
   'pt:panel-vote': () => import('./forms/panel-vote').then((m) => m.PanelVote),
   'pt:chair-decision': () => import('./forms/chair-decision').then((m) => m.ChairDecision),
+  'pt:contact-holder': () => import('./forms/contact-holder').then((m) => m.ContactHolder),
 };

@@ -63,6 +63,9 @@ services:
   mailpit:
     image: axllent/mailpit:v1.35.1
     profiles: [infra, demo, e2e]
+    environment:
+      # Refuses every other address, like a real mail server that doesn't know somebody.
+      MP_SMTP_ALLOWED_RECIPIENTS: '@paper-trail\.example$$'
     ports:
       - 127.0.0.1:${MAILPIT_PORT:-8026}:8025
       - 127.0.0.1:${SMTP_PORT:-1026}:1025

@@ -8,7 +8,8 @@ public enum ProcessMessage {
     APPEAL_FILED("AppealFiled"),
     APPEAL_WITHDRAWN("AppealWithdrawn"),
     DOCUMENTS_RESUBMITTED("DocumentsResubmitted"),
-    REMEDIATION_COMPLETED("RemediationCompleted");
+    REMEDIATION_COMPLETED("RemediationCompleted"),
+    RENEWAL_SCAN_REQUESTED("RenewalScanRequested");
 
     private final String nameInModel;
 

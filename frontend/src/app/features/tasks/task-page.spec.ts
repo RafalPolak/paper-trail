@@ -396,6 +396,58 @@ describe('TaskPage', () => {
     });
   });
 
+  describe('with the form for permit holders', () => {
+    async function openForm(claim: TaskClaim = 'MINE', postalAddress?: string) {
+      http.expectOne('/api/tasks/task-1').flush({
+        task: { ...details(claim).task, formKey: 'pt:contact-holder' },
+        releasable: true,
+        context: {
+          formKey: 'pt:contact-holder',
+          applicationId: 'a1',
+          holderName: 'Bob Applicant',
+          permitNumber: 'BP-2023-000002',
+          siteAddress: '3 Harbour Street',
+          expiresOn: '2026-07-25',
+          failedEmail: 'bob@gone.example',
+          postalAddress,
+        },
+      } satisfies TaskDetails);
+      await settle();
+    }
+
+    const submitted = () =>
+      http.match('/api/tasks/task-1/completion').map((request) => request.request.body as unknown);
+
+    it.each([
+      ['reached', true],
+      ['not-reached', false],
+    ])('records that a holder was %s', async (result, reached) => {
+      await openForm('MINE', '3 Harbour Street, 10117 Riverton');
+      expect(element.textContent).toContain('bob@gone.example');
+      expect(element.textContent).toContain('10117 Riverton');
+      expect(element.textContent).toContain('25 July 2026');
+
+      element.querySelector<HTMLInputElement>(`input[value=${result}]`)?.click();
+      fixture.detectChanges();
+      button('Save result')?.click();
+      expect(submitted()).toEqual([]);
+      write('  I sent a letter.  ');
+      button('Save result')?.click();
+
+      expect(submitted()).toEqual([
+        { formKey: 'pt:contact-holder', reached, note: 'I sent a letter.' },
+      ]);
+    });
+
+    it('says when we have no postal address, and waits for a claim', async () => {
+      await openForm('OPEN');
+
+      expect(element.querySelector('pt-facts')?.textContent).toContain('Unknown');
+      expect(element.textContent).toContain('Claim the task to contact the holder.');
+      expect(button('Save result')?.disabled).toBe(true);
+    });
+  });
+
   describe('with the inspection forms', () => {
     const CASE = {
       applicantName: 'Alice Applicant',

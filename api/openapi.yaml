@@ -27,6 +27,8 @@ tags:
     description: The fee of an application. The payment provider is simulated, no real money moves.
   - name: Appeals
     description: Objections to a rejection, decided by a panel (process P6)
+  - name: Renewals
+    description: Reminders before a permit expires (process P7)
   - name: Reviews
     description: What the departments think of a project
   - name: Cases
@@ -497,6 +499,32 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/admin/renewal-scans:
+    get:
+      tags: [Renewals]
+      operationId: listRenewalScans
+      summary: The latest searches for permits that expire soon, newest first
+      responses:
+        '200':
+          description: Up to 20 scans
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 20
+                items:
+                  $ref: '#/components/schemas/RenewalScan'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Renewals]
+      operationId: startRenewalScan
+      summary: Search now, without waiting for the next morning
+      responses:
+        '204':
+          description: The scan runs in the background
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/admin/moratorium:
     post:
       tags: [Cases]
@@ -1287,10 +1315,10 @@ components:
           description: The supervisor who confirmed or refused the approval, if one was needed
     CaseNoteKind:
       type: string
-      enum: [OVERDUE_CASE, MORATORIUM_AFFECTED, MORATORIUM_NOT_AFFECTED]
+      enum: [OVERDUE_CASE, MORATORIUM_AFFECTED, MORATORIUM_NOT_AFFECTED, RENEWAL_CONTACT]
     CaseNote:
       type: object
-      description: Something a supervisor wrote about the case. The applicant can't see it.
+      description: Something staff wrote about the case. The applicant can't see it.
       required: [kind, text, author, writtenAt]
       properties:
         kind:
@@ -1695,6 +1723,73 @@ components:
           minLength: 10
           maxLength: 4000
           description: The applicant reads it.
+    RenewalScan:
+      type: object
+      required: [id, startedAt, found]
+      properties:
+        id:
+          type: string
+          format: uuid
+        startedAt:
+          type: string
+          format: date-time
+        startedBy:
+          type: string
+          description: Missing if the daily timer started it
+        found:
+          type: integer
+          description: Permits that expire soon and whose holders didn't know yet
+        emailed:
+          type: integer
+          description: Known when the scan is finished, like the other two results
+        reached:
+          type: integer
+          description: Holders that a clerk reached another way
+        notReached:
+          type: integer
+        finishedAt:
+          type: string
+          format: date-time
+          description: Missing while emails are being sent or clerks are still trying
+    ContactHolderContext:
+      type: object
+      required: [formKey, applicationId, holderName, permitNumber, siteAddress, expiresOn, failedEmail]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:contact-holder']
+        applicationId:
+          type: string
+          format: uuid
+        holderName:
+          type: string
+        permitNumber:
+          type: string
+        siteAddress:
+          type: string
+        expiresOn:
+          type: string
+          format: date
+        failedEmail:
+          type: string
+          description: The address that doesn't work
+        postalAddress:
+          type: string
+          description: From the holder's profile, if there is one
+    ContactHolderSubmission:
+      type: object
+      required: [formKey, reached, note]
+      properties:
+        formKey:
+          type: string
+          enum: ['pt:contact-holder']
+        reached:
+          type: boolean
+        note:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          description: How the clerk tried it, and with what result
     NewEnquiry:
       type: object
       required: [subject, question]
@@ -1829,6 +1924,7 @@ components:
         - $ref: '#/components/schemas/AppealAdmissibilityContext'
         - $ref: '#/components/schemas/PanelVoteContext'
         - $ref: '#/components/schemas/ChairDecisionContext'
+        - $ref: '#/components/schemas/ContactHolderContext'
       discriminator:
         propertyName: formKey
         mapping:
@@ -1844,6 +1940,7 @@ components:
           'pt:appeal-admissibility': '#/components/schemas/AppealAdmissibilityContext'
           'pt:panel-vote': '#/components/schemas/PanelVoteContext'
           'pt:chair-decision': '#/components/schemas/ChairDecisionContext'
+          'pt:contact-holder': '#/components/schemas/ContactHolderContext'
           'pt:verify-documents': '#/components/schemas/VerifyDocumentsContext'
           'pt:verify-identity': '#/components/schemas/VerifyIdentityContext'
           'pt:answer-enquiry': '#/components/schemas/AnswerEnquiryContext'
@@ -1879,6 +1976,7 @@ components:
         - $ref: '#/components/schemas/AppealAdmissibilitySubmission'
         - $ref: '#/components/schemas/PanelVoteSubmission'
         - $ref: '#/components/schemas/ChairDecisionSubmission'
+        - $ref: '#/components/schemas/ContactHolderSubmission'
       discriminator:
         propertyName: formKey
         mapping:
@@ -1894,6 +1992,7 @@ components:
           'pt:appeal-admissibility': '#/components/schemas/AppealAdmissibilitySubmission'
           'pt:panel-vote': '#/components/schemas/PanelVoteSubmission'
           'pt:chair-decision': '#/components/schemas/ChairDecisionSubmission'
+          'pt:contact-holder': '#/components/schemas/ContactHolderSubmission'
           'pt:verify-documents': '#/components/schemas/VerifyDocumentsSubmission'
           'pt:verify-identity': '#/components/schemas/VerifyIdentitySubmission'
           'pt:answer-enquiry': '#/components/schemas/AnswerEnquirySubmission'

@@ -1,6 +1,7 @@
 package io.papertrail.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.papertrail.notification.Notifications.Email;
 import io.papertrail.support.IntegrationTest;
@@ -21,6 +22,21 @@ class NotificationsIT {
 
     @Autowired
     TestMail mail;
+
+    /** So a process can record that the address doesn't work and go on. */
+    @Test
+    void anUnknownAddressDoesNotSpoilTheTransaction() {
+        var recipient = UUID.randomUUID() + "@paper-trail.example";
+        mail.rejectAddress(recipient);
+
+        var isSpoiled = transaction.execute(status -> {
+            assertThatThrownBy(() -> notifications.send(new Email("test:" + recipient, recipient, "Hello", "Text")))
+                    .isInstanceOf(UndeliverableException.class);
+            return status.isRollbackOnly();
+        });
+
+        assertThat(isSpoiled).as("marked for rollback").isFalse();
+    }
 
     @Test
     void aRepeatedStepDoesNotSendTheSameEmailTwice() {

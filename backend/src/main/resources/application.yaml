@@ -81,6 +81,8 @@ papertrail:
     max-resubmissions: 2
   permits:
     validity: 3y
+  renewals:
+    remind-before: 60d
   appeals:
     # Must match the group "appeals-board" in Keycloak.
     board: [paula, peter, petra, quinn]
@@ -104,6 +106,7 @@ papertrail:
     appealAdmissibility: 3d
     voting: 10d
     chairDecision: 5d
+    holderContact: 5d
     caseSla: 60d
     overdueReview: 2d
     moratoriumAssessment: 5d

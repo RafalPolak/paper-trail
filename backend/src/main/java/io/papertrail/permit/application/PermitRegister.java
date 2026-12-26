@@ -5,6 +5,7 @@ import io.papertrail.permit.PermitCase;
 import io.papertrail.permit.PermitCases;
 import io.papertrail.permit.domain.PermitApplication;
 import io.papertrail.permit.domain.PermitApplications;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -42,6 +43,11 @@ class PermitRegister implements PermitCases {
         return new Page(
                 toCases(applications.findByStatus(statuses, page * size, size)),
                 applications.countByStatusIn(statuses));
+    }
+
+    @Override
+    public List<PermitCase> findExpiring(LocalDate from, LocalDate until) {
+        return toCases(applications.findExpiring(from, until));
     }
 
     private static List<PermitCase> toCases(List<PermitApplication> found) {

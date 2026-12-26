@@ -2,6 +2,7 @@ package io.papertrail.permit;
 
 import io.papertrail.identity.CurrentUser;
 import io.papertrail.shared.ProblemException;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -22,6 +23,9 @@ public interface PermitCases {
      * @param open whether to find cases that are still running, or those that are over
      */
     Page findSubmitted(boolean open, int page, int size);
+
+    /** Applications whose permit expires on one of these days, the most urgent first. */
+    List<PermitCase> findExpiring(LocalDate from, LocalDate until);
 
     /** Someone else's application looks the same as one that doesn't exist. */
     default PermitCase getOwn(UUID applicationId, String username) {

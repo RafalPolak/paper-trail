@@ -1,6 +1,6 @@
 # Paper Trail: Implementation Plan
 
-> **Status:** v2 (2026-12-24). Engine decided: **Operaton**. **Phases 0 to 6 are done.** Next is Phase 7.
+> **Status:** v2 (2026-12-24). Engine decided: **Operaton**. **Phases 0 to 7 are done.** Next is Phase 8.
 > **Scope:** A Java/Spring Boot + Angular application that runs 7 BPMN processes and 3 DMN models on Operaton, the open-source fork of Camunda 7, embedded in our backend. Models are drawn in Camunda Modeler. All human work happens in our own UI.
 > Items marked **[Check]** were proven with a small prototype in Phase 0. [§13](#13-phase-0-checks) has the results.
 
@@ -163,7 +163,7 @@ flowchart LR
 | Escalation (thrown in child, caught in parent) | | | | ✔ | ✔ | | |
 | Call activity | | | | | ✔ | | |
 | Embedded subprocess | | | | | ✔ | | ✔ |
-| Multi-instance parallel | | | | | ✔ | ✔ | |
+| Multi-instance parallel | | | | | ✔ | ✔ | ✔ |
 | Multi-instance completion condition | | | | | | ✔ | |
 | Multi-instance sequential | | | | | | | ✔ |
 | Event subprocess, interrupting (message) | | | | | | ✔ | |
@@ -302,9 +302,13 @@ flowchart LR
 
 #### P7: Renewal reminders (`pt-permit-renewal-reminders`), level 3
 
-- **Triggers:** **timer start** (daily at 06:00) and **message start** `RenewalScanRequested` (the admin's "Run now" button).
-- **Flow:** both starts join → **Service** *Find expiring permits* → **Exclusive** "Any?" → no → End "Nothing to do". Yes → **sequential multi-instance subprocess** per permit: **Service** *Send reminder* (async). If the address is undeliverable, it throws the **BPMN error** `REMINDER_UNDELIVERABLE` → **boundary error** → **User** *Contact holder by phone* (`clerks`, `pt:contact-holder`). → **Service** *Record summary* → End.
-- **Tests:** nothing expiring; three delivered; one undeliverable → phone task; started by the admin; started by the timer.
+- **Triggers:** **timer start** (every morning at 5:00 UTC, which is 6:00 or 7:00 in the office) and **message start** `RenewalScanRequested` (the admin's "Search now" button).
+- **Flow:**
+  1. Both starts join → **Service** *Find expiring permits*: those that end within `papertrail.renewals.remind-before` and whose holders got no reminder yet → **Exclusive** "Any permits?" → no → End "Nothing to do".
+  2. Yes → **Sequential multi-instance subprocess** *Remind permit holder*: **Service** *Send reminder* (async) → end. If the mail server doesn't know the address, the delegate throws the **BPMN error** `REMINDER_UNDELIVERABLE` → **boundary error** → **Service** *Put holder on the list* → end.
+  3. **Multi-instance parallel user task** *Contact permit holder* (`clerks`, `pt:contact-holder`) for everybody on the list → **Service** *Record summary* → End.
+- **Why contacting comes after the loop:** inside, one unreachable holder would keep all others waiting until a clerk has time.
+- **Tests:** nothing expiring; three delivered; two undeliverable → tasks after the last email; started by the admin; started by the timer; a broken mail server creates no work for clerks; two scans at the same time send one email.
 
 ---
 
@@ -343,7 +347,7 @@ flowchart TB
 | `cases` | Case files and diagrams for staff, notes by supervisors, moratoriums |
 | `notification` | Email templates and sending, with a log that prevents duplicates |
 | `timeline` | Case history fed by domain events |
-| `monitoring` | Admin API: instances, incidents and retry, renewal scan |
+| `monitoring` | Admin API: instances, incidents and retry |
 
 Inside each domain module:
 
@@ -436,6 +440,7 @@ Timers and due dates call the `sla` bean, for example `${sla.duration('payment')
 | `departmentalReview` | 10 days | 5 min |
 | `decision` / `signOff` | 5 / 2 days | 5 min |
 | `appealAdmissibility` / `chairDecision` | 3 / 5 days | 5 min |
+| `holderContact` | 5 days | 5 min |
 | `caseSla` | 60 days | 15 min |
 | `overdueReview` / `moratoriumAssessment` | 2 / 5 days | 5 min |
 
@@ -497,7 +502,7 @@ frontend/src/app/
 | Application actions | `POST /api/applications/{id}/` + `submit`, `documents`, `documents/resubmission`, `payment`, `withdrawal`, `remediation-completed`, `appeals` (also `GET`), `appeals/withdrawal` |
 | Tasks (staff) | `GET /api/tasks`, `GET /api/tasks/{id}`, `POST` and `DELETE /api/tasks/{id}/claim`, `POST /api/tasks/{id}/completion` |
 | Cases (staff) | `GET /api/cases`, `GET /api/cases/{id}` (with timeline and notes), `GET /api/cases/{id}/reviews`, `GET /api/cases/{id}/processes` (diagrams + highlights) |
-| Admin | `GET /api/admin/process-instances`, `GET /api/admin/incidents`, `POST /api/admin/incidents/{id}/retry`, `POST /api/admin/moratorium`, `POST /api/admin/renewal-scans` |
+| Admin | `GET /api/admin/process-instances`, `GET /api/admin/incidents`, `POST /api/admin/incidents/{id}/retry`, `POST /api/admin/moratorium`, `GET` and `POST /api/admin/renewal-scans` |
 
 ---
 
@@ -516,6 +521,7 @@ One PostgreSQL database. Flyway manages both our tables and the engine's `ACT_*`
 | `visit` | id, application_id, number, inspector, visit_at, outcome, report, structural_concern, safety_hazard, engineer, assessment |
 | `payment` | id, application_id, amount, receipt, paid_at, booked_at, refunded_at |
 | `appeal`, `appeal_panel`, `appeal_vote` | grounds, checked_by, inadmissible_because, chair, chair_reason, outcome; member; member, vote, reason, cast_at |
+| `renewal_scan`, `renewal_reminder` | started_by, found, emailed, reached, not_reached, finished_at; application_id, scan_id, status |
 | `moratorium`, `case_note` | reason, declared_by; application_id, kind, text, author |
 | `case_event` | id, case_id, type, actor, occurred_at, internal |
 | `notification` | dedupe_key, recipient, subject, sent_at |
@@ -658,7 +664,7 @@ docker compose -f compose.yaml -f compose.e2e.yaml --profile e2e up --build --ab
 | **4: P4 Inspector visit** (done) | First decision table, scheduling, escalation, remediation loop | M |
 | **5: P5 Permit application** (done) | Full orchestrator, classification, simulated payment and refund, reviews, decision and sign-off, side tasks. Case view with the live diagram. | L |
 | **6: P6 Appeal** (done) | Admissibility, panel, voting, chair, appeal withdrawal. Connected to P5. | M |
-| **7: P7 Renewal reminders** | Timer and manual start, reminders, phone fallback | S |
+| **7: P7 Renewal reminders** (done) | Timer and manual start, reminders, clerks contact holders whose address is gone | S |
 | **8: Monitor and polish** | Admin monitor, incidents, moratorium screen, cross-process journey, accessibility, demo script, README | M |
 
 P3 and P4 come before P5 because P5 calls them.

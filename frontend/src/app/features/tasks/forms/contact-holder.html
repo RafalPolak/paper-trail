@@ -1,0 +1,41 @@
+@if (holder(); as holder) {
+  <section aria-labelledby="holder-heading">
+    <h2 id="holder-heading">This permit expires soon</h2>
+    <pt-facts [facts]="facts()" />
+    <p><a [routerLink]="['/cases', holder.applicationId]">Open the whole case</a></p>
+  </section>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <h2 id="result-heading">Did you reach {{ holder.holderName }}?</h2>
+    <p class="hint">
+      Our email came back. Please try another way, such as a letter or a phone call. Whoever needs
+      more time has to apply for a new permit.
+    </p>
+    <mat-radio-group formControlName="result" aria-labelledby="result-heading" required>
+      <mat-radio-button value="reached">Yes, they know about it now</mat-radio-button>
+      <mat-radio-button value="not-reached">No, I tried everything</mat-radio-button>
+    </mat-radio-group>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>How did you try it?</mat-label>
+      <textarea
+        matInput
+        formControlName="note"
+        rows="4"
+        required
+        [attr.maxlength]="limit"
+      ></textarea>
+      <mat-hint>Only staff read this text.</mat-hint>
+      <mat-error>Write at least 10 characters.</mat-error>
+    </mat-form-field>
+    @if (!work.mine()) {
+      <p class="hint">Claim the task to contact the holder.</p>
+    }
+    <button
+      matButton="filled"
+      type="submit"
+      [disabled]="!work.mine() || work.busy() || !form.controls.result.value"
+    >
+      Save result
+    </button>
+  </form>
+}

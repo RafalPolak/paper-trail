@@ -1,8 +1,12 @@
 package io.papertrail.notification.internal;
 
 import io.papertrail.notification.Notifications;
+import io.papertrail.notification.UndeliverableException;
+import jakarta.mail.SendFailedException;
 import java.time.Clock;
+import java.util.Arrays;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.mail.MailSendException;
 import org.springframework.mail.MailSender;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.stereotype.Component;
@@ -31,7 +35,7 @@ class EmailNotifications implements Notifications {
     }
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY)
+    @Transactional(propagation = Propagation.MANDATORY, noRollbackFor = UndeliverableException.class)
     public void send(Email email) {
         if (sent.existsById(email.key())) {
             return;
@@ -41,7 +45,19 @@ class EmailNotifications implements Notifications {
         message.setTo(email.recipient());
         message.setSubject(email.subject());
         message.setText(email.text());
-        mailSender.send(message);
+        try {
+            mailSender.send(message);
+        } catch (MailSendException failure) {
+            throw isAddressRejected(failure) ? new UndeliverableException(email.recipient(), failure) : failure;
+        }
         sent.save(new SentNotification(email.key(), email.recipient(), email.subject(), clock.instant()));
+    }
+
+    /** Everything else, such as a full mailbox or a server that is down, may work later. */
+    private static boolean isAddressRejected(MailSendException failure) {
+        return Arrays.stream(failure.getMessageExceptions())
+                .anyMatch(problem -> problem instanceof SendFailedException rejection
+                        && rejection.getInvalidAddresses() != null
+                        && rejection.getInvalidAddresses().length > 0);
     }
 }

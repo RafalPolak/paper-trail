@@ -2,6 +2,8 @@ package io.papertrail.cases.application;
 
 import static io.papertrail.workflow.ProcessSignal.MORATORIUM_DECLARED;
 
+import io.papertrail.cases.CaseNotebook;
+import io.papertrail.cases.NoteKind;
 import io.papertrail.cases.domain.CaseNote;
 import io.papertrail.cases.domain.CaseNotes;
 import io.papertrail.cases.domain.Moratorium;
@@ -9,8 +11,8 @@ import io.papertrail.cases.domain.Moratoriums;
 import io.papertrail.permit.PermitCase;
 import io.papertrail.permit.PermitCases;
 import io.papertrail.timeline.Timeline;
-import io.papertrail.workflow.ProcessViews;
 import io.papertrail.workflow.ProcessViews.ProcessView;
+import io.papertrail.workflow.ProcessViews;
 import io.papertrail.workflow.Processes;
 import java.time.Clock;
 import java.util.List;
@@ -22,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Case files, overdue cases and moratoriums. */
 @Service
 @Transactional
-public class CaseDesk {
+public class CaseDesk implements CaseNotebook {
 
     private final PermitCases permitCases;
     private final CaseNotes notes;
@@ -92,13 +94,23 @@ public class CaseDesk {
     }
 
     public void assessMoratorium(UUID applicationId, boolean affected, String note, String supervisor) {
-        var kind = affected ? CaseNote.Kind.MORATORIUM_AFFECTED : CaseNote.Kind.MORATORIUM_NOT_AFFECTED;
-        notes.save(new CaseNote(applicationId, kind, note, supervisor, clock.instant()));
+        write(
+                applicationId,
+                affected ? NoteKind.MORATORIUM_AFFECTED : NoteKind.MORATORIUM_NOT_AFFECTED,
+                note,
+                supervisor);
         timeline.recordInternally(applicationId.toString(), "MORATORIUM_ASSESSED", supervisor);
     }
 
     public void reviewOverdueCase(UUID applicationId, String note, String supervisor) {
-        notes.save(new CaseNote(applicationId, CaseNote.Kind.OVERDUE_CASE, note, supervisor, clock.instant()));
+        write(applicationId, NoteKind.OVERDUE_CASE, note, supervisor);
         timeline.recordInternally(applicationId.toString(), "OVERDUE_CASE_REVIEWED", supervisor);
+    }
+
+    // ---- Other modules
+
+    @Override
+    public void write(UUID applicationId, NoteKind kind, String text, String author) {
+        notes.save(new CaseNote(applicationId, kind, text, author, clock.instant()));
     }
 }

@@ -43,6 +43,20 @@ public class TestJobs {
                 single(businessKey, jobs().timers().activityId(timerEventId)).getId());
     }
 
+    /** Starts a process that normally waits for its time. */
+    public void fireStartTimer(String startEventId) {
+        engine.getManagementService()
+                .executeJob(jobs().timers().activityId(startEventId).singleResult().getId());
+    }
+
+    /** Runs one background step after the other until the process waits for a person or ends. */
+    public void runUntilIdle(String businessKey) {
+        for (var steps = of(businessKey, jobs().messages()); !steps.isEmpty();
+                steps = of(businessKey, jobs().messages())) {
+            engine.getManagementService().executeJob(steps.getFirst().getId());
+        }
+    }
+
     /** Runs all waiting background steps of a case. */
     public void runAllFor(String businessKey) {
         of(businessKey, jobs().messages()).forEach(step -> engine.getManagementService().executeJob(step.getId()));

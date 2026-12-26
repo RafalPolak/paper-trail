@@ -1,5 +1,5 @@
 @for (note of file().details.notes; track $index) {
-  <div class="note" [class.quiet]="note.kind === 'MORATORIUM_NOT_AFFECTED'">
+  <div class="note" [class.quiet]="!warnings.includes(note.kind)">
     <strong>{{ noteLabels[note.kind] }}</strong>
     <p>{{ note.text }}</p>
     <p class="by">{{ note.author }}, {{ formatDateTime(note.writtenAt) }}</p>

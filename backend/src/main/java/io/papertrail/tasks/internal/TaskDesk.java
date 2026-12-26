@@ -106,10 +106,10 @@ class TaskDesk {
     private List<DescribedTask> describe(List<WorkItem> items) {
         Map<String, TaskSubject> subjects = new HashMap<>();
         items.stream()
-                .collect(groupingBy(WorkItem::formKey, mapping(WorkItem::businessKey, toSet())))
-                .forEach((formKey, businessKeys) -> subjects.putAll(actions.describe(formKey, businessKeys)));
+                .collect(groupingBy(WorkItem::formKey, mapping(actions::caseOf, toSet())))
+                .forEach((formKey, caseIds) -> subjects.putAll(actions.describe(formKey, caseIds)));
         return items.stream()
-                .map(item -> new DescribedTask(item, subjects.get(item.businessKey())))
+                .map(item -> new DescribedTask(item, subjects.get(actions.caseOf(item))))
                 .toList();
     }
 }

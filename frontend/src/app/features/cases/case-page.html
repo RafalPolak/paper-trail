@@ -12,34 +12,36 @@
     </p>
   </header>
 
-  <section aria-labelledby="process-heading">
-    <h2 id="process-heading">Where the case is</h2>
-    @if (processes.hasValue()) {
-      @if (processes.value().length > 1) {
-        <mat-button-toggle-group
-          aria-label="Which process"
-          hideSingleSelectionIndicator
-          [value]="shown()"
-          (change)="shown.set($event.value)"
-        >
-          @for (process of processes.value(); track process.name) {
-            <mat-button-toggle [value]="process.name">{{ process.name }}</mat-button-toggle>
-          }
-        </mat-button-toggle-group>
+  @if (!processes.hasValue() || processes.value().length > 0) {
+    <section aria-labelledby="process-heading">
+      <h2 id="process-heading">Where the case is</h2>
+      @if (processes.hasValue()) {
+        @if (processes.value().length > 1) {
+          <mat-button-toggle-group
+            aria-label="Which process"
+            hideSingleSelectionIndicator
+            [value]="shown()"
+            (change)="shown.set($event.value)"
+          >
+            @for (process of processes.value(); track process.name) {
+              <mat-button-toggle [value]="process.name">{{ process.name }}</mat-button-toggle>
+            }
+          </mat-button-toggle-group>
+        }
+        @if (view(); as view) {
+          <pt-process-map [view]="view" />
+        }
+      } @else if (processes.error()) {
+        <pt-error-notice
+          [error]="processes.error()"
+          retryLabel="Try again"
+          (retry)="processes.reload()"
+        />
+      } @else {
+        <div class="skeleton" role="status" aria-label="Loading the diagram"></div>
       }
-      @if (view(); as view) {
-        <pt-process-map [view]="view" />
-      }
-    } @else if (processes.error()) {
-      <pt-error-notice
-        [error]="processes.error()"
-        retryLabel="Try again"
-        (retry)="processes.reload()"
-      />
-    } @else {
-      <div class="skeleton" role="status" aria-label="Loading the diagram"></div>
-    }
-  </section>
+    </section>
+  }
 
   <div class="columns">
     <div>
@@ -75,10 +77,12 @@
       </section>
       <pt-case-file [file]="file.value()" />
     </div>
-    <section aria-labelledby="trail-heading">
-      <h2 id="trail-heading">What happened so far</h2>
-      <pt-trail [entries]="details.timeline" [forStaff]="true" />
-    </section>
+    @if (details.timeline.length > 0) {
+      <section aria-labelledby="trail-heading">
+        <h2 id="trail-heading">What happened so far</h2>
+        <pt-trail [entries]="details.timeline" [forStaff]="true" />
+      </section>
+    }
   </div>
 } @else if (file.error()) {
   <pt-error-notice [error]="file.error()" retryLabel="Try again" (retry)="file.reload()" />

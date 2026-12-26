@@ -2,7 +2,7 @@
 
 A fictional permit office that runs on BPMN processes. Applicants and staff only ever see our own UI. The process engine, [Operaton](https://operaton.org), is embedded in the backend and never exposed.
 
-**Status:** six of seven processes run end to end. Only *Renewal reminders* is missing. See the [plan](docs/PLAN.md) and the [decision records](docs/adr/README.md).
+**Status:** all seven processes run end to end. An admin monitor and some polish are next. See the [plan](docs/PLAN.md) and the [decision records](docs/adr/README.md).
 
 | Folder | What's in it |
 |---|---|
@@ -71,9 +71,14 @@ Open <http://localhost:8090> and sign in as any demo user. The password is alway
 3. As `carol`, claim *Check admissibility* and let a panel vote.
 4. Three of `paula`, `peter`, `petra` and `quinn` now have the vote under *My tasks*. As soon as two agree, the third vote disappears. After five minutes, `charles` decides alone.
 
+**Try renewal reminders:**
+1. Sign in as `adam` and click *Search now*. Two old permits expire soon.
+2. Alice gets an email. Bob's old address doesn't work any more, so `carol` finds the task *Contact permit holder*.
+3. When Carol has saved the result, Adam sees who heard about it, and how.
+
 For more, apply as `alice` yourself: a project above 250,000 euros also needs the signature of `sam`. Withdraw an application before the decision, and the fee comes back. The payment is simulated, no real money moves.
 
-Emails the system sends show up at <http://localhost:8026>. To change ports, copy `.env.example` to `.env`.
+Emails the system sends show up at <http://localhost:8026>. That server only knows addresses that end with `@paper-trail.example` and refuses all others. To change ports, copy `.env.example` to `.env`.
 
 Stop the demo and delete its data:
 

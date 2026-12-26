@@ -1,5 +1,6 @@
 package io.papertrail.cases.domain;
 
+import io.papertrail.cases.NoteKind;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -7,15 +8,9 @@ import jakarta.persistence.Id;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Something a supervisor wrote about a case. The applicant can't see it. */
+/** Something staff wrote about a case. The applicant can't see it. */
 @Entity
 public class CaseNote {
-
-    public enum Kind {
-        OVERDUE_CASE,
-        MORATORIUM_AFFECTED,
-        MORATORIUM_NOT_AFFECTED
-    }
 
     @Id
     private UUID id;
@@ -23,7 +18,7 @@ public class CaseNote {
     private UUID applicationId;
 
     @Enumerated(EnumType.STRING)
-    private Kind kind;
+    private NoteKind kind;
 
     private String text;
     private String author;
@@ -31,7 +26,7 @@ public class CaseNote {
 
     protected CaseNote() {}
 
-    public CaseNote(UUID applicationId, Kind kind, String text, String author, Instant now) {
+    public CaseNote(UUID applicationId, NoteKind kind, String text, String author, Instant now) {
         this.id = UUID.randomUUID();
         this.applicationId = applicationId;
         this.kind = kind;
@@ -40,7 +35,7 @@ public class CaseNote {
         this.writtenAt = now;
     }
 
-    public Kind kind() {
+    public NoteKind kind() {
         return kind;
     }
 

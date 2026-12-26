@@ -1,0 +1,16 @@
+package io.papertrail.renewal.domain;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Where scans are kept. */
+public interface RenewalScans {
+
+    RenewalScan save(RenewalScan scan);
+
+    Optional<RenewalScan> findById(UUID id);
+
+    /** Newest first. */
+    List<RenewalScan> findTop20ByOrderByStartedAtDesc();
+}

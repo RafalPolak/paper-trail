@@ -7,8 +7,8 @@ import io.papertrail.applicant.domain.PreCheck;
 import io.papertrail.applicant.domain.Profile;
 import io.papertrail.applicant.domain.Profiles;
 import io.papertrail.applicant.domain.VerificationStatus;
-import io.papertrail.notification.Notifications;
 import io.papertrail.notification.Notifications.Email;
+import io.papertrail.notification.Notifications;
 import io.papertrail.timeline.Timeline;
 import io.papertrail.workflow.Processes;
 import java.time.Clock;
@@ -112,6 +112,14 @@ public class ApplicantDesk implements Applicants {
     @Transactional(readOnly = true)
     public boolean isVerified(String username) {
         return findOwn(username).filter(profile -> profile.status() == VerificationStatus.VERIFIED).isPresent();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<String> postalAddress(String username) {
+        return findOwn(username)
+                .map(Profile::details)
+                .map(details -> "%s, %s %s".formatted(details.street(), details.postalCode(), details.city()));
     }
 
     @Transactional(readOnly = true)

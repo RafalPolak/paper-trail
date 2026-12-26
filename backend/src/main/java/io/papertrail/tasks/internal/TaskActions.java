@@ -30,8 +30,12 @@ public class TaskActions {
         return handlers.keySet();
     }
 
-    Map<String, TaskSubject> describe(String formKey, Set<String> businessKeys) {
-        return handler(formKey).describe(businessKeys);
+    String caseOf(WorkItem item) {
+        return handler(item.formKey()).caseOf(item);
+    }
+
+    Map<String, TaskSubject> describe(String formKey, Set<String> caseIds) {
+        return handler(formKey).describe(caseIds);
     }
 
     TaskContext context(WorkItem item) {

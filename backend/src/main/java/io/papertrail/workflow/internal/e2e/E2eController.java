@@ -3,6 +3,8 @@ package io.papertrail.workflow.internal.e2e;
 import org.operaton.bpm.engine.ManagementService;
 import org.operaton.bpm.engine.OptimisticLockingException;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.runtime.Job;
+import org.operaton.bpm.engine.runtime.JobQuery;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Profile;
@@ -18,7 +20,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Lets end-to-end tests skip waiting times. Open to everyone who can reach it, so it only exists in the
+ * Lets end-to-end tests skip waiting times and provoke incidents. Open to everyone who can reach it, so it only exists in the
  * {@code e2e} profile, and nginx doesn't forward it.
  */
 @RestController
@@ -41,14 +43,32 @@ class E2eController {
     @PostMapping("/e2e/cases/{businessKey}/timers/{timerEventId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void fireTimer(@PathVariable String businessKey, @PathVariable String timerEventId) {
+        var timer = jobOf(businessKey, management.createJobQuery().timers().activityId(timerEventId));
+        management.executeJob(timer.getId());
+    }
+
+    /** Uses up all attempts of the background step that is failing in this case, so it becomes an incident. */
+    @PostMapping("/e2e/cases/{businessKey}/attempts")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void useUpAttempts(@PathVariable String businessKey) {
+        while (jobOf(businessKey, management.createJobQuery().messages()).getRetries() > 0) {
+            try {
+                management.executeJob(
+                        jobOf(businessKey, management.createJobQuery().messages()).getId());
+            } catch (RuntimeException expected) {
+                // Counts as one attempt.
+            }
+        }
+    }
+
+    private Job jobOf(String businessKey, JobQuery jobs) {
         var instances = runtime.createProcessInstanceQuery().processInstanceBusinessKey(businessKey).list().stream()
                 .map(ProcessInstance::getId)
                 .toList();
-        var timer = management.createJobQuery().timers().activityId(timerEventId).list().stream()
+        return jobs.list().stream()
                 .filter(job -> instances.contains(job.getProcessInstanceId()))
                 .findFirst()
                 .orElseThrow();
-        management.executeJob(timer.getId());
     }
 
     @Bean

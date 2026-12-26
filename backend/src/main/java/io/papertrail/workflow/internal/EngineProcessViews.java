@@ -59,6 +59,7 @@ class EngineProcessViews implements ProcessViews {
                 .collect(toSet());
         return new ProcessView(
                 instance.getProcessDefinitionName(),
+                instance.getEndTime() != null,
                 diagram(instance.getProcessDefinitionId()),
                 active,
                 completed,

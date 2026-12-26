@@ -23,10 +23,12 @@ const LIMIT = 10 * 1024 * 1024;
           [document]="document"
         />
       }
-      @if (slot().needed) {
+      @if (slot().needed && slot().uploadable) {
         <p class="needed">
           {{ slot().document ? 'Please send a new version' : 'Not uploaded yet' }}
         </p>
+      } @else if (!slot().document) {
+        <p class="needed">Not uploaded</p>
       }
       @if (error(); as error) {
         <p class="error" role="alert">{{ error }}</p>

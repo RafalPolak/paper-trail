@@ -33,6 +33,10 @@ public class Moratorium {
         return reason;
     }
 
+    public String declaredBy() {
+        return declaredBy;
+    }
+
     public Instant declaredAt() {
         return declaredAt;
     }

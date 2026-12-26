@@ -86,6 +86,12 @@ public class CaseDesk implements CaseNotebook {
         processes.broadcast(MORATORIUM_DECLARED, admin, Map.of("moratoriumId", moratorium.id().toString()));
     }
 
+    /** Newest first. */
+    @Transactional(readOnly = true)
+    public List<Moratorium> latestMoratoriums() {
+        return moratoriums.findTop20ByOrderByDeclaredAtDesc();
+    }
+
     // ---- Supervisors
 
     @Transactional(readOnly = true)

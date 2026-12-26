@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -67,6 +68,9 @@ class RenewalIT extends PermitJourney {
         jobs.runUntilIdle(scan);
 
         assertThat(jobs.isFinished(scan)).isFalse();
+        mvc.perform(get("/api/admin/processes/pt-permit-renewal-reminders/instances").with(admin()))
+                .andExpect(jsonPath("$.items[0].businessKey").value(scan))
+                .andExpect(jsonPath("$.items[0].caseName").value(startsWith("Search of ")));
         var taskId = claimTask(id);
         openTask(taskId, clerk("carol"))
                 .andExpect(jsonPath("$.task.title").value("12 Mill Lane, 10115 Riverton"))

@@ -14,7 +14,7 @@ test('staff land in their inbox and can sign out', async ({ page }) => {
 test('administrators land where they look after the system', async ({ page }) => {
   await signIn(page, 'adam');
 
-  await expect(page.getByRole('heading', { name: 'Renewal reminders' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Processes' })).toBeVisible();
   await expect(page.getByText('Adam Admin')).toBeVisible();
 });
 

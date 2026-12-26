@@ -16,21 +16,7 @@
     <section aria-labelledby="process-heading">
       <h2 id="process-heading">Where the case is</h2>
       @if (processes.hasValue()) {
-        @if (processes.value().length > 1) {
-          <mat-button-toggle-group
-            aria-label="Which process"
-            hideSingleSelectionIndicator
-            [value]="shown()"
-            (change)="shown.set($event.value)"
-          >
-            @for (process of processes.value(); track process.name) {
-              <mat-button-toggle [value]="process.name">{{ process.name }}</mat-button-toggle>
-            }
-          </mat-button-toggle-group>
-        }
-        @if (view(); as view) {
-          <pt-process-map [view]="view" />
-        }
+        <pt-process-maps [views]="processes.value()" />
       } @else if (processes.error()) {
         <pt-error-notice
           [error]="processes.error()"

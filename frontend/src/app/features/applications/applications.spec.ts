@@ -248,6 +248,13 @@ describe('ApplicationPage', () => {
     expect(ready.element.querySelector('[role=alert]')?.textContent).toContain('any more');
   });
 
+  it('asks for nothing once the application is closed', async () => {
+    const { element } = await open('WITHDRAWN', [{ ...NO_DEED, uploadable: false }]);
+
+    expect(element.querySelector('pt-document-upload')?.textContent).toContain('Not uploaded');
+    expect(element.textContent).not.toContain('Not uploaded yet');
+  });
+
   it.each([
     ['IN_REVIEW', 'Your documents are complete.'],
     ['AWAITING_INSPECTION', 'An inspector visits the site.'],

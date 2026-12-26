@@ -1,3 +1,20 @@
+// For people who use the keyboard: jumps over the navigation. Visible as soon as it has the focus.
+.skip {
+  position: absolute;
+  z-index: 1;
+  padding: 1rem 1.5rem;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+
+  &:not(:focus) {
+    clip-path: inset(50%);
+  }
+}
+
+main:focus {
+  outline: none;
+}
+
 header {
   background: var(--pt-shell);
   color: var(--pt-on-shell);
@@ -66,4 +83,26 @@ nav {
 
 .user {
   margin-inline-start: auto;
+}
+
+// On a phone the navigation gets a row of its own, from edge to edge.
+@media (width < 45rem) {
+  .bar {
+    padding-top: 0.5rem;
+    column-gap: 0.5rem;
+  }
+
+  nav {
+    box-sizing: border-box;
+    order: 1;
+    flex: 0 0 calc(100% + 3rem);
+    margin-inline: -1.5rem;
+    padding-inline: 0.75rem;
+    overflow-x: auto;
+
+    a {
+      padding: 0.5rem 0.75rem;
+      white-space: nowrap;
+    }
+  }
 }

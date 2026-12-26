@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
-import { Browser, expect, Page } from '@playwright/test';
+import { Browser, BrowserContextOptions, expect, Page } from '@playwright/test';
 import { pdf } from './files';
 import { createApplicant } from './test-users';
 
@@ -14,8 +14,12 @@ export async function signIn(page: Page, username: string): Promise<void> {
 }
 
 /** Signs in with a browser session of its own, so several people can work at the same time. */
-export async function openAs(browser: Browser, username: string): Promise<Page> {
-  const context = await browser.newContext();
+export async function openAs(
+  browser: Browser,
+  username: string,
+  options: BrowserContextOptions = {},
+): Promise<Page> {
+  const context = await browser.newContext(options);
   const page = await context.newPage();
   await signIn(page, username);
   return page;
@@ -179,6 +183,21 @@ export async function submitApplication(
 }
 
 const BACKEND = process.env['BACKEND_URL'] ?? 'http://localhost:8091';
+
+/** Makes a background step that keeps failing give up at once, instead of after some minutes. */
+export async function useUpAttempts(caseId: string): Promise<void> {
+  const response = await fetch(`${BACKEND}/e2e/cases/${caseId}/attempts`, { method: 'POST' });
+  expect(response.status, 'attempts').toBe(204);
+}
+
+/** Moves the end of a permit, which would take three years otherwise. */
+export async function letPermitExpireIn(days: number, applicationId: string): Promise<void> {
+  const date = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const response = await fetch(`${BACKEND}/e2e/permits/${applicationId}/expiry?date=${date}`, {
+    method: 'PUT',
+  });
+  expect(response.status, 'end of the permit').toBe(204);
+}
 
 /** Skips a waiting time: fires a timer of this case now. Needs the e2e profile of the backend. */
 export async function fireTimer(applicationId: string, timerEventId: string): Promise<void> {

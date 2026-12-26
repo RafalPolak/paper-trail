@@ -57,6 +57,27 @@ export const routes: Routes = [
         loadComponent: () => import('./features/cases/case-page').then((m) => m.CasePage),
       },
       {
+        path: 'admin/processes',
+        title: 'Processes | Paper Trail',
+        loadComponent: () => import('./features/admin/process-list').then((m) => m.ProcessList),
+      },
+      {
+        path: 'admin/processes/:processKey',
+        title: 'Process | Paper Trail',
+        loadComponent: () =>
+          import('./features/admin/process-instances').then((m) => m.ProcessInstances),
+      },
+      {
+        path: 'admin/cases/:businessKey',
+        title: 'Case | Paper Trail',
+        loadComponent: () => import('./features/admin/monitored-case').then((m) => m.MonitoredCase),
+      },
+      {
+        path: 'admin/moratoriums',
+        title: 'Moratoriums | Paper Trail',
+        loadComponent: () => import('./features/admin/moratoriums').then((m) => m.Moratoriums),
+      },
+      {
         path: 'admin/renewals',
         title: 'Renewal reminders | Paper Trail',
         loadComponent: () => import('./features/admin/renewal-scans').then((m) => m.RenewalScans),

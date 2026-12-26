@@ -7,6 +7,8 @@ export interface Destination {
 
 const INBOX: Destination = { path: '/inbox', label: 'Inbox' };
 const CASES: Destination = { path: '/cases', label: 'Cases' };
+const PROCESSES: Destination = { path: '/admin/processes', label: 'Processes' };
+const MORATORIUMS: Destination = { path: '/admin/moratoriums', label: 'Moratoriums' };
 const RENEWALS: Destination = { path: '/admin/renewals', label: 'Renewals' };
 const APPLICATIONS: Destination = { path: '/applications', label: 'My applications' };
 const ENQUIRIES: Destination = { path: '/enquiries', label: 'My questions' };
@@ -28,7 +30,7 @@ export function destinationsFor({ roles, groups }: Me): Destination[] {
     // Tasks reach people through their groups. Board members get theirs assigned by name.
     ...(groups.length > 0 ? [INBOX] : []),
     ...(roles.some((role) => CASE_STAFF.includes(role)) ? [CASES] : []),
-    ...(roles.includes('ADMIN') ? [RENEWALS] : []),
+    ...(roles.includes('ADMIN') ? [PROCESSES, RENEWALS, MORATORIUMS] : []),
     ...(roles.includes('APPLICANT') ? [APPLICATIONS, ENQUIRIES, PROFILE] : []),
   ];
 }

@@ -1,13 +1,15 @@
 <div class="summary">
   <p>
-    @if (view().activeSteps.length === 0) {
+    @if (view().over) {
       This process is over.
     } @else if (running()) {
       <strong>Now:</strong> {{ running() }}
+    } @else if (!stuck()) {
+      In progress.
     }
     @if (stuck()) {
       <span class="problem">
-        <strong>Stuck:</strong> {{ stuck() }}. An administrator has to restart this step.
+        <strong>Stuck:</strong> {{ stuck() }}. Only an administrator can run it again.
       </span>
     }
   </p>

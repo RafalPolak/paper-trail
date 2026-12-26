@@ -1,0 +1,46 @@
+<h1>Processes</h1>
+
+@if (overview.hasValue()) {
+  @let incidents = overview.value().incidents;
+  <section aria-labelledby="stuck-heading">
+    <h2 id="stuck-heading">Stuck steps</h2>
+    @if (incidents.length > 0) {
+      <p>These steps failed several times. Fix the cause first, then run them again.</p>
+      <pt-incident-list [incidents]="incidents" (retried)="overview.reload()" />
+    } @else {
+      <p>Everything runs as it should.</p>
+    }
+  </section>
+
+  <section aria-labelledby="running-heading">
+    <h2 id="running-heading">Running now</h2>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Process</th>
+          <th scope="col" class="number">Running</th>
+          <th scope="col"><span class="visually-hidden">State</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (process of overview.value().processes; track process.key) {
+          <tr>
+            <td>
+              <a [routerLink]="['/admin/processes', process.key]">{{ process.name }}</a>
+            </td>
+            <td class="number">{{ process.running }}</td>
+            <td>
+              @if (process.stuck > 0) {
+                <pt-status-chip tone="bad">{{ process.stuck }} stuck</pt-status-chip>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+} @else if (overview.error()) {
+  <pt-error-notice [error]="overview.error()" retryLabel="Try again" (retry)="overview.reload()" />
+} @else {
+  <div class="skeleton" role="status" aria-label="Loading the processes"></div>
+}

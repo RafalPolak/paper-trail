@@ -10,6 +10,7 @@ test('holders hear about the end of their permits, by email or from a clerk', as
   const adam = await openAs(browser, 'adam');
 
   await test.step('an administrator starts a search', async () => {
+    await adam.getByRole('link', { name: 'Renewals' }).click();
     await expect(adam.getByText('No search yet.')).toBeVisible();
     await expectAccessible(adam);
     await adam.getByRole('button', { name: 'Search now' }).click();

@@ -77,6 +77,8 @@ services:
     profiles: [demo, e2e]
     environment:
       SPRING_PROFILES_ACTIVE: demo
+      # One JSON object per line, with the IDs of the case, the process instance and the step.
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
       SERVER_PORT: 8080
       DB_URL: jdbc:postgresql://postgres:5432/papertrail
       DB_USERNAME: papertrail

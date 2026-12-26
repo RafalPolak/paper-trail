@@ -15,4 +15,10 @@ export class App {
   protected readonly destinations = computed(() =>
     this.session.me.hasValue() ? destinationsFor(this.session.me.value()) : [],
   );
+
+  /** The router would take a plain link to an anchor for a link to the start page. */
+  protected skip(event: Event, content: HTMLElement): void {
+    event.preventDefault();
+    content.focus();
+  }
 }

@@ -68,6 +68,19 @@ class E2eControllerTest {
         verify(management, never()).executeJob("job-2");
     }
 
+    @Test
+    void usesUpAllAttemptsOfAFailingStep() throws Exception {
+        var step = timer("job-3", "instance-1");
+        // Asked before every attempt, and once more in the end
+        when(step.getRetries()).thenReturn(2, 1, 0);
+        when(management.createJobQuery().messages().list()).thenReturn(List.of(step));
+        doThrow(new IllegalStateException("mail server down")).when(management).executeJob("job-3");
+
+        mvc.perform(post("/e2e/cases/case-1/attempts")).andExpect(status().isNoContent());
+
+        verify(management, times(2)).executeJob("job-3");
+    }
+
     private static Job timer(String id, String processInstanceId) {
         Job job = mock();
         when(job.getId()).thenReturn(id);

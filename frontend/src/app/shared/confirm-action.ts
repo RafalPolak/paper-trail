@@ -9,15 +9,17 @@ import { MatButton } from '@angular/material/button';
     @if (asking()) {
       <ng-content />
       <div class="actions">
-        <button matButton="filled" type="button" [disabled]="busy()" (click)="confirmed.emit()">
+        <button matButton="filled" type="button" [disabled]="busy()" (click)="confirm()">
           {{ confirmLabel() }}
         </button>
         <button matButton="outlined" type="button" [disabled]="busy()" (click)="asking.set(false)">
-          Keep it
+          {{ cancelLabel() }}
         </button>
       </div>
     } @else {
-      <button matButton="outlined" type="button" (click)="asking.set(true)">{{ label() }}</button>
+      <button matButton="outlined" type="button" [disabled]="busy()" (click)="asking.set(true)">
+        {{ label() }}
+      </button>
     }
   `,
   styles: `
@@ -31,8 +33,14 @@ import { MatButton } from '@angular/material/button';
 export class ConfirmAction {
   readonly label = input.required<string>();
   readonly confirmLabel = input.required<string>();
+  readonly cancelLabel = input('Keep it');
   readonly busy = input(false);
   readonly confirmed = output();
 
   protected readonly asking = signal(false);
+
+  protected confirm(): void {
+    this.asking.set(false);
+    this.confirmed.emit();
+  }
 }

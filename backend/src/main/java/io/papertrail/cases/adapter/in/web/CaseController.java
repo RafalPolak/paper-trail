@@ -6,6 +6,7 @@ import io.papertrail.api.generated.model.CaseDetails;
 import io.papertrail.api.generated.model.CaseNoteKind;
 import io.papertrail.api.generated.model.CasePage;
 import io.papertrail.api.generated.model.CaseSummary;
+import io.papertrail.api.generated.model.Moratorium;
 import io.papertrail.api.generated.model.NewMoratorium;
 import io.papertrail.api.generated.model.ProcessView;
 import io.papertrail.api.generated.model.RiskLevel;
@@ -18,6 +19,7 @@ import io.papertrail.permit.Decision;
 import io.papertrail.permit.PermitCaseMapper;
 import io.papertrail.permit.ProjectDataMapper;
 import io.papertrail.permit.Terms;
+import io.papertrail.workflow.ProcessViewMapper;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
@@ -72,13 +74,17 @@ class CaseController implements CasesApi {
     @Override
     @CaseStaffOnly
     public ResponseEntity<List<ProcessView>> listCaseProcesses(UUID applicationId) {
-        return ResponseEntity.ok(desk.processes(applicationId).stream()
-                .map(view -> new ProcessView(
-                        view.name(),
-                        view.diagram(),
-                        List.copyOf(view.active()),
-                        List.copyOf(view.completed()),
-                        List.copyOf(view.failed())))
+        return ResponseEntity.ok(ProcessViewMapper.toApi(desk.processes(applicationId)));
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<Moratorium>> listMoratoriums() {
+        return ResponseEntity.ok(desk.latestMoratoriums().stream()
+                .map(moratorium -> new Moratorium(
+                        moratorium.reason(),
+                        moratorium.declaredBy(),
+                        moratorium.declaredAt().atOffset(ZoneOffset.UTC)))
                 .toList());
     }
 

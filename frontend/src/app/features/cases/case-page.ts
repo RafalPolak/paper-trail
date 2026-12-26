@@ -1,5 +1,4 @@
-import { Component, computed, inject, input, linkedSignal, resource } from '@angular/core';
-import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
+import { Component, inject, input, resource } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../../api/api';
 import { listCaseProcesses } from '../../api/functions';
@@ -10,21 +9,11 @@ import { PERMIT_LABELS, STATUS_LABELS } from '../../shared/permit-labels';
 import { ProjectFacts } from '../../shared/project-facts';
 import { StatusChip } from '../../shared/status-chip';
 import { Trail } from '../../shared/trail';
-import { ProcessMap } from './process-map';
+import { ProcessMaps } from './process-maps';
 
 @Component({
   selector: 'pt-case-page',
-  imports: [
-    CaseFile,
-    ErrorNotice,
-    MatButtonToggle,
-    MatButtonToggleGroup,
-    ProcessMap,
-    ProjectFacts,
-    RouterLink,
-    StatusChip,
-    Trail,
-  ],
+  imports: [CaseFile, ErrorNotice, ProcessMaps, ProjectFacts, RouterLink, StatusChip, Trail],
   templateUrl: './case-page.html',
   styleUrl: './case-page.scss',
 })
@@ -42,15 +31,6 @@ export class CasePage {
     params: () => this.applicationId(),
     loader: ({ params }) => this.api.invoke(listCaseProcesses, { applicationId: params }),
   });
-
-  /** Starts with the process where something happens right now, which is the last one that still runs. */
-  protected readonly shown = linkedSignal(() => {
-    const views = this.processes.value() ?? [];
-    return (views.filter((view) => view.activeSteps.length > 0).at(-1) ?? views[0])?.name;
-  });
-  protected readonly view = computed(() =>
-    this.processes.value()?.find((view) => view.name === this.shown()),
-  );
 
   protected readonly permitLabels = PERMIT_LABELS;
   protected readonly statusLabels = STATUS_LABELS;

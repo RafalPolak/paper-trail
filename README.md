@@ -2,11 +2,11 @@
 
 A fictional permit office that runs on BPMN processes. Applicants and staff only ever see our own UI. The process engine, [Operaton](https://operaton.org), is embedded in the backend and never exposed.
 
-**Status:** all seven processes run end to end. An admin monitor and some polish are next. See the [plan](docs/PLAN.md) and the [decision records](docs/adr/README.md).
+**Status:** complete. All seven processes run end to end. See the [plan](docs/PLAN.md) and the [decision records](docs/adr/README.md).
 
 | Folder | What's in it |
 |---|---|
-| [`processes/`](processes/README.md) | BPMN and DMN models, drawn in Camunda Modeler |
+| [`processes/`](processes/README.md) | BPMN and DMN models. Open them with Camunda Modeler. |
 | `api/` | The API contract. Backend interfaces and the frontend client are generated from it. |
 | `backend/` | Java 25, Spring Boot, embedded Operaton |
 | `frontend/` | Angular |
@@ -35,6 +35,8 @@ Open <http://localhost:8090> and sign in as any demo user. The password is alway
 | `paula`, `peter`, `petra`, `quinn` | Appeals board |
 | `charles` | Appeals chair |
 | `adam` | Administrator |
+
+To show it to somebody, follow the [demo script](docs/DEMO.md): six of the seven processes in 15 minutes. Or try single processes:
 
 **Try a general enquiry:**
 1. Sign in as `alice` and ask a question.
@@ -72,9 +74,14 @@ Open <http://localhost:8090> and sign in as any demo user. The password is alway
 4. Three of `paula`, `peter`, `petra` and `quinn` now have the vote under *My tasks*. As soon as two agree, the third vote disappears. After five minutes, `charles` decides alone.
 
 **Try renewal reminders:**
-1. Sign in as `adam` and click *Search now*. Two old permits expire soon.
+1. Sign in as `adam`, open *Renewals* and click *Search now*. Two old permits expire soon.
 2. Alice gets an email. Bob's old address doesn't work any more, so `carol` finds the task *Contact permit holder*.
 3. When Carol has saved the result, Adam sees who heard about it, and how.
+
+**Try the monitor:**
+1. Sign in as `adam`. *Processes* shows what is running. From there you get to every case and its diagrams.
+2. Open *Moratoriums* and declare one. Every open application gets a task for `sam`, whose answer ends up in the case file.
+3. The last act of the [demo script](docs/DEMO.md#act-6-when-something-really-breaks-4-minutes) shows how a step gets stuck, and how to run it again.
 
 For more, apply as `alice` yourself: a project above 250,000 euros also needs the signature of `sam`. Withdraw an application before the decision, and the fee comes back. The payment is simulated, no real money moves.
 

@@ -142,6 +142,11 @@ class CaseIT extends PermitJourney {
         declare(OSCAR).andExpect(status().isForbidden());
 
         declare(admin()).andExpect(status().isNoContent());
+        mvc.perform(get("/api/admin/moratoriums").with(admin()))
+                .andExpect(jsonPath("$[0].reason").value("The dam upstream is damaged."))
+                .andExpect(jsonPath("$[0].declaredBy").value("adam"))
+                .andExpect(jsonPath("$[0].declaredAt").isNotEmpty());
+        mvc.perform(get("/api/admin/moratoriums").with(OSCAR)).andExpect(status().isForbidden());
 
         for (var id : List.of(affected, notAffected)) {
             jobs.runFor(id);
@@ -179,7 +184,7 @@ class CaseIT extends PermitJourney {
     }
 
     private ResultActions declare(RequestPostProcessor user) throws Exception {
-        return mvc.perform(post("/api/admin/moratorium")
+        return mvc.perform(post("/api/admin/moratoriums")
                 .with(user)
                 .contentType(APPLICATION_JSON)
                 .content("{\"reason\": \"The dam upstream is damaged.\"}"));

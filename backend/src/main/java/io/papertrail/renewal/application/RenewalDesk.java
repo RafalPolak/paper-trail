@@ -18,6 +18,7 @@ import io.papertrail.shared.OfficeTime;
 import io.papertrail.timeline.Timeline;
 import io.papertrail.workflow.Processes;
 import java.time.Clock;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -84,6 +85,15 @@ public class RenewalDesk {
     @Transactional(readOnly = true)
     public List<RenewalScan> latestScans() {
         return scans.findTop20ByOrderByStartedAtDesc();
+    }
+
+    @Transactional(readOnly = true)
+    public List<RenewalScan> findScans(Collection<UUID> scanIds) {
+        return scans.findByIdIn(scanIds);
+    }
+
+    public String nameOf(RenewalScan scan) {
+        return "Search of " + officeTime.format(officeTime.dateOf(scan.startedAt()));
     }
 
     // ---- Clerks

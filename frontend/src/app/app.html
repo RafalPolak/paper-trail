@@ -1,3 +1,4 @@
+<a class="skip" href="#content" (click)="skip($event, content)">Skip to content</a>
 <header>
   <div class="bar">
     <a class="brand" routerLink="/">Paper Trail</a>
@@ -19,6 +20,6 @@
   </div>
 </header>
 
-<main>
+<main #content id="content" tabindex="-1">
   <router-outlet />
 </main>

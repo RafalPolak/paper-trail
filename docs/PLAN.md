@@ -1,6 +1,6 @@
 # Paper Trail: Implementation Plan
 
-> **Status:** v2 (2026-12-24). Engine decided: **Operaton**. **Phases 0 to 7 are done.** Next is Phase 8.
+> **Status:** v2 (2026-12-24). Engine decided: **Operaton**. **All phases are done.**
 > **Scope:** A Java/Spring Boot + Angular application that runs 7 BPMN processes and 3 DMN models on Operaton, the open-source fork of Camunda 7, embedded in our backend. Models are drawn in Camunda Modeler. All human work happens in our own UI.
 > Items marked **[Check]** were proven with a small prototype in Phase 0. [§13](#13-phase-0-checks) has the results.
 
@@ -47,7 +47,7 @@
 
 ### Goals
 
-- **7 executable BPMN processes and 3 DMN models**, drawn in Camunda Modeler and ordered from trivial to complex. Together they cover most of the BPMN elements Operaton can execute (see the [feature matrix](#43-bpmn-feature-coverage-matrix)).
+- **7 executable BPMN processes and 3 DMN models**, made for Camunda Modeler and ordered from trivial to complex. Together they cover most of the BPMN elements Operaton can execute (see the [feature matrix](#43-bpmn-feature-coverage-matrix)).
 - **Our own UI for all human work.** Users sign in, see an inbox, claim tasks and fill in task-specific forms, and their actions move the process forward. Applicants submit, upload, pay (simulated), withdraw and appeal in the same app.
 - **Our own process visibility.** Case pages and an admin monitor show the live BPMN diagram (bpmn-js) with active and completed steps, incidents and retry.
 - **Solid engineering patterns:** modular monolith, hexagonal modules, an isolated engine, clear transaction boundaries, app-level authorization, observability.
@@ -253,7 +253,7 @@ Each spec gives the trigger, the flow and the **test scenarios needed to cover e
      - Final: milestone `REJECTED_FINAL` → **Service** *Notify applicant of final rejection* (async, does nothing if nobody appealed) → **Terminate end** "Rejected for good".
 - **Event subprocesses (non-interrupting):**
   - **Timer** `caseSla` → **User** *Review overdue case* (`supervisors`, `pt:review-overdue-case`).
-  - **Signal** `MoratoriumDeclared` → **User** *Assess moratorium* (`supervisors`, `pt:assess-moratorium`, async before). The admin broadcasts it to all open cases. So far only through the API, the screen follows in Phase 8.
+  - **Signal** `MoratoriumDeclared` → **User** *Assess moratorium* (`supervisors`, `pt:assess-moratorium`, async before). The admin broadcasts it to all open cases.
   - Both write a note into the case file. Whoever decides the application sees it.
 - **Why terminate ends:** a side task from an event subprocess may still be open when the case is decided. A normal end event would leave the instance running until someone closes that task. The terminate end closes everything.
 - **Why withdrawal is a boundary event:** Operaton compensates activities in the *current scope*, and the docs don't promise that a throw inside an event subprocess reaches the main process. Here *Book fee* and the throw event sit in the same scope, which is the documented case.
@@ -347,7 +347,7 @@ flowchart TB
 | `cases` | Case files and diagrams for staff, notes by supervisors, moratoriums |
 | `notification` | Email templates and sending, with a log that prevents duplicates |
 | `timeline` | Case history fed by domain events |
-| `monitoring` | Admin API: instances, incidents and retry |
+| `monitoring` | Admin API: instances, incidents and retry. Metrics. Other modules tell it the names of their cases (`CaseNames`). |
 
 Inside each domain module:
 
@@ -456,9 +456,9 @@ Timers and due dates call the `sla` bean, for example `${sla.duration('payment')
 
 ### 5.9 Observability
 
-- Health and metrics through Actuator, including failed jobs and open incidents.
-- JSON logs with the application ID, process instance ID and task ID.
-- The admin monitor shows instances, highlighted diagrams, incidents and a retry button, built on engine services.
+- Health and metrics through Actuator, including the number of running processes and of stuck steps.
+- JSON logs in containers. Lines from process steps carry the case ID, the process instance ID and the step.
+- The admin monitor shows instances, highlighted diagrams, incidents and a retry button, built on engine services (ADR-016).
 
 ### 5.10 Patterns used
 
@@ -477,7 +477,7 @@ frontend/src/app/
   api/           generated client (excluded from coverage)
   features/
     applicant/   applications, submission wizard, documents, simulated payment, withdraw, appeal, enquiries, profile
-    inbox/       my tasks and my groups' tasks, filters, claim, task page
+    inbox/       my tasks and my groups' tasks, claim, task page
     task-forms/  one lazy-loaded component per formKey
     cases/       staff case view: data, documents, reviews, inspection, decision, timeline, live diagram
     admin/       process monitor, incidents and retry, declare moratorium, run renewal scan
@@ -502,7 +502,7 @@ frontend/src/app/
 | Application actions | `POST /api/applications/{id}/` + `submit`, `documents`, `documents/resubmission`, `payment`, `withdrawal`, `remediation-completed`, `appeals` (also `GET`), `appeals/withdrawal` |
 | Tasks (staff) | `GET /api/tasks`, `GET /api/tasks/{id}`, `POST` and `DELETE /api/tasks/{id}/claim`, `POST /api/tasks/{id}/completion` |
 | Cases (staff) | `GET /api/cases`, `GET /api/cases/{id}` (with timeline and notes), `GET /api/cases/{id}/reviews`, `GET /api/cases/{id}/processes` (diagrams + highlights) |
-| Admin | `GET /api/admin/process-instances`, `GET /api/admin/incidents`, `POST /api/admin/incidents/{id}/retry`, `POST /api/admin/moratorium`, `GET` and `POST /api/admin/renewal-scans` |
+| Admin | `GET /api/admin/processes`, `GET /api/admin/processes/{key}/instances`, `GET /api/admin/cases/{id}`, `GET /api/admin/incidents`, `POST /api/admin/incidents/{id}/retry`, `GET` and `POST /api/admin/moratoriums`, `GET` and `POST /api/admin/renewal-scans` |
 
 ---
 
@@ -665,7 +665,7 @@ docker compose -f compose.yaml -f compose.e2e.yaml --profile e2e up --build --ab
 | **5: P5 Permit application** (done) | Full orchestrator, classification, simulated payment and refund, reviews, decision and sign-off, side tasks. Case view with the live diagram. | L |
 | **6: P6 Appeal** (done) | Admissibility, panel, voting, chair, appeal withdrawal. Connected to P5. | M |
 | **7: P7 Renewal reminders** (done) | Timer and manual start, reminders, clerks contact holders whose address is gone | S |
-| **8: Monitor and polish** | Admin monitor, incidents, moratorium screen, cross-process journey, accessibility, demo script, README | M |
+| **8: Monitor and polish** (done) | Admin monitor, incidents, moratorium screen, metrics and JSON logs, cross-process journey, accessibility on phones and in the dark, [demo script](DEMO.md), README | M |
 
 P3 and P4 come before P5 because P5 calls them.
 
@@ -741,7 +741,7 @@ References: [Operaton releases](https://github.com/operaton/operaton/releases) �
 
 ### 16.2 ADR backlog
 
-001 Engine and licensing · 002 Modular monolith · 003 Backend as the only entry point · 004 Data ownership and minimal variables · 005 Transactions and async jobs · 006 Task inbox · 007 Typed task actions · 008 Milestones · 009 Deadlines from configuration · 010 Spec-first API · 011 Identity and authorization · 012 Testing and coverage gates · 013 Docker Compose and images · 014 Camunda Modeler and namespaces · 015 Live diagram for staff
+001 Engine and licensing · 002 Modular monolith · 003 Backend as the only entry point · 004 Data ownership and minimal variables · 005 Transactions and async jobs · 006 Task inbox · 007 Typed task actions · 008 Milestones · 009 Deadlines from configuration · 010 Spec-first API · 011 Identity and authorization · 012 Testing and coverage gates · 013 Docker Compose and images · 014 Camunda Modeler and namespaces · 015 Live diagram for staff · 016 Monitoring in our own UI
 
 ### 16.3 Demo users (fictional, created by the Keycloak realm import)
 

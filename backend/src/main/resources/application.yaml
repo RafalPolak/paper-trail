@@ -44,7 +44,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health, metrics
   endpoint:
     health:
       probes:
@@ -68,6 +68,10 @@ operaton:
       enabled: false
     metrics:
       enabled: false
+    generic-properties:
+      properties:
+        # Log lines from process steps carry the ID of the case. The engine adds the rest by itself.
+        logging-context-business-key: businessKey
 
 papertrail:
   # For dates in emails. Everything else is in UTC.

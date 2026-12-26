@@ -6,7 +6,10 @@ const KEYCLOAK = process.env['KEYCLOAK_URL'] ?? 'http://localhost:8180';
  * Creates an applicant in the local Keycloak, with the same password as the demo users. Journeys that
  * use up an applicant need a fresh one each time, so that they can run again on the same database.
  */
-export async function createApplicant(firstName: string): Promise<string> {
+export async function createApplicant(
+  firstName: string,
+  emailDomain = 'paper-trail.example',
+): Promise<string> {
   const username = `${firstName}-${randomUUID().slice(0, 8)}`.toLowerCase();
   const token = await adminToken();
   const users = `${KEYCLOAK}/admin/realms/paper-trail/users`;
@@ -15,7 +18,7 @@ export async function createApplicant(firstName: string): Promise<string> {
     username,
     firstName,
     lastName: username,
-    email: `${username}@paper-trail.example`,
+    email: `${username}@${emailDomain}`,
     emailVerified: true,
     enabled: true,
     credentials: [{ type: 'password', value: 'demo', temporary: false }],

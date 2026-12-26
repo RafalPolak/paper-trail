@@ -1,0 +1,38 @@
+p {
+  max-width: 65ch;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+form {
+  display: grid;
+  gap: 1rem;
+  max-width: 45rem;
+  justify-items: start;
+}
+
+mat-form-field,
+pt-error-notice {
+  width: 100%;
+}
+
+ul {
+  max-width: 45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+
+  p {
+    margin: 0.25rem 0 0;
+  }
+}
+
+.by {
+  margin-inline-start: 0.5rem;
+  color: var(--pt-muted);
+}

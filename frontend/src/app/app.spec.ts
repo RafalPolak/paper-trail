@@ -20,6 +20,19 @@ describe('App', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('button')).toBeNull();
   });
 
+  it('lets people with a keyboard skip the navigation', () => {
+    TestBed.configureTestingModule({ providers: [...fakeSignIn().providers, provideRouter([])] });
+    const fixture = TestBed.createComponent(App);
+    const element = fixture.nativeElement as HTMLElement;
+    document.body.append(element);
+    fixture.detectChanges();
+
+    element.querySelector<HTMLAnchorElement>('.skip')?.click();
+
+    expect(document.activeElement?.tagName).toBe('MAIN');
+    element.remove();
+  });
+
   it('shows who is signed in and signs them out', async () => {
     const { oidc, providers } = fakeSignIn();
     TestBed.configureTestingModule({ providers: [...providers, provideRouter([])] });
@@ -71,6 +84,13 @@ describe('routes', () => {
     ['/enquiries', 'PT-ENQUIRY-LIST'],
     ['/enquiries/new', 'PT-NEW-ENQUIRY'],
     ['/enquiries/1', 'PT-ENQUIRY-PAGE'],
+    ['/cases', 'PT-CASE-LIST'],
+    ['/cases/1', 'PT-CASE-PAGE'],
+    ['/admin/processes', 'PT-PROCESS-LIST'],
+    ['/admin/processes/pt-enquiry', 'PT-PROCESS-INSTANCES'],
+    ['/admin/cases/1', 'PT-MONITORED-CASE'],
+    ['/admin/renewals', 'PT-RENEWAL-SCANS'],
+    ['/admin/moratoriums', 'PT-MORATORIUMS'],
     ['/no-such-page', 'PT-HOME'],
   ])('open %s as %s', async (address, page) => {
     const harness = await open(address);

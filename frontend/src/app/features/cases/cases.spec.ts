@@ -15,6 +15,7 @@ const NAMES: Record<string, { $type: string; name?: string }> = {
 };
 const VIEW: ProcessView = {
   name: 'Permit application',
+  over: false,
   diagram: '<main/>',
   completedSteps: ['Task_BookFee', 'Gateway_Split'],
   activeSteps: ['Task_AssessApplication', 'Task_DepartmentalReview', 'Task_FromAnotherVersion'],
@@ -22,6 +23,7 @@ const VIEW: ProcessView = {
 };
 const OVER: ProcessView = {
   name: 'Document check',
+  over: true,
   diagram: '<check/>',
   completedSteps: ['Task_BookFee'],
   activeSteps: [],
@@ -123,6 +125,19 @@ describe('ProcessMap', () => {
     expect(summary).toContain('Now: Departmental review');
     expect(summary).not.toContain('Assess application');
     expect(summary).toContain('Stuck: Notify applicant of delay.');
+  });
+
+  it('is not over while a step waits for its next attempt or is stuck', async () => {
+    const waiting = { ...VIEW, activeSteps: [], failedSteps: [] };
+    const { element, fixture, settle } = render(ProcessMap, { view: waiting });
+    await settle();
+    const summary = () => element.querySelector('.summary p')?.textContent?.trim();
+    expect(summary()).toBe('In progress.');
+
+    fixture.componentRef.setInput('view', { ...VIEW, activeSteps: [] });
+    await settle();
+
+    expect(summary()).toMatch(/^Stuck: Notify applicant of delay/);
   });
 
   it('zooms with buttons', async () => {

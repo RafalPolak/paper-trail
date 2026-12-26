@@ -38,11 +38,14 @@ class ApplicationIT {
             assertThat(engine.getDatabaseSchemaUpdate()).isEqualTo("false");
             assertThat(engine.isAuthorizationEnabled()).isFalse();
             assertThat(engine.isEnforceHistoryTimeToLive()).isTrue();
+            assertThat(engine.getLoggingContextBusinessKey()).as("case ID in log lines").isEqualTo("businessKey");
             assertThat(engine.getJobExecutor().isActive()).isTrue();
 
             var port = context.getEnvironment().getRequiredProperty("local.server.port");
             assertThat(get(port, "/actuator/health").statusCode()).isEqualTo(200);
             assertThat(get(port, "/api/me").statusCode()).isEqualTo(401);
+            assertThat(get(port, "/actuator/metrics").statusCode()).isEqualTo(401);
+            assertThat(get(port, "/actuator/env").statusCode()).as("not exposed").isEqualTo(401);
             assertThat(post(port, "/e2e/cases/1/timers/2").statusCode()).as("only for tests").isEqualTo(401);
             assertThat(get(port, "/engine-rest/engine").statusCode()).as("engine REST API").isEqualTo(401);
         }

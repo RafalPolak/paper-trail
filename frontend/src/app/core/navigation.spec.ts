@@ -19,8 +19,12 @@ describe('destinationsFor', () => {
     ]);
   });
 
-  it('lets administrators look after the reminders', () => {
-    expect(paths({ groups: [], roles: ['ADMIN'] })).toEqual(['/admin/renewals']);
+  it('lets administrators look after the system', () => {
+    expect(paths({ groups: [], roles: ['ADMIN'] })).toEqual([
+      '/admin/processes',
+      '/admin/renewals',
+      '/admin/moratoriums',
+    ]);
   });
 
   it('knows nothing for users without work', () => {

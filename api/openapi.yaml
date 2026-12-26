@@ -525,7 +525,23 @@ paths:
           description: The scan runs in the background
         '403':
           $ref: '#/components/responses/Forbidden'
-  /api/admin/moratorium:
+  /api/admin/moratoriums:
+    get:
+      tags: [Cases]
+      operationId: listMoratoriums
+      summary: Announced moratoriums, newest first
+      responses:
+        '200':
+          description: Up to 20 moratoriums
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 20
+                items:
+                  $ref: '#/components/schemas/Moratorium'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     post:
       tags: [Cases]
       operationId: declareMoratorium
@@ -699,6 +715,77 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/admin/processes:
+    get:
+      tags: [Admin]
+      operationId: listProcesses
+      summary: All processes and how many cases they are working on
+      responses:
+        '200':
+          description: The processes, in the order of their names
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProcessSummary'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/admin/processes/{processKey}/instances:
+    get:
+      tags: [Admin]
+      operationId: listProcessInstances
+      summary: What one of the processes is working on right now, newest first
+      parameters:
+        - name: processKey
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: One page of running instances
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessInstancePage'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/admin/cases/{businessKey}:
+    get:
+      tags: [Admin]
+      operationId: getMonitoredCase
+      summary: The diagrams of the processes behind any case, with their progress
+      parameters:
+        - name: businessKey
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The case. Without any processes if there is no such case.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonitoredCase'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/admin/incidents:
     get:
       tags: [Admin]
@@ -1362,10 +1449,13 @@ components:
             $ref: '#/components/schemas/TimelineEntry'
     ProcessView:
       type: object
-      required: [name, diagram, activeSteps, completedSteps, failedSteps]
+      required: [name, over, diagram, activeSteps, completedSteps, failedSteps]
       properties:
         name:
           type: string
+        over:
+          type: boolean
+          description: Whether the process has ended. While it waits for a retry, no step is active either.
         diagram:
           type: string
           description: BPMN 2.0 XML
@@ -1383,6 +1473,70 @@ components:
           description: Active steps that failed too often and need an administrator
           items:
             type: string
+    ProcessSummary:
+      type: object
+      required: [key, name, running, stuck]
+      properties:
+        key:
+          type: string
+          examples: [pt-enquiry]
+        name:
+          type: string
+        running:
+          type: integer
+          description: Instances that are not finished yet
+        stuck:
+          type: integer
+          description: Steps that failed too often and wait for an administrator
+    ProcessInstance:
+      type: object
+      required: [startedAt, stuck]
+      properties:
+        businessKey:
+          type: string
+        caseName:
+          type: string
+          description: What people call the case, such as PT-2026-000001
+        startedAt:
+          type: string
+          format: date-time
+        stuck:
+          type: boolean
+          description: Whether a step failed too often, here or in a process it called
+    MonitoredCase:
+      type: object
+      required: [processes]
+      properties:
+        caseName:
+          type: string
+          description: What people call the case, such as PT-2026-000001
+        processes:
+          type: array
+          description: The main process first, then those it called
+          items:
+            $ref: '#/components/schemas/ProcessView'
+    ProcessInstancePage:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProcessInstance'
+        total:
+          type: integer
+          format: int64
+    Moratorium:
+      type: object
+      required: [reason, declaredBy, declaredAt]
+      properties:
+        reason:
+          type: string
+        declaredBy:
+          type: string
+        declaredAt:
+          type: string
+          format: date-time
     NewMoratorium:
       type: object
       required: [reason]
@@ -2009,7 +2163,7 @@ components:
           maxLength: 4000
     Incident:
       type: object
-      required: [id, processName, step, message, occurredAt]
+      required: [id, processName, step, stepName, message, occurredAt]
       properties:
         id:
           type: string
@@ -2018,8 +2172,13 @@ components:
         step:
           type: string
           description: ID of the failed step in the process diagram
+        stepName:
+          type: string
         businessKey:
           type: string
+        caseName:
+          type: string
+          description: What people call the case, such as PT-2026-000001
         message:
           type: string
         occurredAt:

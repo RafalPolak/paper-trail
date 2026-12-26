@@ -19,3 +19,4 @@ Each record states one decision, why we made it, and what it costs. Written when
 | [013](013-docker-compose.md) | One Compose file with three profiles |
 | [014](014-camunda-modeler.md) | Camunda Modeler in Camunda 7 mode |
 | [015](015-live-diagram-for-staff.md) | Staff see the live diagram in our own UI |
+| [016](016-monitoring-in-our-own-ui.md) | Administrators watch the processes in our own UI |

@@ -1,10 +1,12 @@
 package io.papertrail.applicant;
 
+import static io.papertrail.support.TestUsers.admin;
 import static io.papertrail.support.TestUsers.applicant;
 import static io.papertrail.support.TestUsers.clerk;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -74,6 +76,8 @@ class ApplicantIT {
         submit(otherName, document)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("VERIFICATION_RUNNING"));
+        mvc.perform(get("/api/admin/processes/pt-applicant-verification/instances").param("size", "1").with(admin()))
+                .andExpect(jsonPath("$.items[0].caseName").value(startsWith("AP-")));
 
         var taskId = claimTask();
         mvc.perform(get("/api/tasks/{id}", taskId).with(clerk("carol")))

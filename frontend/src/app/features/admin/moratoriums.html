@@ -1,0 +1,53 @@
+<h1>Moratoriums</h1>
+<p>
+  Declare a moratorium when certain projects may not go ahead for a while, for example new buildings
+  near a damaged dam. A supervisor then checks every open application against it.
+</p>
+
+<form [formGroup]="form">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>What is on hold, where, and why?</mat-label>
+    <textarea
+      matInput
+      formControlName="reason"
+      rows="4"
+      required
+      [attr.maxlength]="limit"
+    ></textarea>
+    <mat-hint>Supervisors read this text.</mat-hint>
+    <mat-error>Write at least 10 characters.</mat-error>
+  </mat-form-field>
+  @if (error(); as problem) {
+    <pt-error-notice [error]="problem" />
+  }
+  <pt-confirm-action
+    label="Declare moratorium"
+    confirmLabel="Yes, declare it"
+    cancelLabel="Not yet"
+    [busy]="busy()"
+    (confirmed)="declare()"
+  >
+    <p>Every open application gets a task for a supervisor. You can't take that back.</p>
+  </pt-confirm-action>
+</form>
+
+@if (moratoriums.hasValue()) {
+  <h2>Declared so far</h2>
+  <ul>
+    @for (moratorium of moratoriums.value(); track moratorium.declaredAt) {
+      <li>
+        <strong>{{ formatDateTime(moratorium.declaredAt) }}</strong>
+        <span class="by">by {{ moratorium.declaredBy }}</span>
+        <p>{{ moratorium.reason }}</p>
+      </li>
+    } @empty {
+      <li><p>None yet.</p></li>
+    }
+  </ul>
+} @else if (moratoriums.error()) {
+  <pt-error-notice
+    [error]="moratoriums.error()"
+    retryLabel="Try again"
+    (retry)="moratoriums.reload()"
+  />
+}

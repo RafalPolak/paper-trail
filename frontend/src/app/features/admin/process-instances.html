@@ -1,0 +1,33 @@
+<p><a routerLink="/admin/processes">Back to all processes</a></p>
+
+@if (page.hasValue()) {
+  <h1>{{ page.value().name }}</h1>
+  <ul>
+    @for (instance of page.value().items; track $index) {
+      <li>
+        <div>
+          @if (instance.businessKey; as businessKey) {
+            <a [routerLink]="['/admin/cases', businessKey]">
+              {{ instance.caseName ?? businessKey }}
+            </a>
+          } @else {
+            Without a case
+          }
+          <p>Started {{ formatDateTime(instance.startedAt) }}</p>
+        </div>
+        @if (instance.stuck) {
+          <pt-status-chip tone="bad">Stuck</pt-status-chip>
+        }
+      </li>
+    } @empty {
+      <li class="empty"><p>This process isn't running right now.</p></li>
+    }
+  </ul>
+  @if (page.value().total > page.value().items.length) {
+    <p>Showing the newest {{ page.value().items.length }} of {{ page.value().total }}.</p>
+  }
+} @else if (page.error()) {
+  <pt-error-notice [error]="page.error()" retryLabel="Try again" (retry)="page.reload()" />
+} @else {
+  <div class="skeleton" role="status" aria-label="Loading the process"></div>
+}

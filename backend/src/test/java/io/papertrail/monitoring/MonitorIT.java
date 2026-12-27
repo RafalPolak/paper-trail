@@ -18,10 +18,14 @@ import io.papertrail.support.IntegrationTest;
 import io.papertrail.support.PermitJourney;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.web.servlet.ResultActions;
 
 /** What administrators see of the running processes, through the public API and a real database. */
 @IntegrationTest
+@ExtendWith(OutputCaptureExtension.class)
 class MonitorIT extends PermitJourney {
 
     @Test
@@ -83,12 +87,13 @@ class MonitorIT extends PermitJourney {
 
     /** The engine reports the failure for the main process, too. Nobody could retry that second entry. */
     @Test
-    void aFailureInACalledProcessIsListedOnceAndCanBeRetried() throws Exception {
+    void aFailureInACalledProcessIsListedOnceAndCanBeRetried(CapturedOutput output) throws Exception {
         var id = submitWithoutDocuments();
         jobs.fireTimer(id, "Event_CheckOverdue");
         mail.setDown(true);
         jobs.failUntilIncident(id);
         var stuckBefore = metric("papertrail.steps.stuck");
+        assertThat(output).containsOnlyOnce("is stuck. Case " + id);
 
         var incidents = body(ask("/api/admin/incidents"));
         var mine = "$[?(@.businessKey == '%s')]".formatted(id);

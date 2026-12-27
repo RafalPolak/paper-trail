@@ -12,8 +12,10 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 
+/** Who may call what (ADR-011). Whatever is not mentioned here is refused, even if a library adds it one day. */
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
 class SecurityConfiguration {
@@ -32,6 +34,9 @@ class SecurityConfiguration {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // Safe to switch off: requests carry a bearer token, never a cookie.
                 .csrf(AbstractHttpConfigurer::disable)
+                // Around the check of the token, so that a refused one is on record as well.
+                .addFilterBefore(new RequestLog(), BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(new UserInLogs(), BearerTokenAuthenticationFilter.class)
                 .build();
     }
 

@@ -2,13 +2,13 @@ import { randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { Browser, BrowserContextOptions, expect, Page } from '@playwright/test';
 import { pdf } from './files';
-import { createApplicant } from './test-users';
+import { createApplicant, DEMO_PASSWORD } from './test-users';
 
-/** Every demo user has the same password, see infra/keycloak/realm-paper-trail.json. */
+/** Signs in through Keycloak, like a real user. */
 export async function signIn(page: Page, username: string): Promise<void> {
   await page.goto('/');
   await page.getByLabel('Username or email').fill(username);
-  await page.getByRole('textbox', { name: 'Password' }).fill('demo');
+  await page.getByRole('textbox', { name: 'Password' }).fill(DEMO_PASSWORD);
   await page.getByRole('button', { name: 'Sign In' }).click();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 }
@@ -25,6 +25,7 @@ export async function openAs(
   return page;
 }
 
+/** Fails with a list of everything on this page that people with disabilities can't use. */
 export async function expectAccessible(page: Page): Promise<void> {
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map(({ id, help, nodes }) => `${id}: ${help} (${nodes[0].target})`)).toEqual(
@@ -81,12 +82,14 @@ export async function upload(
   await (await choosing).setFiles(pdf(name, text));
 }
 
+/** The fee is simulated, so one click is enough. */
 export async function payFee(applicant: Page): Promise<void> {
   await expect(applicant.getByText('Please pay the fee.')).toBeVisible();
   await applicant.getByRole('button', { name: /^Pay €/ }).click();
   await expect(applicant.getByText('A clerk is checking your documents.')).toBeVisible();
 }
 
+/** A clerk finds nothing wrong with the documents. */
 export async function acceptDocuments(clerk: Page, address: string): Promise<void> {
   await openTask(clerk, address);
   await clerk.getByRole('button', { name: 'Accept documents' }).click();
@@ -133,6 +136,7 @@ export async function reject(officer: Page, address: string, reason: string): Pr
   await expect(officer.getByText('We are emailing the reason to the applicant.')).toBeVisible();
 }
 
+/** An application on its way, and the browser window of the person behind it. */
 export interface SubmittedApplication {
   applicant: Page;
   email: string;

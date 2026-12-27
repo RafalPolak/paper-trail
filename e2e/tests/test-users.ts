@@ -2,6 +2,12 @@ import { randomUUID } from 'node:crypto';
 
 const KEYCLOAK = process.env['KEYCLOAK_URL'] ?? 'http://localhost:8180';
 
+// Both come from compose.yaml. Without them, these are the public defaults from .env.example.
+const ADMIN_PASSWORD = process.env['KEYCLOAK_ADMIN_PASSWORD'] ?? 'admin';
+
+/** All demo users have the same one. */
+export const DEMO_PASSWORD = process.env['DEMO_PASSWORD'] ?? 'demo';
+
 /**
  * Creates an applicant in the local Keycloak, with the same password as the demo users. Journeys that
  * use up an applicant need a fresh one each time, so that they can run again on the same database.
@@ -21,7 +27,7 @@ export async function createApplicant(
     email: `${username}@${emailDomain}`,
     emailVerified: true,
     enabled: true,
-    credentials: [{ type: 'password', value: 'demo', temporary: false }],
+    credentials: [{ type: 'password', value: DEMO_PASSWORD, temporary: false }],
   });
   const role = await call(`${KEYCLOAK}/admin/realms/paper-trail/roles/APPLICANT`, token, 'GET');
   const userId = created.headers.get('location')?.split('/').pop();
@@ -29,7 +35,7 @@ export async function createApplicant(
   return username;
 }
 
-/** Uses the public admin account from compose.yaml. */
+/** Signs in as the administrator of the local Keycloak. */
 async function adminToken(): Promise<string> {
   const response = await fetch(`${KEYCLOAK}/realms/master/protocol/openid-connect/token`, {
     method: 'POST',
@@ -37,13 +43,14 @@ async function adminToken(): Promise<string> {
       grant_type: 'password',
       client_id: 'admin-cli',
       username: 'admin',
-      password: 'admin',
+      password: ADMIN_PASSWORD,
     }),
   });
   const { access_token } = (await response.json()) as { access_token: string };
   return access_token;
 }
 
+/** Calls Keycloak's admin API, and stops the test right away if that doesn't work. */
 async function call(url: string, token: string, method: string, body?: unknown): Promise<Response> {
   const response = await fetch(url, {
     method,

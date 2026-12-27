@@ -8,6 +8,8 @@ import io.papertrail.permit.Decision;
 import io.papertrail.permit.PermitCase;
 import io.papertrail.permit.PermitCases;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class AppealLetters {
+
+    private static final Logger LOG = LoggerFactory.getLogger(AppealLetters.class);
 
     private final PermitCases permitCases;
     private final Appeals appeals;
@@ -41,10 +45,13 @@ public class AppealLetters {
 
     /** Does nothing if nobody appealed. The applicant knows the reason and the deadline already. */
     public void sendFinalRejection(UUID applicationId) {
-        appeals.findById(applicationId).ifPresent(appeal -> {
-            var permitCase = permitCases.getSubmitted(applicationId);
-            send(permitCase, "rejected-final", "The rejection of %s is final", explain(permitCase, appeal));
-        });
+        var appeal = appeals.findById(applicationId);
+        if (appeal.isEmpty()) {
+            LOG.info("Case {}: no letter about the final rejection, because nobody appealed", applicationId);
+            return;
+        }
+        var permitCase = permitCases.getSubmitted(applicationId);
+        send(permitCase, "rejected-final", "The rejection of %s is final", explain(permitCase, appeal.get()));
     }
 
     private static String explain(PermitCase permitCase, Appeal appeal) {

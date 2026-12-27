@@ -25,6 +25,15 @@ describe('problemMessage', () => {
   });
 
   it.each([
+    [400, 'not valid'],
+    [401, 'not signed in any more'],
+    [403, 'may not do this'],
+    [413, 'too large'],
+  ])('explains an answer with the status %i, which has no text of its own', (status, text) => {
+    expect(problemMessage(new HttpErrorResponse({ status, error: { status } }))).toContain(text);
+  });
+
+  it.each([
     ['technical details', new HttpErrorResponse({ status: 500, error: { detail: 'NullPointer' } })],
     ['an error page from a proxy', new HttpErrorResponse({ status: 502, error: '<html>' })],
     ['an empty response', new HttpErrorResponse({ status: 502 })],

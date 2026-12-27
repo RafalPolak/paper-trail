@@ -8,6 +8,8 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +23,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
 class FileSystemStorage implements DocumentStorage {
+
+    private static final Logger LOG = LoggerFactory.getLogger(FileSystemStorage.class);
 
     private final Path directory;
 
@@ -38,6 +42,7 @@ class FileSystemStorage implements DocumentStorage {
             throw new UncheckedIOException(e);
         }
         removeIf(TransactionSynchronization.STATUS_ROLLED_BACK, key);
+        LOG.debug("Stored {} bytes as {}", content.length, key);
         return key;
     }
 
@@ -60,9 +65,19 @@ class FileSystemStorage implements DocumentStorage {
             @Override
             public void afterCompletion(int status) {
                 if (status == expectedStatus) {
-                    directory.resolve(key).toFile().delete();
+                    remove(key);
                 }
             }
         });
+    }
+
+    /** The database has already decided, so a problem here can't change the outcome any more. */
+    private void remove(String key) {
+        try {
+            Files.deleteIfExists(directory.resolve(key));
+            LOG.debug("Removed {}", key);
+        } catch (IOException e) {
+            LOG.warn("Couldn't remove the file {}. Nobody needs it any more, so delete it by hand", key, e);
+        }
     }
 }

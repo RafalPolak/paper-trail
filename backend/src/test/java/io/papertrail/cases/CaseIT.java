@@ -3,7 +3,9 @@ package io.papertrail.cases;
 import static io.papertrail.support.TestUsers.admin;
 import static io.papertrail.support.TestUsers.applicant;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
@@ -162,6 +164,22 @@ class CaseIT extends PermitJourney {
         openCase(affected, OSCAR).andExpect(jsonPath("$.notes[*].kind").value(contains("MORATORIUM_AFFECTED")));
         openCase(notAffected, OSCAR).andExpect(jsonPath("$.notes[*].kind").value(contains("MORATORIUM_NOT_AFFECTED")));
         application(affected).andExpect(jsonPath("$.application.status").value("IN_DOCUMENT_CHECK"));
+    }
+
+    /** Page number times page size must stay a number the database understands. */
+    @Test
+    void aPageFarBeyondTheEndIsRefused() throws Exception {
+        mvc.perform(get("/api/cases").param("page", "2147483647").param("size", "101").with(OSCAR))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"))
+                .andExpect(jsonPath("$.detail").value(allOf(containsString("page "), containsString("size "))));
+        mvc.perform(get("/api/tasks").param("scope", "MINE").param("page", "2147483647").with(OSCAR))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/admin/processes/pt-enquiry/instances").param("page", "2147483647").with(admin()))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/cases").param("page", "100000").with(OSCAR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isEmpty());
     }
 
     @Test

@@ -21,7 +21,7 @@ You only need Docker.
 docker compose --profile demo up -d --build
 ```
 
-Open <http://localhost:8090> and sign in as any demo user. The password is always `demo`.
+Open <http://localhost:8090> and sign in as any demo user. The password is always `demo`, unless you [set another one](docs/OPERATIONS.md#settings).
 
 | User | Persona |
 |---|---|
@@ -85,7 +85,7 @@ To show it to somebody, follow the [demo script](docs/DEMO.md): six of the seven
 
 For more, apply as `alice` yourself: a project above 250,000 euros also needs the signature of `sam`. Withdraw an application before the decision, and the fee comes back. The payment is simulated, no real money moves.
 
-Emails the system sends show up at <http://localhost:8026>. That server only knows addresses that end with `@paper-trail.example` and refuses all others. To change ports, copy `.env.example` to `.env`.
+Emails the system sends show up at <http://localhost:8026>. That server only knows addresses that end with `@paper-trail.example` and refuses all others. To change ports or passwords, copy `.env.example` to `.env`.
 
 Stop the demo and delete its data:
 
@@ -95,7 +95,9 @@ docker compose --profile demo down -v
 
 **If a build fails with a certificate error** (`PKIX path building failed`, `UNABLE_TO_VERIFY_LEAF_SIGNATURE`): an antivirus program or company proxy replaces HTTPS certificates with its own, and containers don't know that one. Add an exception for `repo.maven.apache.org` and `registry.npmjs.org` there.
 
-These passwords are public. Never put this setup on a network.
+**To see what happens behind the scenes**, search the log of the backend for the ID of a case. [Operations](docs/OPERATIONS.md) explains how, and lists all settings.
+
+The default passwords are public. Never put this setup on a network. If you want to, start with [this list](docs/OPERATIONS.md#before-you-put-it-on-a-network).
 
 ## Develop
 
@@ -110,6 +112,8 @@ Start the backend on port 8091:
 ```powershell
 cd backend; .\mvnw.cmd spring-boot:run
 ```
+
+That switches on the `dev` profile, which knows the password of the local database. In an IDE, set `SPRING_PROFILES_ACTIVE=dev` yourself.
 
 Start the frontend at <http://localhost:4300>:
 

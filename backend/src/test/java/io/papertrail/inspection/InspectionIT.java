@@ -152,6 +152,27 @@ class InspectionIT extends PermitJourney {
         application(id).andExpect(jsonPath("$.timeline[*].type").value(hasItems("INSPECTION_REASSIGNED")));
     }
 
+    /** After the repairs, the applicant waits a second time. They want to know about that delay as well. */
+    @Test
+    void everyWaitForAnInspectorIsReportedOnItsOwn() throws Exception {
+        var id = readyForInspection();
+        jobs.fireTimer(id, "Event_ScheduleLate");
+        jobs.runFor(id);
+        schedule(claimTask(id, IVAN), IVAN, Duration.ofHours(1));
+        jobs.runFor(id);
+        jobs.fireTimer(id, "Event_VisitTime");
+        record(findTasks(id, "MINE", IVAN).getFirst(), "REMEDIABLE", "The railing is loose.", false, false);
+        jobs.runFor(id);
+        reportRepairs(id).andExpect(status().isNoContent());
+        mail.forget(email);
+
+        jobs.fireTimer(id, "Event_ScheduleLate");
+        jobs.runFor(id);
+
+        assertThat(mail.sentTo(email)).singleElement()
+                .satisfies(message -> assertThat(message.getSubject()).contains("takes longer"));
+    }
+
     @Test
     void emailsThatComeTooLateAreNotSent() throws Exception {
         var id = readyForInspection();

@@ -8,6 +8,8 @@ import io.papertrail.permit.domain.PermitApplications;
 import io.papertrail.shared.OfficeTime;
 import io.papertrail.timeline.Timeline;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class PermitLetters {
+
+    private static final Logger LOG = LoggerFactory.getLogger(PermitLetters.class);
 
     private final PermitApplications applications;
     private final Notifications notifications;
@@ -33,6 +37,7 @@ public class PermitLetters {
     public void sendFeeRequest(UUID applicationId) {
         var application = get(applicationId);
         if (application.status() != ApplicationStatus.AWAITING_PAYMENT) {
+            LOG.info("Case {}: no request for the fee, the applicant was faster", applicationId);
             return;
         }
         send(application, "fee-requested", "The fee for your application %s", """
@@ -71,17 +76,28 @@ public class PermitLetters {
         timeline.record(applicationId.toString(), "REJECTION_SENT", Timeline.SYSTEM);
     }
 
-    /** Does nothing if an inspector was faster than this email. */
+    /**
+     * Does nothing if an inspector was faster than this email. After repairs, the applicant waits for an
+     * inspector once more, and hears about that delay as well.
+     */
     public void sendDelayNotice(UUID applicationId) {
         var application = get(applicationId);
         if (application.status() != ApplicationStatus.AWAITING_INSPECTION) {
+            LOG.info("Case {}: no notice about a delay, the inspection goes on", applicationId);
             return;
         }
-        send(application, "inspection-delayed", "The inspection for %s takes longer", """
+        send(application, "inspection-delayed:" + countWaits(applicationId), "The inspection for %s takes longer", """
                 we haven't found a date for the inspection at %s yet. We are sorry about the delay.
 
                 You don't need to do anything. We write to you as soon as there is a date.
                 """.formatted(application.project().siteAddress()));
+    }
+
+    /** How often the case has waited for an inspector so far, including right now. */
+    private long countWaits(UUID applicationId) {
+        return timeline.of(applicationId.toString()).stream()
+                .filter(entry -> entry.type().equals(ApplicationStatus.AWAITING_INSPECTION.name()))
+                .count();
     }
 
     public void sendApproval(UUID applicationId) {
@@ -100,6 +116,7 @@ public class PermitLetters {
     public void sendRejection(UUID applicationId) {
         var application = get(applicationId);
         if (application.status() != ApplicationStatus.REJECTED) {
+            LOG.info("Case {}: no letter about the rejection, the applicant was faster", applicationId);
             return;
         }
         send(application, "rejected", "Your application %s was rejected", """

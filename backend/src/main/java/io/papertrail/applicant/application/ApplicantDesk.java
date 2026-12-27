@@ -9,6 +9,7 @@ import io.papertrail.applicant.domain.Profiles;
 import io.papertrail.applicant.domain.VerificationStatus;
 import io.papertrail.notification.Notifications.Email;
 import io.papertrail.notification.Notifications;
+import io.papertrail.shared.RetryOnConflict;
 import io.papertrail.timeline.Timeline;
 import io.papertrail.workflow.Processes;
 import java.time.Clock;
@@ -17,6 +18,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class ApplicantDesk implements Applicants {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ApplicantDesk.class);
 
     static final String PROCESS = "pt-applicant-verification";
 
@@ -46,6 +51,7 @@ public class ApplicantDesk implements Applicants {
      * Stores the details and starts their verification. Without any doubts, the process runs to its
      * end right here, and the returned profile is already verified.
      */
+    @RetryOnConflict
     public Profile submit(Account account, PersonalDetails details) {
         var now = clock.instant();
         var existing = profiles.findByUsername(account.username());
@@ -68,6 +74,12 @@ public class ApplicantDesk implements Applicants {
                 profiles.isPersonKnownAsOther(details.fullName(), details.dateOfBirth(), username),
                 LocalDate.now(clock));
         profile.record(result);
+        LOG.info(
+                "Case {}: attempt {} has risk score {}, duplicate suspected: {}",
+                profileId,
+                profile.attempt(),
+                result.riskScore(),
+                result.duplicateSuspected());
         return result;
     }
 

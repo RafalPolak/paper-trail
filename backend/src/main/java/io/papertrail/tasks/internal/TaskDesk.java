@@ -17,6 +17,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 class TaskDesk {
+
+    private static final Logger LOG = LoggerFactory.getLogger(TaskDesk.class);
 
     record DescribedTask(WorkItem item, TaskSubject subject) {}
 
@@ -59,7 +63,9 @@ class TaskDesk {
     }
 
     public void claim(String taskId, CurrentUser user) {
-        inbox.claim(findVisible(taskId, user).id(), user.username());
+        var item = findVisible(taskId, user);
+        inbox.claim(item.id(), user.username());
+        report("claimed", item, user);
     }
 
     public void release(String taskId, CurrentUser user) {
@@ -69,6 +75,7 @@ class TaskDesk {
             throw ProblemException.conflict("TASK_IS_PERSONAL", "This task is yours alone. You can't give it back.");
         }
         inbox.release(item.id(), user.username());
+        report("gave back", item, user);
     }
 
     private boolean hasGroup(WorkItem item) {
@@ -81,6 +88,12 @@ class TaskDesk {
         var item = findOwn(taskId, user);
         var variables = actions.complete(item, submission, user);
         inbox.complete(item.id(), user.username(), variables);
+        report("completed", item, user);
+    }
+
+    /** Without what the user decided. Some of it is secret, such as a vote on an appeal. */
+    private static void report(String what, WorkItem item, CurrentUser user) {
+        LOG.info("{} {} the task \"{}\" of case {}", user.username(), what, item.name(), item.businessKey());
     }
 
     private WorkItem findOwn(String taskId, CurrentUser user) {

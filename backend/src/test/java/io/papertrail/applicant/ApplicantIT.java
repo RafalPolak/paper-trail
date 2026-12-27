@@ -18,8 +18,12 @@ import com.jayway.jsonpath.JsonPath;
 import io.papertrail.support.IntegrationTest;
 import io.papertrail.support.TestJobs;
 import io.papertrail.support.TestMail;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -68,6 +72,25 @@ class ApplicantIT {
         submit(accountName, document)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("ALREADY_VERIFIED"));
+    }
+
+    /** A double click. Nobody gets two profiles, and nobody sees an error page. */
+    @Test
+    void twoFirstSubmissionsAtTheSameMomentCreateOneProfile() throws Exception {
+        try (var people = Executors.newFixedThreadPool(2)) {
+            var start = new CyclicBarrier(2);
+            Callable<Integer> submission = () -> {
+                start.await();
+                return submit(accountName, document).andReturn().getResponse().getStatus();
+            };
+            var answers = new ArrayList<Integer>();
+            for (var result : people.invokeAll(List.of(submission, submission))) {
+                answers.add(result.get());
+            }
+            assertThat(answers).containsExactlyInAnyOrder(200, 409);
+        }
+
+        profile().andExpect(jsonPath("$.status").value("VERIFIED"));
     }
 
     @Test

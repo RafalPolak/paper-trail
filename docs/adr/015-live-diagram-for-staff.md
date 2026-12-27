@@ -9,4 +9,4 @@
 - The page also names the running steps in words. Nobody has to recognize colors or read BPMN.
 - bpmn-js is loaded only when somebody opens a case. Its license requires the small bpmn.io mark in the corner to stay visible.
 - Component tests replace bpmn-js, because it needs a real browser. `permit-application.spec.ts` checks the real thing.
-- Whole case files are for clerks, department reviewers, case officers and supervisors (`CaseStaffOnly`). Inspectors and engineers see what their task needs.
+- Whole case files are for clerks, department reviewers, case officers, supervisors and the appeals board with its chair (`CaseStaffOnly`). Inspectors and engineers see what their task needs.

@@ -26,6 +26,8 @@ import java.io.InputStream;
 import java.time.Clock;
 import java.util.Set;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +37,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 @EnableConfigurationProperties(DocumentProperties.class)
 public class DocumentDesk {
+
+    private static final Logger LOG = LoggerFactory.getLogger(DocumentDesk.class);
 
     public record Download(String filename, long size, InputStream content) {}
 
@@ -71,6 +75,8 @@ public class DocumentDesk {
 
     // ---- Applicants
 
+    /** Adds a document, or replaces the one from the same round. Files of earlier rounds stay as they were. */
+    @RetryOnConflict
     public void upload(UUID applicationId, DocumentType type, String filename, byte[] content, CurrentUser user) {
         var folder = openOwn(applicationId, user);
         if (!folder.required().contains(type)) {
@@ -91,8 +97,10 @@ public class DocumentDesk {
         }
         document.setContent(filename, content.length, storage.store(content), clock.instant());
         documents.save(document);
+        LOG.info("Case {}: stored {} for round {}, {} bytes", applicationId, type, folder.round(), content.length);
     }
 
+    /** The applicant says that everything we asked for is there. A clerk then looks at it again. */
     @RetryOnConflict
     public void resubmit(UUID applicationId, CurrentUser user) {
         var folder = openOwn(applicationId, user);
@@ -108,13 +116,10 @@ public class DocumentDesk {
 
     // ---- Applicants and case staff
 
+    /** Staff can't open the documents of a draft. It is nobody's business but the applicant's. */
     @Transactional(readOnly = true)
     public Folder open(UUID applicationId, CurrentUser user) {
-        var folder = open(applicationId);
-        if (!folder.permitCase().belongsTo(user.username()) && !user.isCaseStaff()) {
-            throw notFound();
-        }
-        return folder;
+        return open(permitCases.getVisible(applicationId, user).id());
     }
 
     @Transactional(readOnly = true)
@@ -140,6 +145,7 @@ public class DocumentDesk {
 
     // ---- The process
 
+    /** Finds out what was never sent, so that no clerk can overlook it. */
     public void screen(UUID applicationId) {
         var folder = open(applicationId);
         var check = folder.check().orElseGet(() -> checks.save(new DocumentCheck(applicationId)));
@@ -150,6 +156,7 @@ public class DocumentDesk {
     public void sendRequest(UUID applicationId) {
         var folder = open(applicationId);
         if (folder.permitCase().status() != ApplicationStatus.AWAITING_DOCUMENTS) {
+            LOG.info("Case {}: no request for documents, they are already here", applicationId);
             return;
         }
         var applicant = folder.permitCase().applicant();
@@ -177,6 +184,7 @@ public class DocumentDesk {
     public void remindClerks(UUID applicationId) {
         var folder = open(applicationId);
         if (folder.permitCase().status() != ApplicationStatus.IN_DOCUMENT_CHECK) {
+            LOG.info("Case {}: no reminder for the clerks, the documents are already checked", applicationId);
             return;
         }
         var reference = folder.permitCase().reference();

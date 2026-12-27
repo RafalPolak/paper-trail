@@ -71,9 +71,37 @@ class EngineIncidentsTest {
         assertThat(incidents.findOpen()).extracting(Incident::stepName).containsExactly("Task_Nameless");
     }
 
+    /** Then there is no process instance, and no case either. The daily renewal scan can fail like this. */
+    @Test
+    void aTimerThatCannotStartItsProcessIsListedWithoutACase() {
+        deploy(Bpmn.createExecutableProcess("test")
+                .name("Test")
+                .startEvent("Event_EveryMorning")
+                .name("Every morning")
+                .timerWithDate("2020-01-01T05:00:00")
+                .serviceTask("Task_Broken")
+                .operatonExpression("${nobody.knows()}")
+                .endEvent()
+                .done());
+        failUntilStuck();
+
+        assertThat(incidents.findOpen()).singleElement().satisfies(incident -> {
+            assertThat(incident.stepName()).isEqualTo("Every morning");
+            assertThat(incident.businessKey()).isEmpty();
+        });
+    }
+
     private void fail(BpmnModelInstance model) {
-        engine.getRepositoryService().createDeployment().addModelInstance("test.bpmn", model).deploy();
+        deploy(model);
         engine.getRuntimeService().startProcessInstanceByKey("test", "case-1");
+        failUntilStuck();
+    }
+
+    private void deploy(BpmnModelInstance model) {
+        engine.getRepositoryService().createDeployment().addModelInstance("test.bpmn", model).deploy();
+    }
+
+    private void failUntilStuck() {
         var jobs = engine.getManagementService();
         var jobId = jobs.createJobQuery().singleResult().getId();
         while (jobs.createJobQuery().jobId(jobId).singleResult().getRetries() > 0) {

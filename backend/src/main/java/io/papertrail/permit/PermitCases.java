@@ -41,9 +41,12 @@ public interface PermitCases {
                 .orElseThrow(PermitCases::notFound);
     }
 
-    /** For pages that applicants and staff share. */
+    /** For pages that applicants and staff share. Staff may have applications of their own, too. */
     default PermitCase getVisible(UUID applicationId, CurrentUser user) {
-        return user.isCaseStaff() ? getSubmitted(applicationId) : getOwn(applicationId, user.username());
+        return findCase(applicationId)
+                .filter(found -> found.belongsTo(user.username())
+                        || user.isCaseStaff() && found.status() != ApplicationStatus.DRAFT)
+                .orElseThrow(PermitCases::notFound);
     }
 
     private static ProblemException notFound() {

@@ -1,0 +1,7 @@
+# For the backend on a developer's machine, next to "docker compose --profile infra up -d". The Maven goal
+# spring-boot:run switches this profile on. The password is the public one from .env.example. If you changed it
+# there, set DB_PASSWORD as well.
+spring:
+  datasource:
+    username: ${DB_USERNAME:papertrail}
+    password: ${DB_PASSWORD:papertrail}

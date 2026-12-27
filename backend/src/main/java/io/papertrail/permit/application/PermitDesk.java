@@ -5,6 +5,7 @@ import static io.papertrail.workflow.ProcessMessage.PERMIT_APPLICATION_SUBMITTED
 
 import io.papertrail.applicant.Applicants;
 import io.papertrail.permit.ApplicationStatus;
+import io.papertrail.permit.Permit;
 import io.papertrail.permit.ProjectData;
 import io.papertrail.permit.Terms;
 import io.papertrail.permit.domain.Contact;
@@ -20,6 +21,8 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +32,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 @EnableConfigurationProperties(PermitProperties.class)
 public class PermitDesk {
+
+    private static final Logger LOG = LoggerFactory.getLogger(PermitDesk.class);
 
     private final PermitApplications applications;
     private final Applicants applicants;
@@ -60,9 +65,12 @@ public class PermitDesk {
 
     // ---- Applicants
 
+    /** Nobody at the office sees it before it is submitted. */
     public PermitApplication draft(Contact applicant, ProjectData project) {
-        return applications.save(
+        var application = applications.save(
                 PermitApplication.draft(applications.nextNumber(), applicant, project, clock.instant()));
+        LOG.info("Case {}: new draft {} by {}", application.id(), application.reference(), applicant.username());
+        return application;
     }
 
     public PermitApplication change(UUID applicationId, ProjectData project, String username) {
@@ -127,6 +135,7 @@ public class PermitDesk {
         return approved && application.terms().orElseThrow().riskLevel().needsSecondSignature();
     }
 
+    /** @param refusal why the supervisor doesn't sign. The applicant reads it instead of the officer's reason. */
     public void sign(UUID applicationId, boolean confirmed, String refusal, String supervisor) {
         get(applicationId).sign(confirmed, refusal, supervisor);
         timeline.recordInternally(
@@ -135,8 +144,10 @@ public class PermitDesk {
 
     // ---- The process
 
+    /** Keeps what the decision tables said, so that a later change of the tables doesn't touch this case. */
     public void recordTerms(UUID applicationId, Terms terms) {
         get(applicationId).setTerms(terms);
+        LOG.info("Case {}: risk {}, fee {} euros", applicationId, terms.riskLevel(), terms.fee());
     }
 
     /** Called when a process passes a milestone. */
@@ -152,10 +163,12 @@ public class PermitDesk {
         timeline.record(applicationId.toString(), type, Timeline.SYSTEM);
     }
 
+    /** The permit is valid from today, in the time zone of the office. */
     public void issuePermit(UUID applicationId) {
-        get(applicationId)
-                .issuePermit(
-                        applications.nextPermitNumber(), officeTime.dateOf(clock.instant()), properties.validity());
+        var application = get(applicationId);
+        application.issuePermit(
+                applications.nextPermitNumber(), officeTime.dateOf(clock.instant()), properties.validity());
+        LOG.info("Case {}: issued permit {}", applicationId, application.permit().map(Permit::number).orElseThrow());
     }
 
     private PermitApplication get(UUID applicationId) {

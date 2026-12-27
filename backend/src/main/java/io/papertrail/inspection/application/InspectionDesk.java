@@ -20,6 +20,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class InspectionDesk {
+
+    private static final Logger LOG = LoggerFactory.getLogger(InspectionDesk.class);
 
     private final PermitCases permitCases;
     private final Visits visits;
@@ -62,10 +66,12 @@ public class InspectionDesk {
         timeline.record(applicationId.toString(), "VISIT_SCHEDULED", inspector);
     }
 
+    /** The process keeps the new team. Here it only becomes part of the history. */
     public void reassign(UUID applicationId, String supervisor) {
         timeline.record(applicationId.toString(), "INSPECTION_REASSIGNED", supervisor);
     }
 
+    /** Writes down what the inspector found on their latest visit. */
     public void record(
             UUID applicationId, Outcome outcome, String report, boolean structuralConcern, boolean safetyHazard) {
         var visit = latest(applicationId);
@@ -105,6 +111,7 @@ public class InspectionDesk {
     public void announceVisit(UUID applicationId) {
         var visit = latest(applicationId);
         if (visit.isRecorded()) {
+            LOG.info("Case {}: visit {} isn't announced, it is already over", applicationId, visit.number());
             return;
         }
         var permitCase = getCase(applicationId);
@@ -130,6 +137,7 @@ public class InspectionDesk {
     public void requestRepairs(UUID applicationId) {
         var permitCase = getCase(applicationId);
         if (permitCase.status() != ApplicationStatus.AWAITING_REMEDIATION) {
+            LOG.info("Case {}: no request for repairs, the applicant was faster", applicationId);
             return;
         }
         var visit = latest(applicationId);

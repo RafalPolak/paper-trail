@@ -6,6 +6,8 @@ import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.runtime.Job;
 import org.operaton.bpm.engine.runtime.JobQuery;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
@@ -27,12 +29,15 @@ import org.springframework.web.bind.annotation.RestController;
 @Profile("e2e")
 class E2eController {
 
+    private static final Logger LOG = LoggerFactory.getLogger(E2eController.class);
+
     private final RuntimeService runtime;
     private final ManagementService management;
 
     E2eController(RuntimeService runtime, ManagementService management) {
         this.runtime = runtime;
         this.management = management;
+        LOG.warn("The e2e profile is on. Everyone who can reach this server can fire timers. Never use it for real work");
     }
 
     /**

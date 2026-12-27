@@ -3,8 +3,10 @@ spring:
     name: paper-trail
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5433/papertrail}
-    username: ${DB_USERNAME:papertrail}
-    password: ${DB_PASSWORD:papertrail}
+    # No defaults on purpose: a server without its own password must not start with a public one.
+    # application-dev.yaml has one for the database on the developer's machine.
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
   jackson:
     # Optional fields of the API are left out when they are empty.
     default-property-inclusion: non_null
@@ -31,6 +33,11 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+
+logging:
+  pattern:
+    # Who is signed in, and which case a process step works on. JSON logs have the same two as fields.
+    correlation: '[%X{user:-}] [%X{businessKey:-}] '
 
 server:
   port: ${SERVER_PORT:8091}

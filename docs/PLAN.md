@@ -197,7 +197,7 @@ Each spec gives the trigger, the flow and the **test scenarios needed to cover e
 
 - **Raises:** BPMN error `DOCS_INCOMPLETE`.
 - **Flow:**
-  1. Start → milestone `IN_DOCUMENT_CHECK` → **Service** *Automated screening* (file type, size, required document types).
+  1. Start → milestone `IN_DOCUMENT_CHECK` → **Service** *Automated screening* (which required documents are missing). File type and size are checked during the upload.
   2. **User** *Verify documents* (`clerks`, `pt:verify-documents`). **Non-interrupting boundary timer** `documentCheck` → **Service** *Remind clerks* (async) → end. The task stays open.
   3. **Exclusive** "Documents complete?" → yes → **Terminate end** "Documents complete".
   4. No → **Exclusive** "Another try left?" → no → **Error end** `DOCS_INCOMPLETE`.
@@ -238,7 +238,7 @@ Each spec gives the trigger, the flow and the **test scenarios needed to cover e
   4. **Service** *Book fee* with a **compensation boundary** → *Refund fee*.
   5. **Embedded subprocess** *Assess application*:
      - **Call activity** *Document check* (P3) → milestone `IN_REVIEW`.
-     - **Parallel split.** Branch A: **multi-instance parallel user task** *Departmental review* over the required reviews (candidate group `dept-${topic}`, `pt:departmental-review`). Branch B: **Exclusive** "Site inspection needed?" → **Call activity** *Site inspection* (P4), with a **non-interrupting escalation boundary** `INSPECTION_OVERDUE` → **Service** *Notify applicant of delay* (async) → milestone `IN_REVIEW`. **Parallel join.**
+     - **Parallel split.** Branch A: **multi-instance parallel user task** *Departmental review* over the required reviews (candidate group `dept-${topic}`, `pt:departmental-review`). Branch B: **Exclusive** "Site inspection needed?" → **Call activity** *Site inspection* (P4), with a **non-interrupting escalation boundary** `INSPECTION_OVERDUE` → **Service** *Notify applicant of delay* (async, once for every wait for an inspector) → milestone `IN_REVIEW`. **Parallel join.**
      - **Boundary error** `DOCS_INCOMPLETE` on the subprocess → milestone `REJECTED_INCOMPLETE` → **Service** *Notify applicant of missing documents* (async) → **Terminate end** "Documents never arrived".
      - **Interrupting boundary message** `ApplicationWithdrawn` on the subprocess → milestone `WITHDRAWN` → **Compensation throw** *Return fee* (async, runs *Refund fee*) → **Service** *Confirm withdrawal* (async) → **Terminate end** "Withdrawn". Running child processes are cancelled.
   6. Milestone `AWAITING_DECISION` → **User** *Decide application* (`case-officers`, `pt:decide-application`). From here on, withdrawal is no longer possible.
@@ -378,7 +378,7 @@ Spring Modulith's `verify()` and ArchUnit enforce the boundaries. Engine classes
 | **A user completes a task** | One transaction: access check → domain change → complete the task → the process advances to its next waiting point | Everything rolls back. The user sees an error and the task is unchanged. |
 | **An applicant acts** (submits, pays, withdraws, appeals) | Same: domain change and message correlation in one transaction | Rolls back. If a deadline fired at the same moment, the user gets a 409 with an explanation. |
 | **External side effects** (emails, notifications) | The service task is marked **async**: the job is saved in the same transaction, then runs separately in the background | Retried (3 times by default), then becomes an **incident** that admins can retry from our UI |
-| **Two people act at once** | Optimistic locking in both the domain and the engine | The second one gets a 409. Background jobs retry on their own. |
+| **Two people act at once** | Optimistic locking in both the domain and the engine, unique keys in the database | The second one is repeated with fresh data (`@RetryOnConflict`). If that shows that a colleague was faster, they get a 409. Background jobs retry on their own. |
 
 - **Emails can repeat only in one case:** if the app dies between sending and committing. The notification log prevents all other duplicates.
 - **Uploaded files are not transactional.** They are stored first and linked in the transaction. After a rollback the new file is removed, and replaced files are only removed after the commit.
@@ -448,16 +448,19 @@ Timers and due dates call the `sla` bean, for example `${sla.duration('payment')
 
 - Keycloak realm `paper-trail`. Roles control API access. Groups become candidate groups for tasks.
 - The backend validates JWTs. Task access requires being the assignee, or a member of a candidate group in order to claim.
-- Applicants only see their own applications and enquiries.
+- Applicants only see their own applications and enquiries. Staff never see drafts, nor their documents.
 - Business rules on people: the signer is not the decider, the appeal panel excludes earlier deciders, only the assigned inspector records findings.
 - Uploads: size limit, allowed content types, random storage names.
+- No password in the code. The backend has no default for the database, and the Compose setup reads its passwords from `.env`, with public defaults for this machine only.
 - The SPA and API share one origin through nginx, so CORS isn't needed.
 - **Keycloak in Docker:** the browser reaches Keycloak at `http://localhost:8180`, the backend at `http://keycloak:8080`. Keycloak gets a fixed public hostname, and the backend fetches keys internally while checking the public issuer. **[Check]**
 
 ### 5.9 Observability
 
 - Health and metrics through Actuator, including the number of running processes and of stuck steps.
-- JSON logs in containers. Lines from process steps carry the case ID, the process instance ID and the step.
+- The log repeats the timeline of every case and has one line per changing request, email, task and process message (ADR-017). It never contains tokens or personal details. [OPERATIONS.md](OPERATIONS.md) shows how to read it.
+- JSON logs in containers. Every line of a request names the user. Lines from process steps carry the case ID, the process instance ID and the step.
+- A step that is stuck raises an error in the log, once.
 - The admin monitor shows instances, highlighted diagrams, incidents and a retry button, built on engine services (ADR-016).
 
 ### 5.10 Patterns used
@@ -594,7 +597,7 @@ paper-trail/
 ├─ frontend/             Angular, Dockerfile, nginx.conf
 ├─ e2e/                  Playwright, Dockerfile
 ├─ infra/keycloak/       realm import: roles, groups, clients, demo users
-├─ docs/                 PLAN.md, adr/, architecture.md, demo-script.md
+├─ docs/                 PLAN.md, DEMO.md, OPERATIONS.md, adr/
 └─ .github/workflows/    ci.yml, nightly.yml
 ```
 
@@ -741,7 +744,7 @@ References: [Operaton releases](https://github.com/operaton/operaton/releases) �
 
 ### 16.2 ADR backlog
 
-001 Engine and licensing · 002 Modular monolith · 003 Backend as the only entry point · 004 Data ownership and minimal variables · 005 Transactions and async jobs · 006 Task inbox · 007 Typed task actions · 008 Milestones · 009 Deadlines from configuration · 010 Spec-first API · 011 Identity and authorization · 012 Testing and coverage gates · 013 Docker Compose and images · 014 Camunda Modeler and namespaces · 015 Live diagram for staff · 016 Monitoring in our own UI
+001 Engine and licensing · 002 Modular monolith · 003 Backend as the only entry point · 004 Data ownership and minimal variables · 005 Transactions and async jobs · 006 Task inbox · 007 Typed task actions · 008 Milestones · 009 Deadlines from configuration · 010 Spec-first API · 011 Identity and authorization · 012 Testing and coverage gates · 013 Docker Compose and images · 014 Camunda Modeler and namespaces · 015 Live diagram for staff · 016 Monitoring in our own UI · 017 Logs
 
 ### 16.3 Demo users (fictional, created by the Keycloak realm import)
 

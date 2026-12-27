@@ -14,10 +14,15 @@ import org.operaton.bpm.engine.impl.util.ClockUtil;
 import org.operaton.bpm.engine.repository.ProcessDefinition;
 import org.operaton.bpm.engine.runtime.IncidentQuery;
 import org.operaton.bpm.model.bpmn.instance.FlowElement;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+/** Reads the incidents of the engine. Only failed background steps count, because nothing else can be repeated. */
 @Component
 class EngineIncidents implements Incidents {
+
+    private static final Logger LOG = LoggerFactory.getLogger(EngineIncidents.class);
 
     private static final int RETRIES = 3;
 
@@ -92,6 +97,11 @@ class EngineIncidents implements Incidents {
         var incident = Optional.ofNullable(failedJobs().incidentId(incidentId).singleResult())
                 .orElseThrow(() -> ProblemException.notFound(
                         "INCIDENT_NOT_FOUND", "This problem doesn't exist any more. Someone may have solved it."));
+        LOG.info(
+                "{} runs the stuck step {} again, process instance {}",
+                username,
+                incident.getActivityId(),
+                incident.getProcessInstanceId());
         var now = ClockUtil.getCurrentTime();
         engineUser.run(username, () -> management
                 .setJobRetries(RETRIES)

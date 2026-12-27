@@ -1,5 +1,7 @@
 .git
 .github
+# Passwords of this machine. No image needs them.
+.env
 docs
 **/node_modules
 **/target

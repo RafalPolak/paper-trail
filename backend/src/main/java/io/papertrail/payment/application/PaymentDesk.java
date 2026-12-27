@@ -13,6 +13,8 @@ import io.papertrail.timeline.Timeline;
 import io.papertrail.workflow.Processes;
 import java.time.Clock;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class PaymentDesk {
+
+    private static final Logger LOG = LoggerFactory.getLogger(PaymentDesk.class);
 
     private final PermitCases permitCases;
     private final Payments payments;
@@ -66,8 +70,11 @@ public class PaymentDesk {
 
     // ---- The process
 
+    /** Separate from the payment, because this is the step that a withdrawal undoes. */
     public void book(UUID applicationId) {
-        get(applicationId).book(clock.instant());
+        var payment = get(applicationId);
+        payment.book(clock.instant());
+        LOG.info("Case {}: booked a fee of {} euros", applicationId, payment.amount());
     }
 
     /** In the background. */

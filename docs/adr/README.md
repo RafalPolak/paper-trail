@@ -20,3 +20,4 @@ Each record states one decision, why we made it, and what it costs. Written when
 | [014](014-camunda-modeler.md) | Camunda Modeler in Camunda 7 mode |
 | [015](015-live-diagram-for-staff.md) | Staff see the live diagram in our own UI |
 | [016](016-monitoring-in-our-own-ui.md) | Administrators watch the processes in our own UI |
+| [017](017-logs-tell-the-story-of-a-case.md) | The log tells the story of a case |

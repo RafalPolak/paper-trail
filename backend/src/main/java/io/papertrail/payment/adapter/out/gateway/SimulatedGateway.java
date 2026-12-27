@@ -14,12 +14,12 @@ class SimulatedGateway implements PaymentGateway {
 
     @Override
     public String charge(UUID applicationId, long amount) {
-        LOG.info("Simulated a payment of {} euros", amount);
+        LOG.info("Case {}: simulated a payment of {} euros", applicationId, amount);
         return "SIM-" + applicationId;
     }
 
     @Override
     public void refund(UUID applicationId, String receipt) {
-        LOG.info("Simulated the refund of {}", receipt);
+        LOG.info("Case {}: simulated the refund of {}", applicationId, receipt);
     }
 }

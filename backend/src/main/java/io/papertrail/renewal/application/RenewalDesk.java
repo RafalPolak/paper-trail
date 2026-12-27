@@ -24,6 +24,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 @EnableConfigurationProperties(RenewalProperties.class)
 public class RenewalDesk {
+
+    private static final Logger LOG = LoggerFactory.getLogger(RenewalDesk.class);
 
     /** Someone a clerk has to contact, and where that may work. */
     public record Holder(PermitCase permitCase, Optional<String> postalAddress) {}
@@ -78,6 +82,7 @@ public class RenewalDesk {
 
     public void requestScan(String admin) {
         var scan = scans.save(new RenewalScan(admin, clock.instant()));
+        LOG.info("Scan {}: started by {}", scan.id(), admin);
         processes.startByMessage(RENEWAL_SCAN_REQUESTED, scan.id().toString(), admin, Map.of());
     }
 
@@ -116,7 +121,9 @@ public class RenewalDesk {
 
     /** For the daily timer. Nobody has asked for this scan, so it doesn't exist yet. */
     public UUID openScan() {
-        return scans.save(new RenewalScan(Timeline.SYSTEM, clock.instant())).id();
+        var scan = scans.save(new RenewalScan(Timeline.SYSTEM, clock.instant()));
+        LOG.info("Scan {}: started by the daily timer", scan.id());
+        return scan.id();
     }
 
     /** Leaves out everybody who already got a reminder, whatever came of it. */
@@ -131,6 +138,7 @@ public class RenewalDesk {
         var due = expiring.stream().filter(id -> !reminded.contains(id)).toList();
         var scan = scans.findById(scanId).orElseThrow();
         scan.setFound(due.size());
+        LOG.info("Scan {}: {} permits expire soon, {} holders don't know yet", scanId, expiring.size(), due.size());
         if (due.isEmpty()) {
             scan.finish(List.of(), clock.instant());
         }
@@ -144,7 +152,7 @@ public class RenewalDesk {
      */
     public boolean remind(UUID applicationId, UUID scanId) {
         if (reminders.findById(applicationId).isPresent()) {
-            // Another scan was faster.
+            LOG.info("Case {}: another scan has already taken care of this permit", applicationId);
             return true;
         }
         var delivered = send(permitCases.getSubmitted(applicationId));
@@ -184,6 +192,8 @@ public class RenewalDesk {
     }
 
     public void finish(UUID scanId) {
-        scans.findById(scanId).orElseThrow().finish(reminders.findByScanId(scanId), clock.instant());
+        var scan = scans.findById(scanId).orElseThrow();
+        scan.finish(reminders.findByScanId(scanId), clock.instant());
+        LOG.info("Scan {}: finished, {}", scanId, scan.result().orElseThrow());
     }
 }

@@ -18,6 +18,8 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class CaseDesk implements CaseNotebook {
+
+    private static final Logger LOG = LoggerFactory.getLogger(CaseDesk.class);
 
     private final PermitCases permitCases;
     private final CaseNotes notes;
@@ -83,6 +87,7 @@ public class CaseDesk implements CaseNotebook {
     /** Every open case gets a task for a supervisor. The cases themselves go on. */
     public void declareMoratorium(String reason, String admin) {
         var moratorium = moratoriums.save(new Moratorium(reason, admin, clock.instant()));
+        LOG.info("{} declared the moratorium {}", admin, moratorium.id());
         processes.broadcast(MORATORIUM_DECLARED, admin, Map.of("moratoriumId", moratorium.id().toString()));
     }
 

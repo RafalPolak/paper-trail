@@ -11,11 +11,16 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionSynchronizationUtils;
 
+/** Files follow the transaction, although a file system has none. */
+@ExtendWith(OutputCaptureExtension.class)
 class FileSystemStorageTest {
 
     private static final byte[] CONTENT = {1, 2, 3};
@@ -70,6 +75,18 @@ class FileSystemStorageTest {
         assertThat(directory.resolve(key)).exists();
         commit();
         assertThat(directory.resolve(key)).doesNotExist();
+    }
+
+    /** The change itself is already saved, so nobody may see an error page because of the leftover. */
+    @Test
+    void aFileThatCannotBeRemovedIsLeftBehindWithAWarning(CapturedOutput output) throws IOException {
+        Files.createDirectories(directory.resolve("locked/content"));
+
+        storageIn(directory).delete("locked");
+        commit();
+
+        assertThat(directory.resolve("locked")).exists();
+        assertThat(output).contains("WARN", "Couldn't remove the file locked");
     }
 
     @Test

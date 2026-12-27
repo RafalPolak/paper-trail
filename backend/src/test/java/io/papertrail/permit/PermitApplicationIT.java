@@ -21,7 +21,11 @@ import io.papertrail.support.PermitJourney;
 import io.papertrail.workflow.ProcessMessage;
 import io.papertrail.workflow.Processes;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
@@ -233,8 +237,10 @@ class PermitApplicationIT extends PermitJourney {
 
     @Test
     void documentsAreOnlyForTheApplicantAndForCaseStaff() throws Exception {
+        verifyIdentity();
         var id = draft();
         upload(id, "PHOTOS", "Haus ä.pdf", pdf("house"));
+        submit(id).andExpect(status().isNoContent());
 
         download(id, "PHOTOS", applicant(alice))
                 .andExpect(status().isOk())
@@ -251,6 +257,38 @@ class PermitApplicationIT extends PermitJourney {
                         .with(applicant("bob")))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/applications/{id}", id).with(applicant("bob"))).andExpect(status().isNotFound());
+    }
+
+    /** Nobody at the office has any business with an application that the applicant is still working on. */
+    @Test
+    void documentsOfADraftAreOnlyForTheApplicant() throws Exception {
+        var id = draft();
+        upload(id, "PHOTOS", "house.pdf", pdf("house"));
+
+        folder(id).andExpect(jsonPath("$.slots[?(@.document)]").value(hasSize(1)));
+        download(id, "PHOTOS", applicant(alice)).andExpect(status().isOk());
+        mvc.perform(get("/api/applications/{id}/documents", id).with(clerk("carol")))
+                .andExpect(status().isNotFound());
+        download(id, "PHOTOS", clerk("carol")).andExpect(status().isNotFound());
+    }
+
+    /** A double click, or two tabs. The second upload waits for the first one and then replaces it. */
+    @Test
+    void twoUploadsOfTheSameDocumentAtTheSameMomentBothWork() throws Exception {
+        var id = draft();
+
+        try (var people = Executors.newFixedThreadPool(2)) {
+            var start = new CyclicBarrier(2);
+            Callable<Integer> upload = () -> {
+                start.await();
+                return upload(id, "PHOTOS", "photos.pdf", pdf("photos")).andReturn().getResponse().getStatus();
+            };
+            for (var result : people.invokeAll(List.of(upload, upload))) {
+                assertThat(result.get()).isEqualTo(204);
+            }
+        }
+
+        folder(id).andExpect(jsonPath("$.slots[?(@.document)]").value(hasSize(1)));
     }
 
     @Test

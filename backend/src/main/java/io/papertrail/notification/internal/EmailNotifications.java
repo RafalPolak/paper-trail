@@ -5,6 +5,8 @@ import io.papertrail.notification.UndeliverableException;
 import jakarta.mail.SendFailedException;
 import java.time.Clock;
 import java.util.Arrays;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.MailSender;
@@ -13,9 +15,15 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Sends emails through the configured mail server, each of them once. The log names an email by its key, which
+ * contains the kind of the message and the ID of the case, but nothing personal.
+ */
 @Component
 @EnableConfigurationProperties(EmailProperties.class)
 class EmailNotifications implements Notifications {
+
+    private static final Logger LOG = LoggerFactory.getLogger(EmailNotifications.class);
 
     private final MailSender mailSender;
     private final SentNotifications sent;
@@ -38,6 +46,7 @@ class EmailNotifications implements Notifications {
     @Transactional(propagation = Propagation.MANDATORY, noRollbackFor = UndeliverableException.class)
     public void send(Email email) {
         if (sent.existsById(email.key())) {
+            LOG.info("Email {} was already sent, so it isn't sent again", email.key());
             return;
         }
         var message = new SimpleMailMessage();
@@ -48,9 +57,14 @@ class EmailNotifications implements Notifications {
         try {
             mailSender.send(message);
         } catch (MailSendException failure) {
-            throw isAddressRejected(failure) ? new UndeliverableException(email.recipient(), failure) : failure;
+            if (isAddressRejected(failure)) {
+                LOG.warn("Email {} can't be delivered, because the mail server doesn't know the address", email.key());
+                throw new UndeliverableException(email.recipient(), failure);
+            }
+            throw failure;
         }
         sent.save(new SentNotification(email.key(), email.recipient(), email.subject(), clock.instant()));
+        LOG.info("Sent email {}", email.key());
     }
 
     /** Everything else, such as a full mailbox or a server that is down, may work later. */

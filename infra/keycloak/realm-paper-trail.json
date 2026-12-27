@@ -139,7 +139,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "demo",
+          "value": "${DEMO_PASSWORD}",
           "temporary": false
         }
       ],
@@ -158,7 +158,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "demo",
+          "value": "${DEMO_PASSWORD}",
           "temporary": false
         }
       ],
@@ -177,7 +177,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "demo",
+          "value": "${DEMO_PASSWORD}",
           "temporary": false
         }
       ],
@@ -198,7 +198,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "demo",
+          "value": "${DEMO_PASSWORD}",
           "temporary": false
         }
       ],
@@ -219,7 +219,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "demo",
+          "value": "${DEMO_PASSWORD}",
           "temporary": false
         }
       ],
@@ -240,7 +240,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "demo",
+          "value": "${DEMO_PASSWORD}",
           "temporary": false
         }
       ],
@@ -261,7 +261,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "demo",
+          "value": "${DEMO_PASSWORD}",
           "temporary": false
         }
       ],
@@ -282,7 +282,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "demo",
+          "value": "${DEMO_PASSWORD}",
           "temporary": false
         }
       ],
@@ -303,7 +303,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "demo",
+          "value": "${DEMO_PASSWORD}",
           "temporary": false
         }
       ],
@@ -324,7 +324,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "demo",
+          "value": "${DEMO_PASSWORD}",
           "temporary": false
         }
       ],
@@ -345,7 +345,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "demo",
+          "value": "${DEMO_PASSWORD}",
           "temporary": false
         }
       ],
@@ -366,7 +366,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "demo",
+          "value": "${DEMO_PASSWORD}",
           "temporary": false
         }
       ],
@@ -387,7 +387,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "demo",
+          "value": "${DEMO_PASSWORD}",
           "temporary": false
         }
       ],
@@ -408,7 +408,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "demo",
+          "value": "${DEMO_PASSWORD}",
           "temporary": false
         }
       ],
@@ -429,7 +429,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "demo",
+          "value": "${DEMO_PASSWORD}",
           "temporary": false
         }
       ],
@@ -450,7 +450,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "demo",
+          "value": "${DEMO_PASSWORD}",
           "temporary": false
         }
       ],
@@ -471,7 +471,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "demo",
+          "value": "${DEMO_PASSWORD}",
           "temporary": false
         }
       ],

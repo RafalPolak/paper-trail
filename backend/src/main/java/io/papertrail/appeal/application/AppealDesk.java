@@ -24,6 +24,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 @EnableConfigurationProperties(AppealProperties.class)
 public class AppealDesk {
+
+    private static final Logger LOG = LoggerFactory.getLogger(AppealDesk.class);
 
     private final PermitCases permitCases;
     private final Appeals appeals;
@@ -86,6 +90,7 @@ public class AppealDesk {
 
     // ---- Clerks, panel and chair
 
+    /** @param reason only needed if the appeal is not admissible. The applicant reads it. */
     public void check(UUID applicationId, boolean admissible, String reason, String clerk) {
         if (admissible) {
             get(applicationId).admit(clerk);
@@ -95,6 +100,7 @@ public class AppealDesk {
         timeline.recordInternally(applicationId.toString(), "ADMISSIBILITY_CHECKED", clerk);
     }
 
+    /** The timeline shows that someone voted, but not how. That stays secret until the end. */
     public Tally vote(UUID applicationId, Vote vote, String reason, String member) {
         var tally = get(applicationId).vote(member, vote, reason, clock.instant());
         timeline.recordInternally(applicationId.toString(), "VOTE_CAST", member);
@@ -108,6 +114,7 @@ public class AppealDesk {
 
     // ---- The process
 
+    /** @return the usernames of the members. Each of them gets a task. */
     public Set<String> assemblePanel(UUID applicationId) {
         var decidedBefore = permitCases.getSubmitted(applicationId).decision().stream()
                 .flatMap(AppealDesk::peopleBehind)
@@ -115,6 +122,7 @@ public class AppealDesk {
         var members = Panel.choose(properties.board(), decidedBefore, appeals.count());
         get(applicationId).assemblePanel(members);
         timeline.record(applicationId.toString(), "PANEL_ASSEMBLED", Timeline.SYSTEM);
+        LOG.info("Case {}: the panel is {}, not allowed are {}", applicationId, members, decidedBefore);
         return members;
     }
 
@@ -122,6 +130,7 @@ public class AppealDesk {
         return Stream.of(decision.decidedBy(), decision.signedBy()).filter(Objects::nonNull);
     }
 
+    /** Whoever decided, the applicant learns about it from here on. */
     public void conclude(UUID applicationId, Outcome outcome) {
         get(applicationId).conclude(outcome, clock.instant());
         timeline.record(applicationId.toString(), "APPEAL_" + outcome, Timeline.SYSTEM);

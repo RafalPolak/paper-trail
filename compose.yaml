@@ -3,7 +3,8 @@
 #   docker compose --profile demo up -d --build    everything, http://localhost:8090
 #   compose.e2e.yaml                               all end-to-end tests, see there
 #
-# For local use only. All passwords in here are public.
+# For local use only: every port is bound to this machine, and the default passwords below are public.
+# Set your own in .env, see .env.example.
 name: paper-trail
 
 x-public-urls:
@@ -12,6 +13,12 @@ x-public-urls:
   keycloak: &keycloak-origin http://localhost:${KEYCLOAK_PORT:-8180}
   issuer: &issuer http://localhost:${KEYCLOAK_PORT:-8180}/realms/paper-trail
 
+x-passwords:
+  # Each of them in one place, because several containers need the same one.
+  database: &database-password ${POSTGRES_PASSWORD:-papertrail}
+  keycloak-admin: &keycloak-admin-password ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+  demo-users: &demo-password ${DEMO_PASSWORD:-demo}
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -19,7 +26,7 @@ services:
     environment:
       POSTGRES_DB: papertrail
       POSTGRES_USER: papertrail
-      POSTGRES_PASSWORD: papertrail
+      POSTGRES_PASSWORD: *database-password
     ports:
       - 127.0.0.1:${POSTGRES_PORT:-5433}:5432
     volumes:
@@ -35,12 +42,13 @@ services:
     command: [start-dev, --import-realm]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: *keycloak-admin-password
       KC_HOSTNAME: *keycloak-origin
       # Lets the backend download signing keys through the internal address.
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: 'true'
       KC_HEALTH_ENABLED: 'true'
-      # Filled into the realm file: allowed addresses for the built UI and for "npm start".
+      # Filled into the realm file: allowed addresses for the built UI and for "npm start", and the password.
+      DEMO_PASSWORD: *demo-password
       WEB_ORIGIN: *web-origin
       DEV_ORIGIN: http://localhost:4300
     ports:
@@ -82,7 +90,7 @@ services:
       SERVER_PORT: 8080
       DB_URL: jdbc:postgresql://postgres:5432/papertrail
       DB_USERNAME: papertrail
-      DB_PASSWORD: papertrail
+      DB_PASSWORD: *database-password
       OIDC_ISSUER_URI: *issuer
       OIDC_JWK_SET_URI: http://keycloak:8080/realms/paper-trail/protocol/openid-connect/certs
       SMTP_HOST: mailpit
@@ -120,6 +128,8 @@ services:
       BASE_URL: *web-origin
       MAILPIT_URL: http://mailpit:8025
       KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_ADMIN_PASSWORD: *keycloak-admin-password
+      DEMO_PASSWORD: *demo-password
       # The browser keeps using the public addresses, but connects to the containers.
       HOST_RULES: >-
         MAP localhost:${WEB_PORT:-8090} frontend:8080,

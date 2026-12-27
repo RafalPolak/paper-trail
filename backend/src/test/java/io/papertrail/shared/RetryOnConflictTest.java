@@ -3,16 +3,22 @@ package io.papertrail.shared;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.sql.SQLException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.FilterType;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.resilience.annotation.EnableResilientMethods;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
@@ -23,10 +29,16 @@ import org.springframework.transaction.support.AbstractPlatformTransactionManage
 import org.springframework.transaction.support.DefaultTransactionStatus;
 
 /** Every try needs a transaction of its own. Repeating inside the failed one would be useless. */
+@ExtendWith(OutputCaptureExtension.class)
 @SpringJUnitConfig
 class RetryOnConflictTest {
 
     private static final RuntimeException CONFLICT = new OptimisticLockingFailureException("a background step was faster");
+
+    private static final RuntimeException DUPLICATE = new DataIntegrityViolationException(
+            "someone else created it", new SQLException("duplicate key", "23505"));
+    private static final RuntimeException MISSING_VALUE = new DataIntegrityViolationException(
+            "a programming error", new SQLException("null value in column", "23502"));
 
     @Autowired
     Desk desk;
@@ -50,12 +62,35 @@ class RetryOnConflictTest {
     }
 
     @Test
-    void otherProblemsAreReportedRightAway() {
-        desk.failWith(ProblemException.conflict("NOTHING_TO_PAY", "There is nothing to pay right now."));
+    void somethingThatExistsAlreadyIsFoundByTheSecondTry() {
+        desk.failWith(DUPLICATE);
 
+        desk.act();
+
+        assertThat(transactions.log).containsExactly("begin", "rollback", "begin", "commit");
+    }
+
+    @Test
+    void otherProblemsAreReportedRightAway(CapturedOutput output) {
+        desk.failWith(ProblemException.conflict("NOTHING_TO_PAY", "There is nothing to pay right now."));
         assertThatThrownBy(desk::act).hasMessageContaining("nothing to pay");
 
-        assertThat(transactions.log).containsExactly("begin", "rollback");
+        desk.failWith(MISSING_VALUE);
+        assertThatThrownBy(desk::act).isSameAs(MISSING_VALUE);
+
+        assertThat(transactions.log).containsExactly("begin", "rollback", "begin", "rollback");
+        assertThat(output).doesNotContain("lost a race");
+    }
+
+    @Test
+    void everyLostRaceIsWrittenDown(CapturedOutput output) {
+        desk.failWith(CONFLICT, DUPLICATE);
+
+        desk.act();
+
+        assertThat(output).contains(
+                "Desk.act lost a race against another change: OptimisticLockingFailureException",
+                "Desk.act lost a race against another change: DataIntegrityViolationException");
     }
 
     @Test
@@ -73,7 +108,10 @@ class RetryOnConflictTest {
     @ComponentScan(
             basePackages = "io.papertrail.shared.internal",
             useDefaultFilters = false,
-            includeFilters = @ComponentScan.Filter(EnableResilientMethods.class))
+            includeFilters = {
+                @ComponentScan.Filter(EnableResilientMethods.class),
+                @ComponentScan.Filter(type = FilterType.REGEX, pattern = ".*RetryLog")
+            })
     static class Setup {
 
         @Bean

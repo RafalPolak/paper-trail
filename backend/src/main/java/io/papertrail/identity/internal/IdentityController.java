@@ -7,6 +7,7 @@ import io.papertrail.identity.SignedInUser;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Tells the UI who is signed in, so that it only offers what this person may do. */
 @RestController
 class IdentityController implements IdentityApi {
 

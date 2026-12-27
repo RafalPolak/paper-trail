@@ -9,6 +9,7 @@ import {
   SiteVisit,
 } from '../api/models';
 
+/** An application for tests. */
 export const APPLICATION: Application = {
   id: 'a1',
   reference: 'PT-2026-000001',
@@ -17,6 +18,7 @@ export const APPLICATION: Application = {
   status: 'AWAITING_DECISION',
   createdAt: '2026-06-01T10:00:00Z',
 };
+/** What its applicant wants to build. */
 export const PROJECT: ApplicationData = {
   permitType: 'EXTENSION',
   siteAddress: '12 Mill Lane',
@@ -26,6 +28,7 @@ export const PROJECT: ApplicationData = {
   heritageZone: true,
   floodZone: false,
 };
+/** The same application, as staff see it. */
 export const CASE: CaseDetails = {
   application: APPLICATION,
   applicantName: 'Alice Applicant',

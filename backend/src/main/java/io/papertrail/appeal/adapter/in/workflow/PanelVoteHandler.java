@@ -19,6 +19,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
+/** The task "Cast vote" in {@code pt-appeal}. Every member of the panel has one of their own. */
 @Component
 class PanelVoteHandler implements TaskActionHandler<PanelVoteSubmission> {
 

@@ -7,6 +7,7 @@ import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.springframework.stereotype.Component;
 
+/** The step "Send answer" in {@code pt-enquiry}. */
 @Component("sendEnquiryAnswer")
 @ExternalSideEffect
 class SendEnquiryAnswer implements JavaDelegate {

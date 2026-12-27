@@ -7,6 +7,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { TASK_FORMS } from './task-forms';
 import { TaskWork } from './task-work';
 
+/** One task: its header, and below it the form that belongs to its form key. */
 @Component({
   selector: 'pt-task-page',
   imports: [Deadline, ErrorNotice, MatButton, NgComponentOutlet, RouterLink],

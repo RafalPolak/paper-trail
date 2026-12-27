@@ -12,6 +12,7 @@ import { TaskWork } from '../task-work';
 
 const LIMIT = 1000;
 
+/** P3: a clerk accepts the documents of an application, or asks for some of them again. */
 @Component({
   selector: 'pt-verify-documents',
   imports: [

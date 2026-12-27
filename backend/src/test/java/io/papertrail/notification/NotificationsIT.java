@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Emails and the transaction they are sent in. */
 @IntegrationTest
 class NotificationsIT {
 

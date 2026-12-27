@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { provideApiConfiguration } from '../../api/api-configuration';
 import { Me } from '../../api/models';
 
+/** A signed-in user for tests. */
 export const FIONA: Me = {
   id: '42',
   username: 'fiona',

@@ -9,6 +9,7 @@ import {
 } from '../api/models';
 import { Tone } from './tone';
 
+/** What people call the kinds of projects. */
 export const PERMIT_LABELS: Record<PermitType, string> = {
   NEW_BUILDING: 'New building',
   EXTENSION: 'Extension',
@@ -16,17 +17,20 @@ export const PERMIT_LABELS: Record<PermitType, string> = {
   DEMOLITION: 'Demolition',
 };
 
+/** What people call the parts of town. */
 export const REGION_LABELS: Record<Region, string> = {
   NORTH: 'North of the river',
   SOUTH: 'South of the river',
 };
 
+/** What people call the departments. */
 export const DEPARTMENT_LABELS: Record<Department, string> = {
   FIRE: 'Fire safety',
   ENVIRONMENT: 'Environment',
   HERITAGE: 'Heritage',
 };
 
+/** What people call the levels of risk. */
 export const RISK_LABELS: Record<RiskLevel, string> = {
   LOW: 'Low',
   MEDIUM: 'Medium',
@@ -40,6 +44,7 @@ export const VOTE_LABELS: Record<AppealVote, string> = {
   REMAND: 'Let a case officer decide again',
 };
 
+/** What people call the documents of an application. */
 export const PERMIT_DOCUMENT_LABELS: Record<PermitDocumentType, string> = {
   SITE_PLAN: 'Site plan',
   FLOOR_PLAN: 'Floor plan',
@@ -48,6 +53,7 @@ export const PERMIT_DOCUMENT_LABELS: Record<PermitDocumentType, string> = {
   HERITAGE_STATEMENT: 'Heritage statement',
 };
 
+/** Where an application stands, in words for applicants and staff alike. */
 export const STATUS_LABELS: Record<ApplicationStatus, { label: string; tone: Tone }> = {
   DRAFT: { label: 'Draft', tone: 'neutral' },
   SUBMITTED: { label: 'Submitted', tone: 'neutral' },

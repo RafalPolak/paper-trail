@@ -4,6 +4,7 @@ import io.papertrail.permit.ProjectData;
 import java.util.EnumSet;
 import java.util.Set;
 
+/** The documents a project can need. */
 public enum DocumentType {
     SITE_PLAN,
     FLOOR_PLAN,

@@ -7,6 +7,7 @@ import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.springframework.stereotype.Component;
 
+/** The step "Notify fire department" in {@code pt-site-inspection}. The inspection waits for it. */
 @Component("notifyFireDepartment")
 @ExternalSideEffect
 class NotifyFireDepartment implements JavaDelegate {

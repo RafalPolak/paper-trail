@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
+/** The task "Reassign inspection" in {@code pt-site-inspection}, for visits that nobody scheduled in time. */
 @Component
 class ReassignInspectionHandler implements TaskActionHandler<ReassignInspectionSubmission> {
 

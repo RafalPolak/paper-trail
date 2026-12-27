@@ -1,5 +1,6 @@
 import { DocumentType, IdentityFinding } from '../api/models';
 
+/** What people call their identity documents. */
 export const DOCUMENT_LABELS: Record<DocumentType, string> = {
   IDENTITY_CARD: 'Identity card',
   PASSPORT: 'Passport',

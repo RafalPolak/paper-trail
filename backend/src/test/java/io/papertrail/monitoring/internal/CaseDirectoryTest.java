@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
+/** Names from all modules in one list, also for cases that none of them knows. */
 class CaseDirectoryTest {
 
     private static final UUID ENQUIRY = UUID.randomUUID();

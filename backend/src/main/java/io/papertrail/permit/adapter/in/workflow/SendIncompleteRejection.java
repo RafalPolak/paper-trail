@@ -7,6 +7,7 @@ import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.springframework.stereotype.Component;
 
+/** The step "Notify applicant of missing documents" in {@code pt-permit-application}. */
 @Component("sendIncompleteRejection")
 @ExternalSideEffect
 class SendIncompleteRejection implements JavaDelegate {

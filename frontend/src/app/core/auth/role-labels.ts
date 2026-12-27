@@ -1,5 +1,6 @@
 import { Role } from '../../api/models';
 
+/** What people call the roles. */
 export const ROLE_LABELS: Record<Role, string> = {
   APPLICANT: 'Applicant',
   CLERK: 'Clerk',

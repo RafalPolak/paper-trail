@@ -12,6 +12,7 @@ import io.papertrail.applicant.domain.Profile;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
+/** Demo data appears once, however often the backend starts. */
 class DemoApplicantsTest {
 
     private final ApplicantDesk desk = mock();

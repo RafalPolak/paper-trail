@@ -1,6 +1,10 @@
 import { Routes } from '@angular/router';
 import { autoLoginPartialRoutesGuard } from 'angular-auth-oidc-client';
 
+/**
+ * All pages. Each is loaded when somebody opens it, and all of them need a sign-in. What a role
+ * may see is decided by the backend, not here.
+ */
 export const routes: Routes = [
   {
     path: '',

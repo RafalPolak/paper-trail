@@ -13,6 +13,7 @@ import { TaskWork } from '../task-work';
 
 const LIMIT = 4000;
 
+/** P4: an inspector writes down what they found. */
 @Component({
   selector: 'pt-record-inspection',
   imports: [

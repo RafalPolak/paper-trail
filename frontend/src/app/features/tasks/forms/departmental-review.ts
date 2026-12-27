@@ -12,6 +12,7 @@ import { TaskWork } from '../task-work';
 
 const LIMIT = 4000;
 
+/** P5: a department gives its view on a project. */
 @Component({
   selector: 'pt-departmental-review',
   imports: [

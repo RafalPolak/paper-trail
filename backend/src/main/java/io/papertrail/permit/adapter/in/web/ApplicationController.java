@@ -22,6 +22,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 
+/** The applicant's own applications, from the first draft to the permit. */
 @RestController
 @PreAuthorize("hasRole('APPLICANT')")
 class ApplicationController implements ApplicationsApi {

@@ -7,6 +7,7 @@ import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.springframework.stereotype.Component;
 
+/** The step "Confirm withdrawal" in {@code pt-permit-application}. */
 @Component("sendWithdrawalConfirmation")
 @ExternalSideEffect
 class SendWithdrawalConfirmation implements JavaDelegate {

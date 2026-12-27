@@ -21,6 +21,7 @@ import org.operaton.bpm.engine.task.Task;
 import org.operaton.bpm.engine.task.TaskQuery;
 import org.springframework.stereotype.Component;
 
+/** Reads tasks from the engine and turns them into {@link WorkItem}s, with as few queries as possible (ADR-006). */
 @Component
 class EngineTaskInbox implements TaskInbox {
 

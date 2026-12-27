@@ -5,4 +5,5 @@ import io.papertrail.cases.domain.CaseNotes;
 import java.util.UUID;
 import org.springframework.data.repository.Repository;
 
+/** Table {@code case_note}. */
 interface JpaCaseNotes extends CaseNotes, Repository<CaseNote, UUID> {}

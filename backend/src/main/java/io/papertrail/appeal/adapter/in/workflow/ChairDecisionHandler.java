@@ -19,6 +19,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
+/** The task "Decide as chair" in {@code pt-appeal}, for appeals whose panel took too long. */
 @Component
 class ChairDecisionHandler implements TaskActionHandler<ChairDecisionSubmission> {
 

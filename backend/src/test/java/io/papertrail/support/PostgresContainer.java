@@ -5,6 +5,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+/** The same PostgreSQL version as in Compose. Spring connects to it by itself. */
 @TestConfiguration(proxyBeanMethods = false)
 public class PostgresContainer {
 

@@ -11,6 +11,7 @@ import { TaskWork } from '../task-work';
 
 const LIMIT = 1000;
 
+/** P5: a supervisor decides whether a moratorium affects a case. */
 @Component({
   selector: 'pt-assess-moratorium',
   imports: [

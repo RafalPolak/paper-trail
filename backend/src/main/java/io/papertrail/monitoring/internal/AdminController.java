@@ -18,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 
+/** The monitor for administrators (ADR-016). It shows where cases stand, but not what is in them. */
 @RestController
 @PreAuthorize("hasRole('ADMIN')")
 class AdminController implements AdminApi {

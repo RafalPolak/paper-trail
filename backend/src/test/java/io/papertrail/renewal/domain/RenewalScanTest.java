@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
+/** The numbers an administrator sees at the end of a scan. */
 class RenewalScanTest {
 
     private static final Instant NOW = Instant.parse("2026-06-15T12:00:00Z");

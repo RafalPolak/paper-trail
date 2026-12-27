@@ -9,6 +9,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+/** Who may sign, and when a decision needs a reason. */
 class DecisionTest {
 
     private static final Instant NOW = Instant.parse("2026-06-15T12:00:00Z");

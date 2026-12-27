@@ -6,6 +6,10 @@ import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.springframework.stereotype.Component;
 
+/**
+ * The step "Check details automatically" in {@code pt-applicant-verification}. The model decides what the score
+ * means.
+ */
 @Component("preCheckApplicant")
 class PreCheckApplicant implements JavaDelegate {
 

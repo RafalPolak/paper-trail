@@ -11,6 +11,7 @@ import { StatusChip } from '../../shared/status-chip';
 import { Trail } from '../../shared/trail';
 import { ProcessMaps } from './process-maps';
 
+/** Everything staff may know about an application, with the live diagrams of its processes. */
 @Component({
   selector: 'pt-case-page',
   imports: [CaseFile, ErrorNotice, ProcessMaps, ProjectFacts, RouterLink, StatusChip, Trail],

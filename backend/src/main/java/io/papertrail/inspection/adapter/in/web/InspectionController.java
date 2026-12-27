@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 
+/** What applicants and case staff see of the visits. Inspectors work through the inbox. */
 @RestController
 class InspectionController implements InspectionsApi {
 

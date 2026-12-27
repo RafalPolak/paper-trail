@@ -4,6 +4,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { destinationsFor } from './core/navigation';
 import { Session } from './core/auth/session';
 
+/** The frame around every page: name, navigation, user and sign-out. */
 @Component({
   selector: 'pt-root',
   imports: [MatButton, RouterLink, RouterLinkActive, RouterOutlet],

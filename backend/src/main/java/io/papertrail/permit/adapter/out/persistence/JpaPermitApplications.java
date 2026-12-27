@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
+/** Table {@code permit_application}. Both running numbers are sequences, so two people never get the same one. */
 interface JpaPermitApplications extends PermitApplications, Repository<PermitApplication, UUID> {
 
     @Override

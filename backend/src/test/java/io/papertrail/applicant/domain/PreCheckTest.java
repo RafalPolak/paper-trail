@@ -12,6 +12,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+/** What makes the automatic check suspicious, and how much. */
 class PreCheckTest {
 
     private static final LocalDate GROWN_UP = LocalDate.of(1988, 4, 12);

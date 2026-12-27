@@ -29,6 +29,10 @@ import { VisitList } from '../../shared/visit-list';
 import { AppealForm } from './appeal-form';
 import { DocumentUpload } from './document-upload';
 
+/**
+ * One application, as its applicant sees it: where it stands, what they can do now, and what
+ * happened so far.
+ */
 @Component({
   selector: 'pt-application-page',
   imports: [

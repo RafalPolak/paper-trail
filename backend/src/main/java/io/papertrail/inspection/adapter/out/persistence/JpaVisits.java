@@ -5,4 +5,5 @@ import io.papertrail.inspection.domain.Visits;
 import java.util.UUID;
 import org.springframework.data.repository.Repository;
 
+/** Table {@code visit}. */
 interface JpaVisits extends Visits, Repository<Visit, UUID> {}

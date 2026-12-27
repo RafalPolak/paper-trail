@@ -7,6 +7,7 @@ import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.springframework.stereotype.Component;
 
+/** The step "Ask applicant for fee" in {@code pt-permit-application}. */
 @Component("sendFeeRequest")
 @ExternalSideEffect
 class SendFeeRequest implements JavaDelegate {

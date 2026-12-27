@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
+/** The task "Sign off approval" in {@code pt-permit-application}, for risky projects. */
 @Component
 class SupervisorSignoffHandler implements TaskActionHandler<SupervisorSignoffSubmission> {
 

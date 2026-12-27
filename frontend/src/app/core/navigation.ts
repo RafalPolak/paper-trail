@@ -1,5 +1,6 @@
 import { Me, Role } from '../api/models';
 
+/** An entry of the main navigation. */
 export interface Destination {
   path: string;
   label: string;

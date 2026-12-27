@@ -15,6 +15,7 @@ import java.time.ZoneOffset;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
+/** The inbox and the work on single tasks, the same for all processes. Checks nothing itself, see {@link TaskDesk}. */
 @RestController
 class TaskController implements TasksApi {
 

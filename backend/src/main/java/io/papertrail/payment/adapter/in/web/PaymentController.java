@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Lets applicants pay their fee. */
 @RestController
 @PreAuthorize("hasRole('APPLICANT')")
 class PaymentController implements PaymentsApi {

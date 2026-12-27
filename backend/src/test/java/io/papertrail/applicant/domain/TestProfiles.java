@@ -3,6 +3,7 @@ package io.papertrail.applicant.domain;
 import java.time.Instant;
 import java.time.LocalDate;
 
+/** Profiles for tests. Each has just enough details for its purpose. */
 final class TestProfiles {
 
     static final Instant NOW = Instant.parse("2026-06-15T12:00:00Z");

@@ -11,6 +11,7 @@ import { TaskWork } from '../task-work';
 
 const LIMIT = 4000;
 
+/** P5: a supervisor signs the approval of a risky project, or refuses to. */
 @Component({
   selector: 'pt-supervisor-signoff',
   imports: [

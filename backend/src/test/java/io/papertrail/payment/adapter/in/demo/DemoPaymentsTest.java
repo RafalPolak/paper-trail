@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
+/** Demo data appears once, however often the backend starts. */
 class DemoPaymentsTest {
 
     private final PaymentDesk desk = mock();

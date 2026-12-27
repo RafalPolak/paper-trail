@@ -6,6 +6,7 @@ import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.springframework.stereotype.Component;
 
+/** The step "Look for missing documents" in {@code pt-document-check}. It runs before a clerk gets the task. */
 @Component("screenDocuments")
 class ScreenDocuments implements JavaDelegate {
 

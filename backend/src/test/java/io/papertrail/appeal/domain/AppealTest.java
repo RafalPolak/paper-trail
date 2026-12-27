@@ -13,6 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+/** Who may vote, when a majority is reached, and which reasons the applicant gets to read. */
 class AppealTest {
 
     private static final Instant NOW = Instant.parse("2026-06-15T12:00:00Z");

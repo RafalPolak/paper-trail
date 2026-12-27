@@ -7,6 +7,7 @@ import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.springframework.stereotype.Component;
 
+/** The step "Ask applicant for documents" in {@code pt-document-check}. */
 @Component("sendDocumentRequest")
 @ExternalSideEffect
 class SendDocumentRequest implements JavaDelegate {

@@ -17,6 +17,10 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
+/**
+ * The task "Decide application" in {@code pt-permit-application}. It appears once more if an appeal sends the
+ * case back.
+ */
 @Component
 class DecideApplicationHandler implements TaskActionHandler<DecideApplicationSubmission> {
 

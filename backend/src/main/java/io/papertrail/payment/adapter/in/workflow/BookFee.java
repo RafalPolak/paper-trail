@@ -6,6 +6,7 @@ import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.springframework.stereotype.Component;
 
+/** The step "Book fee" in {@code pt-permit-application}. {@link RefundFee} undoes it. */
 @Component("bookFee")
 class BookFee implements JavaDelegate {
 

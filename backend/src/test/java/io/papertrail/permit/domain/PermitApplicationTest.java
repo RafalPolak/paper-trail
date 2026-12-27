@@ -34,6 +34,7 @@ import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
+/** Every allowed change of the status, and that all others are refused. */
 class PermitApplicationTest {
 
     private static final Instant NOW = Instant.parse("2026-06-15T12:00:00Z");

@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Lets applicants appeal, and shows an appeal to them and to case staff. Both see different parts of it. */
 @RestController
 class AppealController implements AppealsApi {
 

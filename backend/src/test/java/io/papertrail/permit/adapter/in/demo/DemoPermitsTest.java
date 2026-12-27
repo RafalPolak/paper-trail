@@ -22,6 +22,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+/** Demo data appears once, however often the backend starts. */
 class DemoPermitsTest {
 
     private final PermitDesk desk = mock();

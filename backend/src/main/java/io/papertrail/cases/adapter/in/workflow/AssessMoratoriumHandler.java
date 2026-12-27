@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
+/** The task "Assess moratorium" in {@code pt-permit-application}. The case itself goes on in the meantime. */
 @Component
 class AssessMoratoriumHandler implements TaskActionHandler<AssessMoratoriumSubmission> {
 

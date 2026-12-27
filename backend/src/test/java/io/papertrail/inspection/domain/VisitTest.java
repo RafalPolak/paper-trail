@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+/** Dates that make sense, results that fit together, and the engineer who has the last word. */
 class VisitTest {
 
     private static final Instant NOW = Instant.parse("2026-06-15T12:00:00Z");

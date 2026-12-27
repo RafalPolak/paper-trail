@@ -17,6 +17,7 @@ import io.papertrail.workflow.TaskInbox;
 import org.junit.jupiter.api.Test;
 import org.springframework.modulith.core.ApplicationModules;
 
+/** Rules about the structure of the code that nobody has to remember, because the build does. */
 @AnalyzeClasses(packages = "io.papertrail", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
 

@@ -10,6 +10,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.security.oauth2.jwt.Jwt;
 
+/** How an access token becomes a user, also if parts of it are missing. */
 class CurrentUserTest {
 
     @Test

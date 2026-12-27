@@ -12,6 +12,7 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 
+/** A question from an applicant. It gets exactly one answer. */
 @Entity
 public class Enquiry {
 

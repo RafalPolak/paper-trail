@@ -8,6 +8,7 @@ import { StateNotice } from '../../shared/state-notice';
 import { Trail } from '../../shared/trail';
 import { ProfileForm } from './profile-form';
 
+/** Who the applicant is, and how far we are with checking it. */
 @Component({
   selector: 'pt-profile-page',
   imports: [ApplicantFacts, ErrorNotice, ProfileForm, StateNotice, Trail],

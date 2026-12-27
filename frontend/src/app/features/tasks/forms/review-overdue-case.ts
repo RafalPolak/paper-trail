@@ -11,6 +11,7 @@ import { TaskWork } from '../task-work';
 
 const LIMIT = 1000;
 
+/** P5: a supervisor explains why a case takes so long. */
 @Component({
   selector: 'pt-review-overdue-case',
   imports: [

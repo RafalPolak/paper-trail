@@ -11,6 +11,7 @@ import { provideApiConfiguration } from './api/api-configuration';
 import { routes } from './app.routes';
 import { oidcConfigLoader } from './core/auth/auth.config';
 
+/** Everything the application needs once: routes, the generated API client and sign-in. */
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),

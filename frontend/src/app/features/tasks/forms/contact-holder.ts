@@ -11,6 +11,7 @@ import { TaskWork } from '../task-work';
 
 const LIMIT = 1000;
 
+/** P7: a clerk contacts a permit holder whose email address does not work. */
 @Component({
   selector: 'pt-contact-holder',
   imports: [

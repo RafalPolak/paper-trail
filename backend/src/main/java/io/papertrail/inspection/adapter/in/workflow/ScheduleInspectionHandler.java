@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
+/** The task "Schedule visit" in {@code pt-site-inspection}. Whoever does it also makes the visit. */
 @Component
 class ScheduleInspectionHandler implements TaskActionHandler<ScheduleInspectionSubmission> {
 

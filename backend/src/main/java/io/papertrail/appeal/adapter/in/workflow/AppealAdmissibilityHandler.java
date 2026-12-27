@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
+/** The task "Check admissibility" in {@code pt-appeal}: a clerk decides whether a panel looks at the appeal at all. */
 @Component
 class AppealAdmissibilityHandler implements TaskActionHandler<AppealAdmissibilitySubmission> {
 

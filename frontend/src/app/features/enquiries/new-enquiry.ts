@@ -8,6 +8,7 @@ import { Api } from '../../api/api';
 import { submitEnquiry } from '../../api/functions';
 import { ErrorNotice } from '../../shared/error-notice';
 
+/** The form for a new question. */
 @Component({
   selector: 'pt-new-enquiry',
   imports: [

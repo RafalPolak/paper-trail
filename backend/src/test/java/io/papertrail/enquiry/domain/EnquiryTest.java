@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
+/** A question gets one answer, and only its author can see it. */
 class EnquiryTest {
 
     private static final Instant NOON = Instant.parse("2026-12-31T12:00:00Z");

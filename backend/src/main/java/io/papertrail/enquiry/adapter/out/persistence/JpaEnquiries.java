@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
+/** Table {@code enquiry}. */
 interface JpaEnquiries extends Enquiries, Repository<Enquiry, UUID> {
 
     @Override

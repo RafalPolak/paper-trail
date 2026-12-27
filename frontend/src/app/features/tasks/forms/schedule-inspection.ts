@@ -17,6 +17,7 @@ function inTheFuture({ value }: AbstractControl<string>): ValidationErrors | nul
   return Date.parse(value) > Date.now() ? null : { past: true };
 }
 
+/** P4: an inspector chooses the date of a visit. */
 @Component({
   selector: 'pt-schedule-inspection',
   imports: [

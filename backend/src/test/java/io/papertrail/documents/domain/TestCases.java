@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Applications in any status, without a database. */
 final class TestCases {
 
     static final UUID ID = UUID.randomUUID();

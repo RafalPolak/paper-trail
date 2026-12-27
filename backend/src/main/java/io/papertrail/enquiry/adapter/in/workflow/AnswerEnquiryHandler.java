@@ -15,6 +15,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
+/** The task "Answer enquiry" in {@code pt-enquiry}. */
 @Component
 class AnswerEnquiryHandler implements TaskActionHandler<AnswerEnquirySubmission> {
 

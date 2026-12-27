@@ -18,6 +18,7 @@ import org.operaton.bpm.engine.history.HistoricProcessInstance;
 import org.operaton.bpm.engine.runtime.Incident;
 import org.springframework.stereotype.Component;
 
+/** Reads from the engine's history which steps of a case are done, and where it is now (ADR-015). */
 @Component
 class EngineProcessViews implements ProcessViews {
 

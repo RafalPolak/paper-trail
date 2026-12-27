@@ -8,6 +8,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { PERMIT_LABELS, STATUS_LABELS } from '../../shared/permit-labels';
 import { StatusChip } from '../../shared/status-chip';
 
+/** The applicant's own applications. */
 @Component({
   selector: 'pt-application-list',
   imports: [ErrorNotice, MatButton, RouterLink, StatusChip],

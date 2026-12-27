@@ -2,6 +2,7 @@ import { Component, input } from '@angular/core';
 import { EnquiryStatus } from '../../api/models';
 import { StatusChip } from '../../shared/status-chip';
 
+/** Whether a question is answered. */
 @Component({
   selector: 'pt-enquiry-state',
   imports: [StatusChip],

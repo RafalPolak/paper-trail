@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { fakeSignIn } from '../core/auth/session.testing';
 
+/** An answer for tests of what happens when the server fails. */
 export const SERVER_ERROR = { status: 500, statusText: 'Server Error' };
 
 /** Renders a page for a signed-in user. The test answers its requests through {@code http}. */

@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
+/** Table {@code applicant}. The queries find people who register twice. */
 interface JpaProfiles extends Profiles, Repository<Profile, UUID> {
 
     @Override

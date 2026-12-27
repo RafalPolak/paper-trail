@@ -6,6 +6,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { Trail } from '../../shared/trail';
 import { EnquiryState } from './enquiry-state';
 
+/** One question with its answer and history. */
 @Component({
   selector: 'pt-enquiry-page',
   imports: [EnquiryState, ErrorNotice, RouterLink, Trail],

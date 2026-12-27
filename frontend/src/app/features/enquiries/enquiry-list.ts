@@ -7,6 +7,7 @@ import { formatDateTime } from '../../shared/dates';
 import { ErrorNotice } from '../../shared/error-notice';
 import { EnquiryState } from './enquiry-state';
 
+/** The applicant's own questions. */
 @Component({
   selector: 'pt-enquiry-list',
   imports: [EnquiryState, ErrorNotice, MatButton, RouterLink],

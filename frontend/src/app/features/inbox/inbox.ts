@@ -12,6 +12,10 @@ import { StatusChip } from '../../shared/status-chip';
 const REFRESH = 15_000;
 const PAGE_SIZE = 100;
 
+/**
+ * The tasks of the signed-in user and of their groups, the most urgent first. Refreshes by
+ * itself.
+ */
 @Component({
   selector: 'pt-inbox',
   imports: [Deadline, ErrorNotice, MatTabLink, MatTabNav, MatTabNavPanel, RouterLink, StatusChip],

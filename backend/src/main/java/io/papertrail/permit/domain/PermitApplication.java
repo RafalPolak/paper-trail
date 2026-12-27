@@ -37,6 +37,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * A permit application from the first draft to the last decision. Its process moves it forward, but this class
+ * decides which moves are possible.
+ */
 @Entity
 public class PermitApplication {
 

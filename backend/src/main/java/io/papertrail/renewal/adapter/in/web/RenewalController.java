@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Lets administrators start a search for expiring permits, and shows what came out of the latest ones. */
 @RestController
 @PreAuthorize("hasRole('ADMIN')")
 class RenewalController implements RenewalsApi {

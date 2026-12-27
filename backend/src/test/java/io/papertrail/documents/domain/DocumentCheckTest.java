@@ -12,6 +12,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+/** The rounds of a document check, and when we give up. */
 class DocumentCheckTest {
 
     private static final int TWO_RESUBMISSIONS = 2;

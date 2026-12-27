@@ -5,4 +5,5 @@ import io.papertrail.cases.domain.Moratoriums;
 import java.util.UUID;
 import org.springframework.data.repository.Repository;
 
+/** Table {@code moratorium}. */
 interface JpaMoratoriums extends Moratoriums, Repository<Moratorium, UUID> {}

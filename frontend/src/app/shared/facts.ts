@@ -1,5 +1,6 @@
 import { Component, input } from '@angular/core';
 
+/** One labelled value. */
 export interface Fact {
   label: string;
   value: string;

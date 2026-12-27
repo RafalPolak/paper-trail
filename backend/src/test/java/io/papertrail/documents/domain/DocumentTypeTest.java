@@ -15,6 +15,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+/** Which project needs which documents. */
 class DocumentTypeTest {
 
     static Stream<Arguments> requirements() {

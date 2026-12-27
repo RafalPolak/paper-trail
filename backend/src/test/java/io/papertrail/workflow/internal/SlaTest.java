@@ -11,6 +11,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.impl.util.ClockUtil;
 
+/** Deadlines come from the configuration, and a missing one is noticed. */
 class SlaTest {
 
     private final Sla sla = new Sla(new SlaProperties(Map.of("payment", Duration.ofDays(7))));

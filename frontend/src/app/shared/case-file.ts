@@ -27,6 +27,7 @@ export interface CaseFileData {
   appeals: Appeal[];
 }
 
+/** Collects the case file from the modules that own its parts, all at once. */
 export async function loadCaseFile(api: Api, applicationId: string): Promise<CaseFileData> {
   const [details, folder, reviews, visits, appeals] = await Promise.all([
     api.invoke(getCase, { applicationId }),

@@ -13,6 +13,7 @@ import { TaskWork } from '../task-work';
 
 const LIMIT = 4000;
 
+/** P6: the chair decides about an appeal, because the panel took too long. */
 @Component({
   selector: 'pt-chair-decision',
   imports: [

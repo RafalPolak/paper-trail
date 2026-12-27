@@ -21,6 +21,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
+/** The task "Record findings" in {@code pt-site-inspection}. It belongs to the inspector who scheduled the visit. */
 @Component
 class RecordInspectionHandler implements TaskActionHandler<RecordInspectionSubmission> {
 

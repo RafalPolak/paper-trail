@@ -4,6 +4,7 @@ import java.util.TimeZone;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
+/** The backend: our API, the business rules and the embedded process engine in one application (ADR-001). */
 @SpringBootApplication
 public class PaperTrailApplication {
 

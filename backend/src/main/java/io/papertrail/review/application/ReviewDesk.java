@@ -29,6 +29,7 @@ public class ReviewDesk {
         this.clock = clock;
     }
 
+    /** One review per department. The table refuses a second one. */
     public void review(
             UUID applicationId,
             Department department,

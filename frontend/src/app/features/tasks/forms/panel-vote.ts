@@ -12,6 +12,7 @@ import { TaskWork } from '../task-work';
 
 const LIMIT = 4000;
 
+/** P6: a member of the panel votes on an appeal, without knowing the votes of the others. */
 @Component({
   selector: 'pt-panel-vote',
   imports: [

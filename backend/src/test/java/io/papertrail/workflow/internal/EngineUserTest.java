@@ -15,6 +15,7 @@ import org.operaton.bpm.engine.ProcessEngineException;
 import org.operaton.bpm.engine.impl.identity.Authentication;
 import org.springframework.dao.OptimisticLockingFailureException;
 
+/** The engine knows who acts, and its conflicts look like all others. */
 class EngineUserTest {
 
     private final IdentityService identity = mock();

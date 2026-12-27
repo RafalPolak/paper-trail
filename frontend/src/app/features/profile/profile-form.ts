@@ -13,6 +13,7 @@ const text = (min: number, max: number) => [
   Validators.maxLength(max),
 ];
 
+/** The personal details of an applicant, to fill in or to correct. */
 @Component({
   selector: 'pt-profile-form',
   imports: [

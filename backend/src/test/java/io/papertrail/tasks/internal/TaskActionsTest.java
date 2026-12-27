@@ -18,6 +18,7 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+/** Every form finds its handler, and only gets the answers it asked for. */
 class TaskActionsTest {
 
     private static final CurrentUser CAROL =

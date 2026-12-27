@@ -50,6 +50,7 @@ public class EnquiryDesk {
         return enquiry;
     }
 
+    /** Only saves the answer. The process sends it in the background, see {@link #sendAnswer}. */
     public void answer(UUID enquiryId, String answer, String clerk) {
         get(enquiryId).answer(answer, clerk, clock.instant());
         timeline.record(enquiryId.toString(), "ENQUIRY_ANSWERED", clerk);

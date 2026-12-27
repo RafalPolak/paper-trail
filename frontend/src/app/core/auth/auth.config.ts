@@ -12,6 +12,10 @@ export interface RuntimeConfig {
   issuer: string;
 }
 
+/**
+ * Sign-in with the authorization code flow and PKCE. There is no secret, because a browser could
+ * not keep it.
+ */
 export function toOidcConfig({ issuer }: RuntimeConfig): OpenIdConfiguration {
   return {
     authority: issuer,
@@ -27,6 +31,7 @@ export function toOidcConfig({ issuer }: RuntimeConfig): OpenIdConfiguration {
   };
 }
 
+/** Asks the server for its settings before the sign-in starts. */
 export function oidcConfigLoader(): StsConfigLoader {
   // HttpBackend skips the interceptors. The token interceptor needs this configuration first.
   const http = new HttpClient(inject(HttpBackend));

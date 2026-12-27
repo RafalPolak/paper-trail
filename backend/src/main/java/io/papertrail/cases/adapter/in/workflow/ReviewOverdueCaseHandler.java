@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
+/** The task "Review overdue case" in {@code pt-permit-application}. The case itself goes on in the meantime. */
 @Component
 class ReviewOverdueCaseHandler implements TaskActionHandler<ReviewOverdueCaseSubmission> {
 

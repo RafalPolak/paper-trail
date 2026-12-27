@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
+/** The task "Departmental review" in {@code pt-permit-application}. Every department that has a say gets one. */
 @Component
 class DepartmentalReviewHandler implements TaskActionHandler<DepartmentalReviewSubmission> {
 

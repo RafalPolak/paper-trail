@@ -21,6 +21,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+/** Upload and download of the documents of an application. */
 @RestController
 class DocumentController implements DocumentsApi {
 

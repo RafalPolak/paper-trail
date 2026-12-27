@@ -18,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 
+/** The applicant's own questions. Clerks answer them through the inbox. */
 @RestController
 @PreAuthorize("hasRole('APPLICANT')")
 class EnquiryController implements EnquiriesApi {

@@ -7,6 +7,7 @@ import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.springframework.stereotype.Component;
 
+/** The step "Announce visit to applicant" in {@code pt-site-inspection}. */
 @Component("announceVisit")
 @ExternalSideEffect
 class AnnounceVisit implements JavaDelegate {

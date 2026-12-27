@@ -6,6 +6,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import java.time.Instant;
 
+/** One line of a timeline. Nobody changes it afterwards, so it has no version. */
 @Entity
 class CaseEvent {
 

@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
+/** The helper for end-to-end tests really changes the permit. */
 @IntegrationTest
 class PermitE2eControllerIT extends PermitJourney {
 

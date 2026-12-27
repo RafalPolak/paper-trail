@@ -6,6 +6,7 @@ import { Region } from '../../../api/models';
 import { ProjectFacts } from '../../../shared/project-facts';
 import { TaskWork } from '../task-work';
 
+/** P4: a supervisor finds another team for an inspection. */
 @Component({
   selector: 'pt-reassign-inspection',
   imports: [MatButton, MatRadioButton, MatRadioGroup, ProjectFacts, ReactiveFormsModule],

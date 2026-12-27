@@ -8,6 +8,7 @@ import { TaskWork } from '../task-work';
 
 const LIMIT = 4000;
 
+/** P1: a clerk answers a question. */
 @Component({
   selector: 'pt-answer-enquiry',
   imports: [MatButton, MatError, MatFormField, MatHint, MatInput, MatLabel, ReactiveFormsModule],

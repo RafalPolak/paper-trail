@@ -6,6 +6,7 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
+/** A moment in the reader's own time zone. */
 export function formatDateTime(iso: string): string {
   return DATE_TIME.format(new Date(iso));
 }

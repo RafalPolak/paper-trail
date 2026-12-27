@@ -21,6 +21,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
+/** The task "Verify documents" in {@code pt-document-check}: accept them, ask again, or give up. */
 @Component
 class VerifyDocumentsHandler implements TaskActionHandler<VerifyDocumentsSubmission> {
 

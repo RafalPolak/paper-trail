@@ -11,6 +11,7 @@ import { TaskWork } from '../task-work';
 
 const LIMIT = 4000;
 
+/** P5: a case officer approves or rejects an application. */
 @Component({
   selector: 'pt-decide-application',
   imports: [

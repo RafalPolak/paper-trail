@@ -12,6 +12,7 @@ import { TaskWork } from '../task-work';
 
 const LIMIT = 4000;
 
+/** P6: a clerk decides whether a panel looks at an appeal. */
 @Component({
   selector: 'pt-appeal-admissibility',
   imports: [

@@ -25,6 +25,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+/** The shortcuts for end-to-end tests. */
 @WebMvcTest(E2eController.class)
 @ActiveProfiles("e2e")
 @EnableResilientMethods

@@ -7,6 +7,7 @@ import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.springframework.stereotype.Component;
 
+/** The step "Ask applicant for repairs" in {@code pt-site-inspection}. */
 @Component("requestRepairs")
 @ExternalSideEffect
 class RequestRepairs implements JavaDelegate {

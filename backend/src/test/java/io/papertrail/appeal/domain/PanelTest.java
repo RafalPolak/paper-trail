@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+/** The choice of a panel: always three, never someone who decided before, and everybody in turn. */
 class PanelTest {
 
     private static final List<String> BOARD = List.of("paula", "peter", "petra", "quinn");

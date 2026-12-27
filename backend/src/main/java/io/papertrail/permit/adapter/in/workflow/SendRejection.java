@@ -7,6 +7,7 @@ import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.springframework.stereotype.Component;
 
+/** The step "Notify applicant of rejection" in {@code pt-permit-application}. It also says how to appeal. */
 @Component("sendRejection")
 @ExternalSideEffect
 class SendRejection implements JavaDelegate {

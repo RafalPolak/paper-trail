@@ -10,6 +10,7 @@ import { TaskWork } from '../task-work';
 
 const LIMIT = 4000;
 
+/** P4: an engineer assesses the structure, and can overrule the inspector. */
 @Component({
   selector: 'pt-structural-review',
   imports: [

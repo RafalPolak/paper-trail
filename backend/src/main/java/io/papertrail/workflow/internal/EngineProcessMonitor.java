@@ -15,6 +15,7 @@ import org.operaton.bpm.engine.repository.ProcessDefinition;
 import org.operaton.bpm.engine.runtime.Incident;
 import org.springframework.stereotype.Component;
 
+/** Counts and lists running process instances. */
 @Component
 class EngineProcessMonitor implements ProcessMonitor {
 

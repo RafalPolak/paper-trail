@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import org.junit.jupiter.api.Test;
 
+/** Dates in emails are those of the office, whatever the time zone of the server. */
 class OfficeTimeTest {
 
     private final OfficeTime officeTime = new OfficeTime(ZoneId.of("Europe/Berlin"));

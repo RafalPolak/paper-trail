@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
+/** The task "Contact permit holder" in {@code pt-permit-renewal-reminders}, for holders whose email came back. */
 @Component
 class ContactHolderHandler implements TaskActionHandler<ContactHolderSubmission> {
 

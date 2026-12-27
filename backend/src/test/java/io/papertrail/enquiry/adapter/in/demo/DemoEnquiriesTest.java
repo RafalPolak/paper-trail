@@ -13,6 +13,7 @@ import io.papertrail.enquiry.domain.Enquiry;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
+/** Demo data appears once, however often the backend starts. */
 class DemoEnquiriesTest {
 
     private final EnquiryDesk desk = mock();

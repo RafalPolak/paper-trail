@@ -10,6 +10,7 @@ import { TaskWork } from '../task-work';
 
 const LIMIT = 1000;
 
+/** P2: a clerk decides whether applicants are who they say they are. */
 @Component({
   selector: 'pt-verify-identity',
   imports: [

@@ -27,6 +27,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Case files for staff, and moratoriums for administrators. */
 @RestController
 class CaseController implements CasesApi {
 

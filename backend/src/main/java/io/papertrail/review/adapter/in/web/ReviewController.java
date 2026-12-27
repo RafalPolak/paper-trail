@@ -12,6 +12,7 @@ import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
+/** What the departments wrote, for case staff only. It influences a decision that is not made yet. */
 @RestController
 @CaseStaffOnly
 class ReviewController implements ReviewsApi {

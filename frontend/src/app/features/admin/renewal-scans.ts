@@ -9,6 +9,7 @@ import { StatusChip } from '../../shared/status-chip';
 
 const REFRESH = 5_000;
 
+/** Starts a search for expiring permits, and shows what came out of the latest ones. */
 @Component({
   selector: 'pt-renewal-scans',
   imports: [ErrorNotice, MatButton, StatusChip],

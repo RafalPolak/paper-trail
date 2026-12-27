@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
+/** The task "Review structure" in {@code pt-site-inspection}, if the inspector has doubts about the structure. */
 @Component
 class StructuralReviewHandler implements TaskActionHandler<StructuralReviewSubmission> {
 

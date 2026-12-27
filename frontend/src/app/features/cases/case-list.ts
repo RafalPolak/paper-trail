@@ -10,6 +10,7 @@ import { StatusChip } from '../../shared/status-chip';
 
 const PAGE_SIZE = 100;
 
+/** All applications, for staff. Open and closed ones have a tab each. */
 @Component({
   selector: 'pt-case-list',
   imports: [ErrorNotice, MatTabLink, MatTabNav, MatTabNavPanel, RouterLink, StatusChip],

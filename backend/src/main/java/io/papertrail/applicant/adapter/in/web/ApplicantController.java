@@ -17,6 +17,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 
+/** The applicant's own profile. There is no way to ask for somebody else's. */
 @RestController
 @PreAuthorize("hasRole('APPLICANT')")
 class ApplicantController implements ApplicantApi {

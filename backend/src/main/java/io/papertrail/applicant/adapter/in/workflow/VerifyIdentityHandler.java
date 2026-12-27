@@ -17,6 +17,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
+/** The task "Verify identity" in {@code pt-applicant-verification}, for profiles that raised doubts. */
 @Component
 class VerifyIdentityHandler implements TaskActionHandler<VerifyIdentitySubmission> {
 

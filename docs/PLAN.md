@@ -681,7 +681,7 @@ All seven passed on 2026-12-24. Checks 1 to 6 stay in the build as tests under `
 | # | Question | Result |
 |---|---|---|
 | 1 | Do JPA and the engine share one transaction? | **Yes.** A late failure or a failing delegate rolls back both sides. Failed jobs become incidents and can be retried. |
-| 2 | Do `camunda:` files run on 2.2.3, and can our tests read them? | **Yes**, for files written with the Modeler's own libraries. Not yet tried with a file saved in the Modeler app. |
+| 2 | Do `camunda:` files run on 2.2.3, and can our tests read them? | **Yes**, for files written with the Modeler's own libraries, and since 2026-12-30 also for files saved in the Modeler app itself ([ADR-014](adr/014-camunda-modeler.md)). |
 | 3 | Does the BPMN coverage library work with these versions? | **Yes, with a workaround.** Its hook crashes on any compensation event. A small adapter in our test engine fixes that. |
 | 4 | Can we measure DMN rule coverage? | **Yes**, with a small listener of our own. |
 | 5 | Does withdrawal in P5 refund exactly once? | **Yes.** Withdrawing during the assessment refunds once and cancels the child process. Before payment, nothing is refunded. |

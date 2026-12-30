@@ -4,7 +4,9 @@ Files in `bpmn/` and `dmn/` are packaged into the backend and deployed when it s
 
 ## Before you draw
 
-Use [Camunda Modeler](https://camunda.com/download/modeler/) and create diagrams for **Camunda 7**. Operaton can't run Camunda 8 files.
+Use [Camunda Modeler](https://camunda.com/download/modeler/) **5.40 or newer** and create diagrams for **Camunda 7**. Operaton can't run Camunda 8 files.
+
+Our files are made for Camunda 7.24. A Modeler before 5.35 doesn't know that version and refuses to open them: "An unknown execution platform (Camunda Platform 7.24.0) was detected". Nothing is wrong with the file then, only the Modeler is too old.
 
 ## Rules
 

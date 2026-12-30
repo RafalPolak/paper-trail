@@ -6,7 +6,7 @@ A fictional permit office that runs on BPMN processes. Applicants and staff only
 
 | Folder | What's in it |
 |---|---|
-| [`processes/`](processes/README.md) | BPMN and DMN models. Open them with Camunda Modeler. |
+| [`processes/`](processes/README.md) | BPMN and DMN models. Open them with Camunda Modeler 5.40 or newer. |
 | `api/` | The API contract. Backend interfaces and the frontend client are generated from it. |
 | `backend/` | Java 25, Spring Boot, embedded Operaton |
 | `frontend/` | Angular |

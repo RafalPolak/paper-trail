@@ -28,6 +28,25 @@ jobs:
           name: mutation-report
           path: backend/target/pit-reports
 
+  audit-backend:
+    name: Known vulnerabilities in backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      # Lists the libraries that we ship, also those that other libraries bring along.
+      - run: sh mvnw -B -ntp org.cyclonedx:cyclonedx-maven-plugin:makeBom -DincludeTestScope=false -DoutputFormat=json
+        working-directory: backend
+      # Downloads the database and compares on the spot, so our list of libraries doesn't leave the runner.
+      - run: >-
+          docker run --rm -v "$PWD/backend/target:/scan" ghcr.io/google/osv-scanner:v2.8.1
+          scan source --offline-vulnerabilities --download-offline-databases -L /scan/bom.json
+
   audit:
     name: Known vulnerabilities in ${{ matrix.package }}
     runs-on: ubuntu-latest

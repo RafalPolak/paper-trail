@@ -16,7 +16,12 @@ class EnquiryTest {
     void aNewEnquiryIsOpenAndHasAReadableReference() {
         var enquiry = Enquiry.submit(42, ALICE, "Shed", "Do I need a permit?", NOON);
 
+        assertThat(enquiry.id()).isNotNull();
         assertThat(enquiry.reference()).isEqualTo("EN-2026-000042");
+        assertThat(enquiry.applicant()).isEqualTo(ALICE);
+        assertThat(enquiry.subject()).isEqualTo("Shed");
+        assertThat(enquiry.question()).isEqualTo("Do I need a permit?");
+        assertThat(enquiry.submittedAt()).isEqualTo(NOON);
         assertThat(enquiry.status()).isEqualTo(EnquiryStatus.OPEN);
         assertThat(enquiry.answer()).isEmpty();
         assertThat(enquiry.belongsTo("alice")).isTrue();

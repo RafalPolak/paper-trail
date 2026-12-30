@@ -22,6 +22,7 @@ class ProfileTest {
     void aNewProfileWaitsForVerification() {
         var profile = submitted(details());
 
+        assertThat(profile.id()).isNotNull();
         assertThat(profile.reference()).isEqualTo("AP-2026-000007");
         assertThat(profile.status()).isEqualTo(VerificationStatus.IN_VERIFICATION);
         assertThat(profile.attempt()).isEqualTo(1);

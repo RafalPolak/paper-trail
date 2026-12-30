@@ -20,6 +20,7 @@ class VisitTest {
     void anAppointmentHasNoResultYet() {
         var visit = scheduled(TOMORROW);
 
+        assertThat(visit.id()).isNotNull();
         assertThat(visit.visitAt()).isEqualTo(TOMORROW);
         assertThat(visit.inspector()).isEqualTo("ivan");
         assertThat(visit.number()).isEqualTo(1);

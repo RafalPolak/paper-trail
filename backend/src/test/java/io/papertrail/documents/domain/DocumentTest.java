@@ -34,6 +34,19 @@ class DocumentTest {
         assertThat(named("x".repeat(300) + ".pdf").filename()).hasSize(255).endsWith("x.pdf");
     }
 
+    /** The next upload of the same round replaces everything, but it stays the same document. */
+    @Test
+    void newContentReplacesTheOld() {
+        var document = named("old.pdf");
+
+        document.setContent("new.pdf", 2_000, "new-key", TestCases.NOW.plusSeconds(60));
+
+        assertThat(document.filename()).isEqualTo("new.pdf");
+        assertThat(document.size()).isEqualTo(2_000);
+        assertThat(document.storageKey()).isEqualTo("new-key");
+        assertThat(document.uploadedAt()).isEqualTo(TestCases.NOW.plusSeconds(60));
+    }
+
     private static Document named(String original) {
         var document = new Document(TestCases.ID, DocumentType.PHOTOS, 1);
         document.setContent(original, 1, "key", TestCases.NOW);

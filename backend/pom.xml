@@ -344,6 +344,8 @@
               <targetTests>
                 <param>io.papertrail.*.domain.*Test</param>
               </targetTests>
+              <!-- Percent of the changes that a test has to notice. Without it, the nightly run could never fail. -->
+              <mutationThreshold>95</mutationThreshold>
             </configuration>
           </plugin>
         </plugins>

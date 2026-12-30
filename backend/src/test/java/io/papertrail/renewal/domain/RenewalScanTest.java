@@ -44,6 +44,14 @@ class RenewalScanTest {
         assertThat(reminder(true).changedAt()).isEqualTo(NOW);
     }
 
+    /** That is how a scan leaves out holders who already know. */
+    @Test
+    void aReminderBelongsToOneApplication() {
+        var applicationId = UUID.randomUUID();
+
+        assertThat(new Reminder(applicationId, scan.id(), true, NOW).applicationId()).isEqualTo(applicationId);
+    }
+
     private Reminder reminder(boolean delivered) {
         return new Reminder(UUID.randomUUID(), scan.id(), delivered, NOW);
     }

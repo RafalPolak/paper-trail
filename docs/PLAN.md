@@ -577,7 +577,7 @@ Written up in `processes/README.md` and enforced where possible by **bpmnlint** 
 
 - The BPMN library checks coverage **per test class**, so each process has exactly one process test class. That makes the class threshold a per-process threshold. It also writes an HTML report with the covered paths drawn on the diagram.
 - It **doesn't cover DMN**, so we record which rules matched with a listener of our own and compare them with the rules in the file.
-- **Mutation testing** (PIT, nightly) on the domain classes shows whether the tests would actually catch a bug.
+- **Mutation testing** (PIT, nightly) on the domain classes shows whether the tests would actually catch a bug. The run fails below 95%.
 
 ---
 
@@ -650,7 +650,7 @@ docker compose -f compose.yaml -f compose.e2e.yaml --profile e2e up --build --ab
 3. **backend:** all backend tests and gates. Publishes the JaCoCo and BPMN coverage reports.
 4. **frontend:** lint, tests with coverage, production build.
 5. **e2e:** Playwright on the compose stack, with traces kept on failure.
-6. **nightly:** mutation testing of the business rules, and an audit of the npm dependencies.
+6. **nightly:** mutation testing of the business rules (at least 95% of the changes must be noticed), and an audit of the Java and npm dependencies.
 
 ---
 

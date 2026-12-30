@@ -45,7 +45,9 @@ class PermitApplicationTest {
 
     @Test
     void aNewApplicationIsADraftWithAReadableReference() {
+        assertThat(application.id()).isNotNull();
         assertThat(application.reference()).isEqualTo("PT-2026-000012");
+        assertThat(application.applicant()).isEqualTo(ALICE);
         assertThat(application.status()).isEqualTo(DRAFT);
         assertThat(application.createdAt()).isEqualTo(NOW);
         assertThat(application.belongsTo("alice")).isTrue();

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Paper Trail API
-  version: 0.1.0
+  version: 1.0.0
   description: >-
     The only entry point for the Paper Trail UI. The process engine is never
     exposed: every action here is checked and translated by the backend.

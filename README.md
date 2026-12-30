@@ -2,7 +2,7 @@
 
 A fictional permit office that runs on BPMN processes. Applicants and staff only ever see our own UI. The process engine, [Operaton](https://operaton.org), is embedded in the backend and never exposed.
 
-**Status:** complete. All seven processes run end to end. See the [plan](docs/PLAN.md) and the [decision records](docs/adr/README.md).
+**Version 1.0.0.** All seven processes run end to end. See [what's in it](CHANGELOG.md), the [plan](docs/PLAN.md) and the [decision records](docs/adr/README.md).
 
 | Folder | What's in it |
 |---|---|
@@ -132,3 +132,10 @@ cd frontend; npm install; npm start
 | Whole system | `docker compose -f compose.yaml -f compose.e2e.yaml --profile e2e up --build --abort-on-container-exit --exit-code-from e2e` (stop the demo first, both use the same ports) |
 
 The build fails below 95% coverage of lines and branches, of every BPMN process, and of every decision table. Reports: `backend/target/site/jacoco`, `backend/target/process-test-coverage` and `frontend/coverage`.
+
+## Release a new version
+
+1. Set the same version in `backend/pom.xml`, `api/openapi.yaml` and the frontend (`cd frontend; npm version <version> --no-git-tag-version`).
+2. Describe the changes in the [changelog](CHANGELOG.md), and update the version at the top of this page.
+3. Commit on `main` and tag that commit: `git tag -a v<version> -m "Paper Trail <version>"`.
+4. Push `main` and wait until CI has passed. Then push the tag: `git push origin v<version>`. If CI fails, fix it and tag again. A tag that others can see never moves.

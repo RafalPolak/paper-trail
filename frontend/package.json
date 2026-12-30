@@ -1,6 +1,6 @@
 {
   "name": "paper-trail-frontend",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "scripts": {
     "generate-api": "ng-openapi-gen --input ../api/openapi.yaml --output src/app/api",
     "prestart": "npm run generate-api",

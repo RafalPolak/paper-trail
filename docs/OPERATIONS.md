@@ -29,6 +29,14 @@ Deadlines, the validity of permits and the members of the appeals board are unde
 
 Ports and passwords of the Compose setup are in `.env`. Copy [`.env.example`](../.env.example) to get started.
 
+## Which version is running
+
+The backend names its version in the first lines of its log. JSON logs repeat it in every line, as `service.version`. The [changelog](../CHANGELOG.md) says what each version brought.
+
+```powershell
+docker compose --profile demo logs backend --no-log-prefix | Select-String "Starting PaperTrailApplication"
+```
+
 ## Follow a case
 
 Every case has an ID. It is the last part of the address of its page. Search the log for it:

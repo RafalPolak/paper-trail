@@ -1,6 +1,6 @@
 # Paper Trail: Implementation Plan
 
-> **Status:** v2 (2026-12-24). Engine decided: **Operaton**. **All phases are done.**
+> **Status:** v2 of the plan (2026-12-24). Engine decided: **Operaton**. **All phases are done** and released as [version 1.0.0](../CHANGELOG.md) on 2026-12-30.
 > **Scope:** A Java/Spring Boot + Angular application that runs 7 BPMN processes and 3 DMN models on Operaton, the open-source fork of Camunda 7, embedded in our backend. Models are drawn in Camunda Modeler. All human work happens in our own UI.
 > Items marked **[Check]** were proven with a small prototype in Phase 0. [§13](#13-phase-0-checks) has the results.
 
@@ -598,6 +598,7 @@ paper-trail/
 ├─ e2e/                  Playwright, Dockerfile
 ├─ infra/keycloak/       realm import: roles, groups, clients, demo users
 ├─ docs/                 PLAN.md, DEMO.md, OPERATIONS.md, adr/
+├─ CHANGELOG.md          what each version brought
 └─ .github/workflows/    ci.yml, nightly.yml
 ```
 

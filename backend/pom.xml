@@ -13,7 +13,7 @@
 
   <groupId>io.papertrail</groupId>
   <artifactId>paper-trail-backend</artifactId>
-  <version>1.0.0</version>
+  <version>1.0.1</version>
   <name>Paper Trail backend</name>
 
   <properties>

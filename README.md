@@ -2,7 +2,7 @@
 
 A fictional permit office that runs on BPMN processes. Applicants and staff only ever see our own UI. The process engine, [Operaton](https://operaton.org), is embedded in the backend and never exposed.
 
-**Version 1.0.0.** All seven processes run end to end. See [what's in it](CHANGELOG.md), the [plan](docs/PLAN.md) and the [decision records](docs/adr/README.md).
+**Version 1.0.1.** All seven processes run end to end. See [what's in it](CHANGELOG.md), the [plan](docs/PLAN.md) and the [decision records](docs/adr/README.md).
 
 | Folder | What's in it |
 |---|---|

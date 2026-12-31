@@ -2,6 +2,14 @@
 
 What changed for the people who use or run Paper Trail. Version numbers follow [Semantic Versioning](https://semver.org): the first number changes when an upgrade needs work on your side, the second for new features, the third for fixes.
 
+## 1.0.1 (2026-12-31)
+
+**For administrators**
+- The Docker images install the latest security fixes of their system packages. This closes four known vulnerabilities rated high, none of them in Paper Trail itself. To get the fixes, build the images again: `docker compose --profile demo up -d --build`.
+
+**Behind the scenes**
+- Small updates of Angular Material and the build tools.
+
 ## 1.0.0 (2026-12-30)
 
 The first complete version.

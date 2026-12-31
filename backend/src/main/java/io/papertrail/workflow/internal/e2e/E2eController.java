@@ -1,7 +1,7 @@
 package io.papertrail.workflow.internal.e2e;
 
+import io.papertrail.workflow.internal.EngineConflict;
 import org.operaton.bpm.engine.ManagementService;
-import org.operaton.bpm.engine.OptimisticLockingException;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.runtime.Job;
 import org.operaton.bpm.engine.runtime.JobQuery;
@@ -44,7 +44,7 @@ class E2eController {
      * Fires one timer of one case right now. Other cases don't notice, so tests can run side by side. When
      * another step of the case finishes at the same moment, it tries again, just like the job executor.
      */
-    @Retryable(includes = OptimisticLockingException.class, maxRetries = 5, delay = 50)
+    @Retryable(predicate = EngineConflict.class, maxRetries = 5, delay = 50)
     @PostMapping("/e2e/cases/{businessKey}/timers/{timerEventId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void fireTimer(@PathVariable String businessKey, @PathVariable String timerEventId) {

@@ -1,5 +1,6 @@
 package io.papertrail.workflow.internal.e2e;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Answers.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -11,10 +12,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.operaton.bpm.engine.ManagementService;
 import org.operaton.bpm.engine.OptimisticLockingException;
+import org.operaton.bpm.engine.ProcessEngineException;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.runtime.Job;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
@@ -52,13 +57,31 @@ class E2eControllerTest {
                 .thenReturn(List.of(otherTimer, timer));
     }
 
-    @Test
-    void triesAgainWhenAnotherStepWasFaster() throws Exception {
-        doThrow(new OptimisticLockingException("the email was sent")).doNothing().when(management).executeJob("job-1");
+    static Stream<ProcessEngineException> conflicts() {
+        return Stream.of(
+                new OptimisticLockingException("the email was sent"),
+                new ProcessEngineException("ENGINE-03077 Cannot resolve parent with id '1' of execution '2'"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("conflicts")
+    void triesAgainWhenAnotherStepWasFaster(ProcessEngineException conflict) throws Exception {
+        doThrow(conflict).doNothing().when(management).executeJob("job-1");
 
         mvc.perform(post("/e2e/cases/case-1/timers/Event_VisitTime")).andExpect(status().isNoContent());
 
         verify(management, times(2)).executeJob("job-1");
+    }
+
+    @Test
+    void triesOnlyOnceWhenTheStepItselfFails() {
+        var problem = new ProcessEngineException("ENGINE-16004 Unknown property used in expression");
+        doThrow(problem).when(management).executeJob("job-1");
+
+        assertThatThrownBy(() -> mvc.perform(post("/e2e/cases/case-1/timers/Event_VisitTime")))
+                .hasRootCause(problem);
+
+        verify(management).executeJob("job-1");
     }
 
     @Test

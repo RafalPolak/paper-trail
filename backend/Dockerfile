@@ -13,6 +13,8 @@ RUN --mount=type=cache,target=/root/.m2 \
     && java -Djarmode=tools -jar target/paper-trail-backend.jar extract --layers --launcher --destination layers
 
 FROM eclipse-temurin:25.0.5.1_2-jre-noble
+# Security fixes that are newer than the base image. Docker caches this step: build with --no-cache to get the latest.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --no-create-home app && mkdir -p /data/documents && chown app /data/documents
 WORKDIR /app
 COPY --from=build /src/backend/layers/dependencies/ ./

@@ -40,7 +40,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: npx --yes @redocly/cli@2.98.0 lint api/openapi.yaml
+      - run: npx --yes @redocly/cli@2.99.0 lint api/openapi.yaml
 
   backend:
     name: Backend

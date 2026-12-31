@@ -13,7 +13,7 @@
   },
   "devDependencies": {
     "bpmn-auto-layout": "^1.0.0",
-    "bpmn-moddle": "^10.4.0",
+    "bpmn-moddle": "^10.5.0",
     "bpmnlint": "^12.2.0",
     "bpmnlint-plugin-camunda-compat": "^2.63.2",
     "bpmnlint-plugin-paper-trail": "file:./lint-rules",
